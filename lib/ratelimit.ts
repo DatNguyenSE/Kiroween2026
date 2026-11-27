@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { rateLimitCounters } from "@/db/schema";
 import { now } from "./clock";
+import { testHooksEnabled } from "./config";
 import { AppError } from "./errors";
 import { saltedHash } from "./cards/token";
 
@@ -25,7 +26,9 @@ export async function hit(scope: string, key: string, limit: number, windowMs: n
 }
 
 export async function enforce(scope: string, key: string, limit: number, windowMs: number, what: string): Promise<void> {
-  const r = await hit(scope, key, limit, windowMs);
+  // E2E runs every browser project from one address; widen per-client limits there only (never in production).
+  const effective = testHooksEnabled() && scope !== "email-card" ? limit * 50 : limit;
+  const r = await hit(scope, key, effective, windowMs);
   if (!r.ok) {
     const minutes = Math.ceil(r.retryAfterSeconds / 60);
     throw new AppError(429, "rate_limited", `Too many ${what} for now. Try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.`, {

@@ -1,0 +1,19 @@
+{
+  "project": "chromium-desktop",
+  "measuredAt": "2026-11-27T17:40:35.401Z",
+  "measurements": {
+    "before": {
+      "integratedLufs": -5,
+      "truePeakDbtp": 2,
+      "shortTermMaxLufs": -5.5
+    },
+    "after": {
+      "integratedLufs": -14.1,
+      "truePeakDbtp": -7.5,
+      "shortTermMaxLufs": -14.6
+    },
+    "appliedGainDb": -9
+  },
+  "sameBytesInPreviewAndRecipient": true,
+  "sha256": "e4092f0083b49db9749b1bdf9fd8e6a6fc3997589a0e554192b0fd7a48eec5d4"
+}

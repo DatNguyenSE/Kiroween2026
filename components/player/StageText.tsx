@@ -92,7 +92,11 @@ export function StageText({ text, style, frame, onMove, label, testId }: Props) 
         const f = toFraction(e.clientX, e.clientY);
         if (!f) return;
         e.preventDefault();
-        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        try {
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        } catch {
+          // Some browsers refuse capture for synthetic or already-released pointers.
+        }
         drag.current = { dx: f.x - style.x, dy: f.y - style.y, id: e.pointerId };
         setDragging(true);
       }}

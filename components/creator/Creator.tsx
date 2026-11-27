@@ -42,6 +42,9 @@ export function Creator({ template }: Props) {
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{ token: string; path: string; expiryAt: string; anonymous: boolean } | null>(null);
   const requestId = useRef(newRequestId());
+  const [hydrated, setHydrated] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setHydrated(true), []);
   const slotsRef = useRef(slots);
   useEffect(() => {
     slotsRef.current = slots;
@@ -249,7 +252,7 @@ export function Creator({ template }: Props) {
   }
 
   return (
-    <div className="creator">
+    <div className="creator" data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
       <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
         <section className="panel" aria-labelledby="who">
           <h2 id="who">Who is it for?</h2>

@@ -62,10 +62,12 @@ describe("media validation (Req 12)", () => {
     expect(res.audioSilent).toBe(false);
   });
 
-  it("processes WebM into WebM", async () => {
-    const o = out("webm");
+  it("converts WebM into MP4 H.264/AAC for Safari", async () => {
+    const o = out("mp4");
     const res = await processClip(fx("short-greeting.webm"), o, "greeting");
-    expect(res.outputContainer).toBe("webm");
+    expect(res.outputContainer).toBe("mp4");
+    const p = await probeMedia(o, fs.statSync(o).size);
+    expect([p.container, p.videoCodec, p.audioCodec]).toEqual(["mp4", "h264", "aac"]);
     expect(res.hasAudio).toBe(true);
   });
 });

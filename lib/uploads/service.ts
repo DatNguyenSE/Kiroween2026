@@ -136,7 +136,7 @@ export async function completeUpload(body: unknown): Promise<UploadStatus> {
     await storage.download(asset.originalPathname, inPath);
     const outPath = path.join(work, "out");
     const result = await processClip(inPath, outPath, asset.slot as Slot);
-    const ext = result.outputContainer === "mp4" ? "mp4" : "webm";
+    const ext = "mp4";
     const processedPathname = `uploads/${asset.id}/playback.${ext}`;
     await storage.uploadFile(processedPathname, outPath, ext === "mp4" ? "video/mp4" : "video/webm");
     const [updated] = await db
@@ -144,7 +144,7 @@ export async function completeUpload(body: unknown): Promise<UploadStatus> {
       .set({
         status: "safe",
         processedPathname,
-        containerFormat: result.probe.container,
+        containerFormat: result.outputContainer,
         videoCodec: result.probe.videoCodec,
         audioCodec: result.hasAudio ? result.probe.audioCodec : null,
         width: result.probe.width,

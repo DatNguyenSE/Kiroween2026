@@ -224,12 +224,14 @@ a {
 .letter-wrap {
   display: grid;
   place-items: center;
-  padding: 12px;
+  width: 100%;
+  padding: 12px 0;
   min-height: min(78vh, 720px);
 }
 .envelope {
   position: relative;
-  width: min(92vw, 460px);
+  width: min(100%, 460px);
+  margin: 0 auto;
   aspect-ratio: 4 / 3;
   border-radius: 10px;
   overflow: visible;
@@ -273,6 +275,14 @@ a {
   gap: 10px;
   margin-top: 26px;
   text-align: center;
+}
+.letter-wrap > div {
+  width: min(100%, 460px);
+}
+.share-seal {
+  width: 64px;
+  height: 64px;
+  flex: none;
 }
 .letter-kicker {
   font-size: 15px;

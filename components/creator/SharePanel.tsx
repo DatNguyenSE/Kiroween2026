@@ -71,7 +71,7 @@ export function SharePanel({ token, path, expiryAt, anonymous, onAnother }: Prop
   return (
     <section className="panel" aria-labelledby="sealed-h" data-testid="share-panel" style={{ maxWidth: 680, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <WaxSeal className="" />
+        <WaxSeal className="share-seal" />
         <div>
           <h2 id="sealed-h" style={{ margin: 0 }}>
             Your letter is sealed
