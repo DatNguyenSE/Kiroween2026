@@ -21,7 +21,7 @@ test("a 26 s greeting with the 4 s built-in scare is rejected in the UI and the 
   expect(status).toBe(201);
   const api = await page.request.post("/api/cards", {
     data: {
-      publishRequestId: `forged-${Date.now()}`,
+      publishRequestId: `forged-${Date.now()}-padpadpadpad`,
       recipientName: "Pat",
       occasion: "graduation",
       openingText: "Hi",

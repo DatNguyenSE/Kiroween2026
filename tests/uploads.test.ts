@@ -44,6 +44,28 @@ describe("uploads (Req 11, 12, 14, 21)", () => {
     expect(r.status.previewSrc).toContain(r.assetId);
   });
 
+  it("rejects a stored object larger than the limit even if the client declared less", async () => {
+    const s = await signUpload({ slot: "greeting", mime: "video/mp4", bytes: 1000 }, "u3");
+    const db = await getDb();
+    const [row] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, s.assetId));
+    await store.writeBytes(row.originalPathname, new Uint8Array(26 * 1024 * 1024));
+    const r = await completeUpload({ assetId: s.assetId, secret: s.secret });
+    expect(r.status).toBe("rejected");
+    expect(r.message).toMatch(/limit is 25 MB/);
+  });
+
+  it("reclaims an upload stuck in processing after a crashed run", async () => {
+    const fs = await import("node:fs");
+    const { fixture } = await import("./helpers");
+    const s = await signUpload({ slot: "greeting", mime: "video/mp4", bytes: 5000 }, "u4");
+    const db = await getDb();
+    const [row] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, s.assetId));
+    await store.writeBytes(row.originalPathname, fs.readFileSync(fixture("silent-greeting.mp4")));
+    await db.update(mediaAssets).set({ status: "processing", processingStartedAt: new Date(Date.now() - 10 * 60 * 1000) }).where(eq(mediaAssets.id, s.assetId));
+    const r = await completeUpload({ assetId: s.assetId, secret: s.secret });
+    expect(r.status).toBe("safe");
+  });
+
   it("a missing upload stays retryable and one row exists for the slot", async () => {
     const s = await signUpload({ slot: "greeting", mime: "video/mp4", bytes: 5000 }, "u2");
     await expect(completeUpload({ assetId: s.assetId, secret: s.secret })).rejects.toMatchObject({ code: "upload_missing" });

@@ -1,0 +1,91 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v5.1.2 C:/Users/trant/OneDrive/Documents/GitHub/Kiroween2026
+
+ Γ£ô tests/cards.test.ts > tokens (Req 15.1) > are 128-bit, URL-safe and unique 21ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > publishes a template card that expires exactly 7 days later 1667ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > keeps names and messages out of the link 6ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > is idempotent for a repeated publish request 5ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > ignores any client duration and rejects pairs over 30 s from verified media 1866ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > rejects an upload that is not safe yet 5ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > rejects an upload with the wrong secret 397ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > supports all four template/upload combinations 1842ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > an upload cannot be attached to two cards 400ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > validates required fields with English messages 1ms
+ Γ£ô tests/cards.test.ts > publishing (Req 6, 7) > anonymous cards never expose the sender 4ms
+ Γ£ô tests/cards.test.ts > lookup (Req 8.9, 15.6, 16.2) > treats malformed and unknown tokens the same 1ms
+ Γ£ô tests/cards.test.ts > lookup (Req 8.9, 15.6, 16.2) > reading never changes the card 8ms
+ Γ£ô tests/cards.test.ts > lookup (Req 8.9, 15.6, 16.2) > expires at exactly publish + 7 days, before any cleanup 5ms
+ Γ£ô tests/cards.test.ts > lookup (Req 8.9, 15.6, 16.2) > uploaded media rows are attached to the published card 406ms
+ Γ£ô tests/cleanup.test.ts > expiry and cleanup (Req 16, 17) > purges expired cards, deletes their media, keeps templates 1998ms
+ Γ£ô tests/cleanup.test.ts > expiry and cleanup (Req 16, 17) > deletes abandoned uploads after 24 hours 229ms
+ Γ£ô tests/cleanup.test.ts > expiry and cleanup (Req 16, 17) > a failed deletion is recorded and retried without stopping the batch 413ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > refuses oversize and unsupported files at signing 3ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > rate-limits signing per client with a retry time 1444ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > rejects a fake video with an English reason and deletes the original 59ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > processes the loud fixture into safe media within limits 404ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > rejects a stored object larger than the limit even if the client declared less 31ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > reclaims an upload stuck in processing after a crashed run 197ms
+ Γ£ô tests/uploads.test.ts > uploads (Req 11, 12, 14, 21) > a missing upload stays retryable and one row exists for the slot 200ms
+ Γ£ô tests/demo.test.ts > judge demo (Req 18) > is on by default and off only with DEMO_ENABLED=false 2ms
+ Γ£ô tests/demo.test.ts > judge demo (Req 18) > uses only bundled template media and creates no card 1389ms
+ Γ£ô tests/email.test.ts > invitation template (Req 19) > names the sender or stays a mystery 2ms
+ Γ£ô tests/email.test.ts > invitation template (Req 19) > hides the twist and has a plain-text fallback 1ms
+ Γ£ô tests/email.test.ts > invitation template (Req 19) > escapes markup and strips header injection 0ms
+stderr | tests/email.test.ts > sending (Req 20) > a provider failure is reported as failed and the card still works
+email send failed { provider: 'mock', code: 'mock_rejected' }
+
+stderr | tests/email.test.ts > sending (Req 20) > a failed send can be retried, and the mock copy is labeled
+email send failed { provider: 'mock', code: 'mock_rejected' }
+
+stderr | tests/email.test.ts > sending (Req 20) > a failed send can be retried, and the mock copy is labeled
+email send failed { provider: 'mock', code: 'mock_rejected' }
+
+ Γ£ô tests/email.test.ts > sending (Req 20) > named and anonymous sends land in the labeled mock mailbox 1483ms
+ Γ£ô tests/email.test.ts > sending (Req 20) > does not send twice on a repeated submit 16ms
+ Γ£ô tests/email.test.ts > sending (Req 20) > a provider failure is reported as failed and the card still works 12ms
+ Γ£ô tests/email.test.ts > sending (Req 20) > a failed send can be retried, and the mock copy is labeled 20ms
+ Γ£ô tests/email.test.ts > sending (Req 20) > rejects multiple or invalid addresses 3ms
+ Γ£ô tests/email.test.ts > sending (Req 20) > limits sends per card per day 28ms
+ Γ£ô tests/email.test.ts > Brevo adapter (Req 20.2, 20.4) > accepts only a 2xx response with a messageId 21ms
+ Γ£ô tests/email.test.ts > Brevo adapter (Req 20.2, 20.4) > treats rejection and timeout as failed 55ms
+ Γ£ô tests/templates.test.ts > template manifest check (Req 24) > the committed manifest matches its files 575ms
+ Γ£ô tests/templates.test.ts > template manifest check (Req 24) > names the entry when a duration is wrong 574ms
+ Γ£ô tests/templates.test.ts > template manifest check (Req 24) > names the entry when a file is missing 384ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > accepts MP4 H.264/AAC and WebM VP9/Opus from the bytes 92ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > rejects a text file renamed .mp4 with an actionable message 36ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > rejects a truncated file 37ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > rejects codecs outside the allowed set 42ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > rejects oversize files before probing 0ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > measures a 26 s clip so the pair check can reject it 171ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > keeps a clip without audio silent and playable 187ms
+ Γ£ô tests/media.test.ts > media validation (Req 12) > converts WebM into MP4 H.264/AAC for Safari 535ms
+ Γ£ô tests/audio.test.ts > audio rules (Req 13) > pair rule only attenuates the scare, never boosts 2ms
+ Γ£ô tests/audio.test.ts > audio rules (Req 13) > required gain covers every limit with margin 0ms
+ Γ£ô tests/audio.test.ts > audio rules (Req 13) > parses ffmpeg ebur128 output 1ms
+ Γ£ô tests/audio.test.ts > audio rules (Req 13) > the loud fixture is attenuated to every limit 536ms
+ Γ£ô tests/audio-fallback.test.ts > silent fallback (Req 13.5) > strips audio when loudness cannot be verified 235ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > excludes letterbox bars for a landscape clip in a portrait stage 2ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > excludes pillarbox bars for a portrait clip in a wide stage 0ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > round-trips fractions through pixels on any frame 0ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > keeps the whole text box inside the safe inset 0ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > random moves always land inside bounds 12ms
+ Γ£ô tests/layout.test.ts > text layout model (Req 3.5ΓÇô3.7) > arrow keys nudge by 1%, Shift by 5% 1ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > starts sealed, muted, and plays nothing before Open Letter 2ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > runs sealed -> greeting -> transition -> jumpscare -> final 0ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > Skip goes straight to the final card from any playing scene 0ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > media errors offer continue and read-message 0ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > blocked playback resumes the same scene on Continue 0ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > sound toggles without changing the scene 0ms
+ Γ£ô tests/player-machine.test.ts > player state machine (Req 5, 8, 9) > jumpscare preview opens at the cut 0ms
+
+ Test Files  11 passed (11)
+      Tests  67 passed (67)
+   Start at  02:44:31
+   Duration  22.47s (tests 87%, import 12%, transform 1%)
+
+    Isolate  11 workers spawned ┬╖ ~151ms startup each (spawn + environment, per file)
+             at least ~1.51s faster with isolate: false ΓÇö reuses workers across files instead of one per file
+

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { RecipientPlayer } from "@/components/player/RecipientPlayer";
 import { lookupCard, toPlayable } from "@/lib/cards/service";
 
@@ -29,16 +30,8 @@ export default async function CardPage({ params }: { params: Promise<{ token: st
       </main>
     );
   }
-  if (r.state === "not_found") {
-    return (
-      <main id="main" className="center-page" data-testid="not-found">
-        <div>
-          <h1>We could not find this letter</h1>
-          <p>Check that you copied the whole link.</p>
-        </div>
-      </main>
-    );
-  }
+  // Malformed and unknown tokens look identical (Requirement 15.6).
+  if (r.state === "not_found") notFound();
   const card = await toPlayable(r.card);
   return (
     <main id="main" className="shell">

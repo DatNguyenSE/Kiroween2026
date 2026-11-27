@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/db/client";
 import { cards } from "@/db/schema";
 import { isDemoEnabled } from "@/lib/config";
 import { demoCard } from "@/lib/demo";
 import { manifest } from "@/lib/templates";
 
+beforeEach(() => {
+  delete process.env.DEMO_ENABLED;
+});
 afterEach(() => {
   delete process.env.DEMO_ENABLED;
   delete process.env.CLOCK_OVERRIDE_ISO;

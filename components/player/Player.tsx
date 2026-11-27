@@ -42,6 +42,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const [aspect, setAspect] = useState(9 / 16);
   // When the pair rule needs attenuation but Web Audio is unavailable, the scare stays silent (Requirement 13.5).
   const [scareForcedMute, setScareForcedMute] = useState(false);
+  const [corsFallback, setCorsFallback] = useState(false);
+  const sceneRef = useRef<string>("sealed");
   const frame = useFrame(stageRef, aspect);
   const needsGain = card.scare.hasAudio && card.scareGainDb < -0.05;
 
@@ -77,6 +79,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       v.muted = muted;
       armWatchdog();
       v.play().catch((err: Error) => {
+        // Skip or a scene change paused the clip while play() was pending: do not restart it.
+        if (err?.name === "AbortError" || (sceneRef.current !== "greeting" && sceneRef.current !== "jumpscare")) {
+          clearWatchdog();
+          return;
+        }
         if (v.error || err?.name === "NotSupportedError") {
           clearWatchdog();
           dispatch({ type: "MEDIA_ERROR" });
@@ -86,6 +93,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         v.muted = true;
         v.play().catch(() => {
           clearWatchdog();
+          if (sceneRef.current !== "greeting" && sceneRef.current !== "jumpscare") return;
           dispatch({ type: v.error ? "MEDIA_ERROR" : "PLAY_BLOCKED" });
         });
       });
@@ -121,6 +129,19 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
 
   const scene = state.scene;
   const scareMuted = !state.soundOn || scareForcedMute;
+  useEffect(() => {
+    sceneRef.current = scene;
+  }, [scene]);
+
+  // If the attenuated scare cannot load with CORS (needed for Web Audio), reload it
+  // without CORS and keep it silent rather than failing (Requirement 13.5).
+  useEffect(() => {
+    if (!corsFallback) return;
+    const s = scareRef.current;
+    if (!s) return;
+    s.load();
+    if (sceneRef.current === "jumpscare") playVideo(s, true);
+  }, [corsFallback, playVideo]);
 
   // Drive the media from the scene. Nothing plays before Open Letter (Requirement 8.3).
   useEffect(() => {
@@ -222,13 +243,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
             preload="auto"
             muted
             disablePictureInPicture
-            crossOrigin={needsGain ? "anonymous" : undefined}
+            crossOrigin={needsGain && !corsFallback ? "anonymous" : undefined}
             hidden={scene !== "jumpscare"}
             data-testid="scare-video"
             onLoadedMetadata={(e) => scene === "jumpscare" && onMeta(e.currentTarget)}
             onPlaying={clearWatchdog}
             onEnded={() => dispatch({ type: "SCARE_ENDED" })}
             onError={() => {
+              if (needsGain && !corsFallback) {
+                setScareForcedMute(true);
+                setCorsFallback(true);
+                return;
+              }
               scareErrored.current = true;
               if (scene === "jumpscare") dispatch({ type: "MEDIA_ERROR" });
             }}

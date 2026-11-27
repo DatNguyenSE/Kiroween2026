@@ -72,7 +72,7 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   if (!greeting) errors.greeting = "Choose a greeting clip.";
   if (!scare) errors.scare = "Choose a jumpscare clip.";
   const publishRequestId = str(b.publishRequestId);
-  if (!/^[A-Za-z0-9_-]{8,64}$/.test(publishRequestId)) errors.publishRequestId = "Reload the page and try again.";
+  if (!/^[A-Za-z0-9_-]{22,64}$/.test(publishRequestId)) errors.publishRequestId = "Reload the page and try again.";
   if (Object.keys(errors).length) {
     throw new AppError(400, "invalid_input", "Some fields need attention before you can publish.", { fields: errors });
   }

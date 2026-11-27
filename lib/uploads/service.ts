@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { mediaAssets, type MediaAssetRow } from "@/db/schema";
 import { now } from "../clock";
@@ -15,6 +15,9 @@ import { enforce, HOUR } from "../ratelimit";
 import { getStorage } from "../storage/adapter";
 import { newSecret, sha256 } from "../cards/token";
 import type { Slot } from "../cards/types";
+
+/** Longer than the 300 s function limit, so a live run is never reclaimed. */
+const STALE_PROCESSING_MS = 6 * 60 * 1000;
 
 export interface UploadStatus {
   assetId: string;
@@ -117,10 +120,18 @@ export async function completeUpload(body: unknown): Promise<UploadStatus> {
   const asset = await getAssetForSecret(typeof b.assetId === "string" ? b.assetId : "", secret);
   if (asset.status === "safe" || asset.status === "rejected") return toStatus(asset, secret);
   const db = await getDb();
+  // Claim the row. A row stuck in `processing` (function timed out or crashed) is reclaimable after 6 minutes.
+  const t = now();
+  const staleBefore = new Date(t.getTime() - STALE_PROCESSING_MS);
   const claimed = await db
     .update(mediaAssets)
-    .set({ status: "processing", processingAttempts: asset.processingAttempts + 1 })
-    .where(and(eq(mediaAssets.id, asset.id), eq(mediaAssets.status, "uploading")))
+    .set({ status: "processing", processingAttempts: asset.processingAttempts + 1, processingStartedAt: t })
+    .where(
+      and(
+        eq(mediaAssets.id, asset.id),
+        or(eq(mediaAssets.status, "uploading"), and(eq(mediaAssets.status, "processing"), or(isNull(mediaAssets.processingStartedAt), lt(mediaAssets.processingStartedAt, staleBefore)))),
+      ),
+    )
     .returning();
   if (claimed.length === 0) return toStatus(asset, secret); // already processing in another request
 
@@ -132,6 +143,10 @@ export async function completeUpload(body: unknown): Promise<UploadStatus> {
     if (size === null || size === 0) {
       await db.update(mediaAssets).set({ status: "uploading" }).where(eq(mediaAssets.id, asset.id));
       throw new AppError(409, "upload_missing", "The upload did not finish. Try uploading the file again.");
+    }
+    // The signed URL does not bound size, so check the stored object before reading it.
+    if (size > LIMITS.maxUploadBytes) {
+      throw new MediaRejection("too_large", `This file is ${(size / 1048576).toFixed(1)} MB. The limit is ${LIMITS.maxUploadBytes / 1048576} MB per clip. Trim or compress it and try again.`);
     }
     await storage.download(asset.originalPathname, inPath);
     const outPath = path.join(work, "out");

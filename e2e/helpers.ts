@@ -20,8 +20,12 @@ export async function fillBasics(page: Page, opts: { recipient: string; occasion
 }
 
 export async function uploadSlot(page: Page, slot: "greeting" | "scare", file: string) {
-  await page.getByTestId(`slot-${slot}`).getByText("Upload my own").click();
-  await expect(page.getByTestId(`${slot}-upload`)).toBeChecked();
+  const radio = page.getByTestId(`${slot}-upload`);
+  // The radio is a transparent overlay on its chip; click it directly and retry if a re-render swallowed the click.
+  await expect(async () => {
+    if (!(await radio.isChecked())) await radio.click({ force: true });
+    await expect(radio).toBeChecked({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByTestId(`${slot}-file`).setInputFiles(fixture(file));
 }
 

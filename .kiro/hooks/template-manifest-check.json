@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Template manifest check",
+      "trigger": "PostFileSave",
+      "description": "After templates/manifest.json or a bundled clip is saved, verify every entry against its file (existence, decode, duration, audio limits, 30 s budget). Run directly with: npm run check:templates",
+      "matcher": "templates[\\\\/]manifest\\.json$|public[\\\\/]templates[\\\\/].*\\.mp4$",
+      "action": {
+        "type": "command",
+        "command": "npm run check:templates",
+        "timeout": 120
+      }
+    }
+  ]
+}

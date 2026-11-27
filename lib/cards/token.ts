@@ -21,6 +21,7 @@ export function sha256(s: string): string {
 
 /** Salted hash for client addresses and recipient emails, never stored raw. */
 export function saltedHash(kind: string, value: string): string {
-  const salt = process.env.HASH_SALT || "wish-and-dread-local-salt";
-  return sha256(`${kind}:${salt}:${value.trim().toLowerCase()}`);
+  const salt = process.env.HASH_SALT?.trim();
+  if (!salt && process.env.NODE_ENV === "production" && process.env.VERCEL) throw new Error("HASH_SALT is required in production.");
+  return sha256(`${kind}:${salt || "wish-and-dread-local-salt"}:${value.trim().toLowerCase()}`);
 }

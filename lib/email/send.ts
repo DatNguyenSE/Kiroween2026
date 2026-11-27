@@ -38,8 +38,8 @@ export async function sendInvite(token: string, body: unknown, client: string, o
   const card = r.card;
   const adapter = await getEmailAdapter();
   const emailHash = saltedHash("email", email);
-  const bucket = Math.floor(now().getTime() / LIMITS.emailIdempotencyWindowMs);
-  const idempotencyKey = sha256(`${card.id}|${emailHash}|${bucket}`);
+  const idempotencyKey = sha256(`${card.id}|${emailHash}`);
+  const t = now().getTime();
   const db = await getDb();
 
   const describe = (status: SendOutcome["status"], duplicate: boolean): SendOutcome => ({
@@ -60,10 +60,15 @@ export async function sendInvite(token: string, body: unknown, client: string, o
   });
 
   const [existing] = await db.select().from(emailSends).where(and(eq(emailSends.cardId, card.id), eq(emailSends.idempotencyKey, idempotencyKey))).limit(1);
-  if (existing && (existing.status === "accepted" || existing.status === "sending")) {
-    return describe(existing.status as "accepted" | "sending", true);
+  if (existing) {
+    const age = t - existing.createdAt.getTime();
+    // Same card + address inside the window: report the first result, do not send again (20.6).
+    if (existing.status === "accepted" && age < LIMITS.emailIdempotencyWindowMs) return describe("accepted", true);
+    // A send still in flight; after 2 minutes it is treated as failed (crashed request).
+    if (existing.status === "sending" && age < 2 * 60 * 1000) return describe("sending", true);
+    // Failed, stale, or outside the window: allow a new send.
+    await db.delete(emailSends).where(and(eq(emailSends.id, existing.id), eq(emailSends.status, existing.status)));
   }
-  if (existing) await db.delete(emailSends).where(eq(emailSends.id, existing.id)); // retry after a failure
 
   await enforce("email-card", card.id, RATE_LIMITS.emailPerCardPerDay, DAY, "emails for this card");
   await enforce("email-client", client, RATE_LIMITS.emailPerClientPerHour, HOUR, "emails");
@@ -71,13 +76,13 @@ export async function sendInvite(token: string, body: unknown, client: string, o
 
   const inserted = await db
     .insert(emailSends)
-    .values({ cardId: card.id, idempotencyKey, recipientEmailHash: emailHash, status: "sending", provider: adapter.provider })
+    .values({ cardId: card.id, idempotencyKey, recipientEmailHash: emailHash, status: "sending", provider: adapter.provider, createdAt: new Date(t) })
     .onConflictDoNothing()
     .returning({ id: emailSends.id });
   if (inserted.length === 0) return describe("sending", true);
 
   const invite = buildInvite({ senderName: card.isAnonymous ? null : card.senderDisplayName, link: `${appBaseUrl(origin)}/c/${card.token}` });
-  const result = await adapter.send({ toEmail: email, ...invite });
+  const result = await adapter.send({ toEmail: email, ...invite }).catch(() => ({ status: "failed" as const, failureCode: "adapter_error", providerMessageId: undefined }));
   await db
     .update(emailSends)
     .set({ status: result.status, providerMessageId: result.providerMessageId ?? null, failureCode: result.failureCode ?? null })

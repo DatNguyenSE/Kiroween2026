@@ -19,7 +19,7 @@ export const MIGRATIONS_DIR = path.join(process.cwd(), "drizzle");
 async function create(): Promise<Db> {
   const url = process.env.DATABASE_URL?.trim();
   if (url) {
-    const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20 });
+    const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 });
     return drizzlePostgres(client, { schema });
   }
   if (process.env.NODE_ENV === "production" && process.env.VERCEL) {

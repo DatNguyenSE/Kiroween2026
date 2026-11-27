@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { mediaAssets } from "@/db/schema";
 import { lookupCard } from "@/lib/cards/service";
+import { now } from "@/lib/clock";
 import { LIMITS } from "@/lib/config";
 import { serveMedia } from "@/lib/http";
 import { getStorage } from "@/lib/storage/adapter";
@@ -32,6 +33,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const [a] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, choice.mediaAssetId)).limit(1);
   if (!a || a.status !== "safe" || !a.processedPathname || a.cardId !== r.card.id) return notFound();
   const storage = await getStorage();
-  const target = await storage.readTarget(a.processedPathname, LIMITS.signedReadTtlSeconds);
+  // A signed URL never outlives the card.
+  const ttl = Math.max(1, Math.min(LIMITS.signedReadTtlSeconds, Math.floor((r.card.expiryAt.getTime() - now().getTime()) / 1000)));
+  const target = await storage.readTarget(a.processedPathname, ttl);
   return serveMedia(req, target, a.containerFormat === "webm" ? "video/webm" : "video/mp4");
 }

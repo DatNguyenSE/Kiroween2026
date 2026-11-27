@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Kiro artifact check after a spec task",
+      "trigger": "PostTaskExec",
+      "description": "After a spec task is marked complete, confirm steering, skills, agent and hook files are valid and every path they mention exists. Run directly with: npm run check:kiro",
+      "action": {
+        "type": "command",
+        "command": "npm run check:kiro",
+        "timeout": 60
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ let n = 0;
 export function cardBody(over: Record<string, unknown> = {}) {
   n += 1;
   return {
-    publishRequestId: `req-${Date.now()}-${n}`,
+    publishRequestId: `req-${Date.now()}-${n}-padpadpadpadpad`,
     recipientName: "Sam",
     occasion: "anniversary",
     openingText: "Happy anniversary, Sam!",

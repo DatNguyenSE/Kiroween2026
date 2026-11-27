@@ -81,6 +81,7 @@ export const mediaAssets = pgTable(
     audioSilent: boolean("audio_silent").notNull().default(false),
     rejectionReason: text("rejection_reason"),
     processingAttempts: integer("processing_attempts").notNull().default(0),
+    processingStartedAt: timestamp("processing_started_at", { withTimezone: true }),
     cleanupFailedAt: timestamp("cleanup_failed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     abandonedCutoffAt: timestamp("abandoned_cutoff_at", { withTimezone: true }).notNull(),

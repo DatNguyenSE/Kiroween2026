@@ -26,8 +26,9 @@ export class MockEmailAdapter implements EmailAdapter {
       toEmail: msg.toEmail,
       fromEmail: emailFrom().email,
       subject: msg.subject,
-      html: msg.html,
-      text: msg.text,
+      // The stored copy carries the label too, so it can never pass for real mail (20.3).
+      html: `<div style="background:#fff3cd;color:#5c4400;padding:8px 12px;font:14px Arial,sans-serif;border-bottom:2px solid #c9a227">${MOCK_LABEL}</div>${msg.html}`,
+      text: `[${MOCK_LABEL}]\n\n${msg.text}`,
     });
     return { status: "accepted", providerMessageId: `mock-${randomUUID()}` };
   }

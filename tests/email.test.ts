@@ -79,6 +79,21 @@ describe("sending (Req 20)", () => {
     expect(rows.every((x) => !JSON.stringify(x).includes("nobody@fail.test"))).toBe(true);
   });
 
+  it("a failed send can be retried, and the mock copy is labeled", async () => {
+    process.env.E2E_TEST_HOOKS = "1";
+    const c = await publishCard(cardBody(), "e6");
+    expect((await sendInvite(c.token, { email: "x@fail.test" }, "e6", "http://x")).status).toBe("failed");
+    // Retrying the same address is a new attempt, not a duplicate.
+    const again = await sendInvite(c.token, { email: "x@fail.test" }, "e6", "http://x");
+    expect(again.duplicate).toBe(false);
+    delete process.env.E2E_TEST_HOOKS;
+    await sendInvite(c.token, { email: "label@example.com" }, "e6", "http://x");
+    const db = await getDb();
+    const [m] = await db.select().from(mockMailbox).orderBy(desc(mockMailbox.createdAt)).limit(1);
+    expect(m.text).toMatch(/^\[Local mock mailbox, not real email\]/);
+    expect(m.html).toContain("not real email");
+  });
+
   it("rejects multiple or invalid addresses", async () => {
     const c = await publishCard(cardBody(), "e4");
     await expect(sendInvite(c.token, { email: "a@x.com, b@y.com" }, "e4", "http://x")).rejects.toMatchObject({ code: "invalid_email" });

@@ -48,7 +48,7 @@ export const AUDIO = {
 /** Allowed container/codec pairs (Requirement 11, 12). */
 export const ALLOWED_FORMATS = [
   { container: "mp4", label: "MP4 (H.264 video, AAC audio)", video: ["h264"], audio: ["aac"], ext: ".mp4", mime: "video/mp4" },
-  { container: "webm", label: "WebM (VP8 or VP9 video, Opus or Vorbis audio)", video: ["vp8", "vp9"], audio: ["opus", "vorbis"], ext: ".webm", mime: "video/webm" },
+  { container: "webm", label: "WebM (VP9 or AV1 video, Opus audio)", video: ["vp9", "av1"], audio: ["opus"], ext: ".webm", mime: "video/webm" },
 ] as const;
 
 export const ALLOWED_UPLOAD_MIME = ["video/mp4", "video/webm"] as const;

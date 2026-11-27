@@ -55,6 +55,7 @@ export async function runCleanup(batchSize = 200): Promise<CleanupReport> {
             openingText: null,
             finalMessage: null,
             senderDisplayName: null,
+            isAnonymous: false,
             greetingSlot: null,
             scareSlot: null,
             overlayTextStyle: null,
@@ -89,5 +90,7 @@ export async function runCleanup(batchSize = 200): Promise<CleanupReport> {
   }
 
   await db.delete(rateLimitCounters).where(lt(rateLimitCounters.windowStart, new Date(t.getTime() - 2 * 24 * 60 * 60 * 1000)));
+  // Keep the anonymous demo counter small; a few recent rows remain for the keep-alive query.
+  await db.delete(demoSessions).where(lt(demoSessions.viewedAt, new Date(t.getTime() - 30 * 24 * 60 * 60 * 1000)));
   return report;
 }

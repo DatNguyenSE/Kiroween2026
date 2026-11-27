@@ -1,7 +1,7 @@
 {
   "fixture": "fixtures/loud-scare.mp4",
   "slot": "scare",
-  "measuredAt": "2026-11-27T17:17:52.658Z",
+  "measuredAt": "2026-11-27T18:31:05.649Z",
   "thresholds": {
     "peakCapDbtp": -1.5,
     "shortTermLimitLufs": -14,

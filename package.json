@@ -22,8 +22,10 @@
     "check:templates": "tsx scripts/check-templates.ts",
     "check:loud": "tsx scripts/check-loud-fixture.ts",
     "check:kiro": "tsx scripts/check-kiro-artifacts.ts",
+    "check:release": "tsx scripts/release-check.ts",
+    "check:docs": "tsx scripts/check-docs.ts",
     "process:media": "tsx scripts/process-media.ts",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run check:templates && npm run check:kiro"
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run check:templates && npm run check:kiro && npm run check:docs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
