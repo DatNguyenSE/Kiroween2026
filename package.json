@@ -1,0 +1,63 @@
+{
+  "name": "wish-and-dread",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Wish & Dread: a little wish, a little terror. Personalized horror greetings for any celebration.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "migrate": "drizzle-kit migrate",
+    "db:generate": "drizzle-kit generate",
+    "templates:generate": "tsx scripts/generate-template-clips.ts",
+    "fixtures:generate": "tsx scripts/generate-fixtures.ts",
+    "check:templates": "tsx scripts/check-templates.ts",
+    "check:loud": "tsx scripts/check-loud-fixture.ts",
+    "check:kiro": "tsx scripts/check-kiro-artifacts.ts",
+    "process:media": "tsx scripts/process-media.ts",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run check:templates && npm run check:kiro"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/creepster": "^5.3.0",
+    "@fontsource/im-fell-english": "^5.3.0",
+    "@fontsource/nosifer": "^5.3.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "drizzle-orm": "^0.45.4",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "next": "^16.4.6",
+    "postgres": "^4.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/ffprobe-static": "^2.0.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "ffmpeg-static@5.3.0": true,
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
+  }
+}

@@ -1,0 +1,519 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { scareGainDb } from "@/lib/audio-rules";
+import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE, suggestText } from "@/lib/cards/defaults";
+import { OCCASIONS, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
+import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
+import type { TemplateEntry } from "@/lib/templates";
+import { FinalCard } from "../player/FinalCard";
+import { Player } from "../player/Player";
+import { StageText } from "../player/StageText";
+import { useFrame } from "../player/useFrame";
+import { SharePanel } from "./SharePanel";
+import { emptySlot, SlotPicker, type SlotState } from "./SlotPicker";
+import { StyleControls } from "./StyleControls";
+import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
+
+interface Props {
+  template: TemplateEntry;
+}
+
+type FieldErrors = Partial<Record<"recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare", string>>;
+
+const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, "");
+
+export function Creator({ template }: Props) {
+  const [recipientName, setRecipientName] = useState("");
+  const [occasion, setOccasion] = useState<OccasionId>("birthday");
+  const [customOccasion, setCustomOccasion] = useState("");
+  const [openingDraft, setOpeningText] = useState("");
+  const [finalDraft, setFinalMessage] = useState("");
+  const [edited, setEdited] = useState({ opening: false, final: false });
+  const [senderName, setSenderName] = useState("");
+  const [anonymous, setAnonymous] = useState(false);
+  const [slots, setSlots] = useState<Record<Slot, SlotState>>({ greeting: emptySlot(), scare: emptySlot() });
+  const [styleMode, setStyleMode] = useState<"auto" | "custom">("auto");
+  const [overlayStyle, setOverlayStyle] = useState<TextStyle>(AUTO_OVERLAY_STYLE);
+  const [finalStyle, setFinalStyle] = useState<TextStyle>(AUTO_FINAL_STYLE);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<null | "full" | "jumpscare">(null);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<{ token: string; path: string; expiryAt: string; anonymous: boolean } | null>(null);
+  const requestId = useRef(newRequestId());
+  const slotsRef = useRef(slots);
+  useEffect(() => {
+    slotsRef.current = slots;
+  }, [slots]);
+
+  // Editable defaults from occasion and name; user edits are never overwritten (Requirement 1.2).
+  const suggestion = suggestText(occasion, recipientName, customOccasion);
+  const openingText = edited.opening ? openingDraft : suggestion.opening;
+  const finalMessage = edited.final ? finalDraft : suggestion.final;
+
+  const patchSlot = useCallback((slot: Slot, patch: Partial<SlotState>) => {
+    setSlots((prev) => ({ ...prev, [slot]: { ...prev[slot], ...patch } }));
+  }, []);
+
+  const runProcess = useCallback(
+    async (slot: Slot, assetId: string, secret: string) => {
+      patchSlot(slot, { phase: "processing", message: undefined, retryStage: undefined });
+      try {
+        const status = await completeUpload(assetId, secret);
+        if (status.status === "safe") patchSlot(slot, { phase: "safe", server: status });
+        else if (status.status === "rejected") patchSlot(slot, { phase: "rejected", server: status, message: status.message ?? "This file was rejected." });
+        else patchSlot(slot, { phase: "failed", retryStage: "process", message: "Processing did not finish. Select Retry." });
+      } catch (e) {
+        const err = e as UploadError;
+        patchSlot(slot, { phase: "failed", retryStage: err.retryable ? "process" : undefined, message: err.message });
+      }
+    },
+    [patchSlot],
+  );
+
+  const runUpload = useCallback(
+    async (slot: Slot, file: File) => {
+      try {
+        let { assetId, secret } = slotsRef.current[slot];
+        let target: Parameters<typeof putFile>[0] | undefined;
+        if (!assetId || !secret || slotsRef.current[slot].retryStage !== "upload") {
+          const signed = await signUpload(slot, file);
+          assetId = signed.assetId;
+          secret = signed.secret;
+          target = signed.upload;
+          uploadTargets.current[slot] = signed.upload;
+        } else {
+          target = uploadTargets.current[slot];
+        }
+        patchSlot(slot, { assetId, secret, phase: "uploading", progress: 0 });
+        await putFile(target!, file, (p) => patchSlot(slot, { progress: p }));
+        await runProcess(slot, assetId!, secret!);
+      } catch (e) {
+        const err = e as UploadError;
+        patchSlot(slot, { phase: "failed", retryStage: err.retryable ? "upload" : undefined, message: err.message });
+      }
+    },
+    [patchSlot, runProcess],
+  );
+  const uploadTargets = useRef<Partial<Record<Slot, Parameters<typeof putFile>[0]>>>({});
+  const files = useRef<Partial<Record<Slot, File>>>({});
+
+  const onFile = async (slot: Slot, file: File) => {
+    const prev = slotsRef.current[slot];
+    if (prev.localUrl) URL.revokeObjectURL(prev.localUrl);
+    files.current[slot] = file;
+    const localUrl = URL.createObjectURL(file);
+    setSlots((s) => ({ ...s, [slot]: { kind: "upload", phase: "checking", progress: 0, fileName: file.name, localUrl } }));
+    // Fast client checks; the server repeats every check on the real bytes.
+    if (!(ALLOWED_UPLOAD_MIME as readonly string[]).includes(file.type)) {
+      patchSlot(slot, { phase: "rejected", message: "This file type is not supported. Use an MP4 (H.264) or WebM video." });
+      return;
+    }
+    if (file.size > LIMITS.maxUploadBytes) {
+      patchSlot(slot, { phase: "rejected", message: `This file is ${(file.size / 1048576).toFixed(1)} MB. The limit is ${LIMITS.maxUploadBytes / 1048576} MB per clip.` });
+      return;
+    }
+    const d = await readLocalDuration(localUrl);
+    patchSlot(slot, { localDurationMs: d });
+    if (d !== null && d > LIMITS.maxTimedDurationMs) {
+      patchSlot(slot, { phase: "rejected", message: `This clip is ${(d / 1000).toFixed(1)} seconds long. Both clips together must fit in ${LIMITS.maxTimedDurationMs / 1000} seconds.` });
+      return;
+    }
+    await runUpload(slot, file);
+  };
+
+  const onRetry = (slot: Slot) => {
+    const s = slotsRef.current[slot];
+    if (s.retryStage === "process" && s.assetId && s.secret) void runProcess(slot, s.assetId, s.secret);
+    else if (files.current[slot]) void runUpload(slot, files.current[slot]!);
+  };
+
+  const clipDuration = (slot: Slot): { ms: number | null; verified: boolean } => {
+    const s = slots[slot];
+    if (s.kind === "template") return { ms: template[slot].durationMs, verified: true };
+    if (s.phase === "safe" && s.server?.durationMs != null) return { ms: s.server.durationMs, verified: true };
+    return { ms: s.localDurationMs ?? null, verified: false };
+  };
+  const g = clipDuration("greeting");
+  const sc = clipDuration("scare");
+  const totalMs = (g.ms ?? 0) + (sc.ms ?? 0) + LIMITS.transitionAddedMs;
+  const overBy = totalMs - LIMITS.maxTimedDurationMs;
+  const slotReady = (slot: Slot) => slots[slot].kind === "template" || slots[slot].phase === "safe";
+  const anyProcessing = (["greeting", "scare"] as Slot[]).some((s) => slots[s].kind === "upload" && ["checking", "uploading", "processing"].includes(slots[s].phase));
+  const ready = slotReady("greeting") && slotReady("scare") && overBy <= 0;
+
+  const clipFor = (slot: Slot): PlayableClip => {
+    const s = slots[slot];
+    if (s.kind === "upload" && s.phase === "safe" && s.server?.previewSrc) {
+      return { src: s.server.previewSrc, durationMs: s.server.durationMs ?? 0, hasAudio: s.server.hasAudio, integratedLufs: s.server.integratedLufs };
+    }
+    const t = template[slot];
+    return { src: t.src, durationMs: t.durationMs, hasAudio: t.hasAudio, integratedLufs: t.integratedLufs };
+  };
+
+  const effectiveOverlay = styleMode === "auto" ? { ...AUTO_OVERLAY_STYLE, x: overlayStyle.x, y: overlayStyle.y } : overlayStyle;
+  const effectiveFinal = styleMode === "auto" ? { ...AUTO_FINAL_STYLE, x: finalStyle.x, y: finalStyle.y } : finalStyle;
+
+  const playable: PlayableCard = useMemo(() => {
+    const greeting = clipFor("greeting");
+    const scare = clipFor("scare");
+    return {
+      recipientName: recipientName.trim(),
+      openingText: openingText.trim(),
+      finalMessage: finalMessage.trim(),
+      senderName: anonymous ? null : senderName.trim() || null,
+      overlayStyle: effectiveOverlay,
+      finalStyle: effectiveFinal,
+      greeting,
+      scare,
+      scareGainDb: scareGainDb(greeting, scare),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);
+
+  const validate = (): FieldErrors => {
+    const e: FieldErrors = {};
+    if (!recipientName.trim()) e.recipientName = "Enter the recipient's name.";
+    if (!openingText.trim()) e.openingText = "Enter the opening text.";
+    if (!finalMessage.trim()) e.finalMessage = "Enter the final message.";
+    if (!slotReady("greeting")) e.greeting = "The greeting clip is not ready yet.";
+    if (!slotReady("scare")) e.scare = "The jumpscare clip is not ready yet.";
+    return e;
+  };
+
+  const publish = async () => {
+    const e = validate();
+    setErrors(e);
+    setFormError(null);
+    if (Object.keys(e).length) {
+      setFormError("Some fields need attention before you can publish.");
+      return;
+    }
+    if (overBy > 0) {
+      setFormError(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit.`);
+      return;
+    }
+    setPublishing(true);
+    const slotBody = (slot: Slot) =>
+      slots[slot].kind === "template" ? { kind: "template", templateId: template.id } : { kind: "upload", mediaAssetId: slots[slot].assetId, secret: slots[slot].secret };
+    try {
+      const res = await fetch("/api/cards", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          publishRequestId: requestId.current,
+          recipientName,
+          occasion,
+          customOccasion,
+          openingText,
+          finalMessage,
+          senderName: anonymous ? "" : senderName,
+          anonymous,
+          greeting: slotBody("greeting"),
+          scare: slotBody("scare"),
+          overlayStyle: effectiveOverlay,
+          finalStyle: effectiveFinal,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = body?.error ?? {};
+        if (err.fields) setErrors(err.fields as FieldErrors);
+        setFormError(err.message ?? "Publishing failed. Try again.");
+        return;
+      }
+      setPublished({ token: body.token, path: body.path, expiryAt: body.expiryAt, anonymous: anonymous || !senderName.trim() });
+      window.scrollTo({ top: 0 });
+    } catch {
+      setFormError("We could not reach the server. Check your connection and select Publish again. You will not get a duplicate card.");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const reset = () => {
+    requestId.current = newRequestId();
+    setPublished(null);
+    setSlots({ greeting: emptySlot(), scare: emptySlot() });
+    setRecipientName("");
+    setEdited({ opening: false, final: false });
+    setSenderName("");
+    setAnonymous(false);
+    setErrors({});
+    setFormError(null);
+  };
+
+  if (published) {
+    return <SharePanel token={published.token} path={published.path} expiryAt={published.expiryAt} anonymous={published.anonymous} onAnother={reset} />;
+  }
+
+  return (
+    <div className="creator">
+      <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
+        <section className="panel" aria-labelledby="who">
+          <h2 id="who">Who is it for?</h2>
+          <div className="field">
+            <label htmlFor="recipientName">Recipient&apos;s name</label>
+            <input
+              id="recipientName"
+              type="text"
+              value={recipientName}
+              maxLength={TEXT_LIMITS.recipientName}
+              onChange={(e) => setRecipientName(e.target.value)}
+              aria-invalid={!!errors.recipientName}
+              aria-describedby={errors.recipientName ? "recipientName-err" : undefined}
+              autoComplete="off"
+              data-testid="recipient-name"
+            />
+            {errors.recipientName && (
+              <span className="error" id="recipientName-err">
+                {errors.recipientName}
+              </span>
+            )}
+          </div>
+          <fieldset className="field">
+            <legend>Occasion</legend>
+            <div className="chips">
+              {OCCASIONS.map((o) => (
+                <label key={o.id} className="chip">
+                  <input type="radio" name="occasion" value={o.id} checked={occasion === o.id} onChange={() => setOccasion(o.id)} data-testid={`occasion-${o.id}`} />
+                  <span>{o.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {occasion === "custom" && (
+            <div className="field">
+              <label htmlFor="customOccasion">Your occasion</label>
+              <input
+                id="customOccasion"
+                type="text"
+                value={customOccasion}
+                maxLength={TEXT_LIMITS.customOccasion}
+                placeholder="e.g. first marathon"
+                onChange={(e) => setCustomOccasion(e.target.value)}
+              />
+            </div>
+          )}
+        </section>
+
+        <section className="panel" aria-labelledby="words">
+          <h2 id="words">Your words</h2>
+          <div className="field">
+            <label htmlFor="openingText">Opening text (shown over the greeting clip)</label>
+            <input
+              id="openingText"
+              type="text"
+              value={openingText}
+              maxLength={TEXT_LIMITS.openingText}
+              onChange={(e) => {
+                setOpeningText(e.target.value);
+                setEdited((x) => ({ ...x, opening: true }));
+              }}
+              aria-invalid={!!errors.openingText}
+              data-testid="opening-text"
+            />
+            {errors.openingText && <span className="error">{errors.openingText}</span>}
+          </div>
+          <div className="field">
+            <label htmlFor="finalMessage">Final message (the sincere part, shown last)</label>
+            <textarea
+              id="finalMessage"
+              value={finalMessage}
+              maxLength={TEXT_LIMITS.finalMessage}
+              onChange={(e) => {
+                setFinalMessage(e.target.value);
+                setEdited((x) => ({ ...x, final: true }));
+              }}
+              aria-invalid={!!errors.finalMessage}
+              data-testid="final-text"
+            />
+            <span className="help">
+              {finalMessage.length}/{TEXT_LIMITS.finalMessage} characters
+            </span>
+            {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
+          </div>
+          {(edited.opening || edited.final) && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
+              Use the suggested text again
+            </button>
+          )}
+          <h3>From</h3>
+          <div className="field">
+            <label htmlFor="senderName">Your name (optional)</label>
+            <input
+              id="senderName"
+              type="text"
+              value={anonymous ? "" : senderName}
+              disabled={anonymous}
+              maxLength={TEXT_LIMITS.senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              data-testid="sender-name"
+            />
+            <span className="help">Leave it blank or choose anonymous to keep your name out of the email and the card.</span>
+          </div>
+          <label className="checkbox">
+            <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} data-testid="anonymous" />
+            <span>Send anonymously</span>
+          </label>
+        </section>
+
+        <section className="panel" aria-labelledby="clips">
+          <h2 id="clips">Clips</h2>
+          <p className="help" style={{ marginTop: 0 }}>
+            The greeting plays first. When it ends, the jumpscare starts on its own. Pick each one separately.
+          </p>
+          <div className="slots">
+            {(["greeting", "scare"] as Slot[]).map((slot) => (
+              <SlotPicker
+                key={slot}
+                slot={slot}
+                title={slot === "greeting" ? "1. Greeting clip" : "2. Jumpscare clip"}
+                template={template[slot]}
+                state={slots[slot]}
+                onKind={(kind) => (kind === "template" ? setSlots((s) => ({ ...s, [slot]: emptySlot() })) : patchSlot(slot, { kind: "upload" }))}
+                onFile={(f) => void onFile(slot, f)}
+                onRetry={() => onRetry(slot)}
+              />
+            ))}
+          </div>
+          {(errors.greeting || errors.scare) && <p className="form-error">{errors.greeting ?? errors.scare}</p>}
+          <div className={`duration${overBy > 0 ? " over" : ""}`} data-testid="duration" aria-live="polite">
+            <span>
+              Timed playback:{" "}
+              <strong data-testid="duration-total">
+                {(totalMs / 1000).toFixed(1)} s / {LIMITS.maxTimedDurationMs / 1000} s
+              </strong>
+              {(!g.verified || !sc.verified) && " (estimate until processing finishes)"} · the final message has no time limit
+            </span>
+            <div className="duration-bar" aria-hidden="true">
+              <div className="g" style={{ width: `${Math.min(100, ((g.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
+              <div className="s" style={{ width: `${Math.min(100, ((sc.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
+            </div>
+            {overBy > 0 && (
+              <strong role="alert" data-testid="duration-error">
+                {(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.
+              </strong>
+            )}
+          </div>
+        </section>
+
+        <section className="panel" aria-labelledby="style">
+          <h2 id="style">Style</h2>
+          <div className="tabs" role="tablist" aria-label="Text style mode">
+            <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "auto"} onClick={() => setStyleMode("auto")} data-testid="style-auto">
+              Auto Style
+            </button>
+            <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "custom"} onClick={() => setStyleMode("custom")} data-testid="style-custom">
+              Customize
+            </button>
+          </div>
+          <p className="help" style={{ marginTop: 0 }}>
+            Drag the text to place it, or focus it and use the arrow keys. {styleMode === "auto" ? "Auto Style picks the fonts and colors." : ""}
+          </p>
+          <div className="editor-stages">
+            <div style={{ width: "100%", display: "grid", justifyItems: "center", gap: 6 }}>
+              <span className="help">Over the greeting clip</span>
+              <EditorStage
+                src={clipFor("greeting").src}
+                text={openingText || " "}
+                style={effectiveOverlay}
+                onMove={(p) => setOverlayStyle((s) => ({ ...s, ...p }))}
+              />
+            </div>
+            <div style={{ width: "100%", display: "grid", justifyItems: "center", gap: 6 }}>
+              <span className="help">Final card</span>
+              <div style={{ width: "min(100%, 300px)" }}>
+                <FinalCard
+                  message={finalMessage || " "}
+                  style={effectiveFinal}
+                  senderName={anonymous ? null : senderName.trim() || null}
+                  onMove={(p) => setFinalStyle((s) => ({ ...s, ...p }))}
+                />
+              </div>
+            </div>
+          </div>
+          {styleMode === "custom" && (
+            <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+              <StyleControls title="Opening text" style={overlayStyle} onChange={setOverlayStyle} testPrefix="overlay" />
+              <StyleControls title="Final message" style={finalStyle} onChange={setFinalStyle} testPrefix="final" />
+            </div>
+          )}
+        </section>
+      </div>
+
+      <aside className="sticky" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+        <section className="panel" aria-labelledby="preview-h">
+          <h2 id="preview-h">Preview &amp; publish</h2>
+          <p className="help" style={{ marginTop: 0 }}>
+            Previews are private and never send anything. They use the same player, timing, and sound rules as the real card.
+          </p>
+          {anyProcessing && (
+            <p className="notice info" data-testid="preview-processing">
+              An upload is still processing. Preview unlocks when it finishes, so it matches final playback.
+            </p>
+          )}
+          <div className="cta-row" style={{ marginTop: 8 }}>
+            <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
+              Preview jumpscare
+            </button>
+            <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("full")} data-testid="preview-full">
+              Full preview
+            </button>
+          </div>
+          <hr style={{ borderColor: "rgba(255,247,230,0.15)", margin: "18px 0" }} />
+          <p className="help">Publishing seals the letter and gives you a private link that works for 7 days. You can copy it, email it, or both.</p>
+          {formError && (
+            <p className="notice error" role="alert" data-testid="form-error">
+              {formError}
+            </p>
+          )}
+          <button type="button" className="btn btn-primary" onClick={publish} disabled={publishing || anyProcessing} data-testid="publish" style={{ width: "100%" }}>
+            {publishing ? "Sealing…" : "Seal & publish"}
+          </button>
+        </section>
+      </aside>
+
+      {preview && (
+        <div className="modal" role="dialog" aria-modal="true" aria-label={preview === "full" ? "Full preview" : "Jumpscare preview"} data-testid="preview-modal">
+          <div className="modal-head">
+            <strong>{preview === "full" ? "Full preview" : "Jumpscare preview"}</strong>
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setPreview(null)} data-testid="close-preview">
+              Close preview
+            </button>
+          </div>
+          <p className="notice ok preview-banner" data-testid="preview-final-note">
+            This preview matches what the recipient will see and hear. Nothing is sent.
+          </p>
+          <Player key={preview} card={playable} mode="preview" startAt={preview === "jumpscare" ? "jumpscare" : "greeting"} onClose={() => setPreview(null)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A muted looping greeting clip with draggable text, measured like the real player. */
+function EditorStage({ src, text, style, onMove }: { src: string; text: string; style: TextStyle; onMove: (p: { x: number; y: number }) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [aspect, setAspect] = useState(9 / 16);
+  const frame = useFrame(ref, aspect);
+  return (
+    <div ref={ref} className="stage" data-testid="editor-stage">
+      <video
+        src={src}
+        muted
+        loop
+        autoPlay
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget;
+          if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
+        }}
+      />
+      <StageText text={text} style={style} frame={frame} onMove={onMove} label="Opening text" testId="editor-overlay" />
+    </div>
+  );
+}

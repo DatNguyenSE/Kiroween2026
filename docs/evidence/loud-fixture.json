@@ -1,0 +1,32 @@
+{
+  "fixture": "fixtures/loud-scare.mp4",
+  "slot": "scare",
+  "measuredAt": "2026-11-27T17:17:52.658Z",
+  "thresholds": {
+    "peakCapDbtp": -1.5,
+    "shortTermLimitLufs": -14,
+    "scareMomentaryLimitLufs": -10,
+    "scareOverGreetingOffsetLu": 0
+  },
+  "before": {
+    "integratedLufs": -5,
+    "truePeakDbtp": 2,
+    "shortTermMaxLufs": -5.5,
+    "momentaryMaxLufs": -4.5
+  },
+  "after": {
+    "integratedLufs": -14.1,
+    "truePeakDbtp": -7.5,
+    "shortTermMaxLufs": -14.6,
+    "momentaryMaxLufs": -13.6
+  },
+  "appliedGainDb": -9,
+  "attempts": 1,
+  "audioSilent": false,
+  "pairedWithTemplateGreeting": {
+    "greetingIntegratedLufs": -19.9,
+    "playerScareGainDb": -5.8
+  },
+  "notes": [],
+  "pass": true
+}

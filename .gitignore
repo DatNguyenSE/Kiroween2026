@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local secrets (never commit)
+.env
+.env.local
+.env.*.local
+.env.production
+.vercel/
+
+# local zero-credential runtime data
+.local-db/
+.local-storage/
+.tmp/
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# The .kiro directory is intentionally tracked (specs, steering, skills, agents, hooks).

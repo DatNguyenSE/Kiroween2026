@@ -1,0 +1,149 @@
+import { eq } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
+import { getDb } from "@/db/client";
+import { cards, mediaAssets } from "@/db/schema";
+import { lookupCard, publishCard, toPlayable } from "@/lib/cards/service";
+import { isWellFormedToken, newCardToken } from "@/lib/cards/token";
+import { AppError } from "@/lib/errors";
+import { cardBody, setClock, uploadFixture, withTempStorage } from "./helpers";
+
+const store = withTempStorage();
+afterEach(() => setClock(null));
+
+async function expectAppError(p: Promise<unknown>, code: string): Promise<AppError> {
+  try {
+    await p;
+  } catch (e) {
+    expect(e).toBeInstanceOf(AppError);
+    expect((e as AppError).code).toBe(code);
+    return e as AppError;
+  }
+  throw new Error(`expected ${code}`);
+}
+
+describe("tokens (Req 15.1)", () => {
+  it("are 128-bit, URL-safe and unique", () => {
+    const set = new Set(Array.from({ length: 2000 }, newCardToken));
+    expect(set.size).toBe(2000);
+    for (const t of set) expect(isWellFormedToken(t)).toBe(true);
+  });
+});
+
+describe("publishing (Req 6, 7)", () => {
+  it("publishes a template card that expires exactly 7 days later", async () => {
+    setClock("2026-11-01T10:00:00.000Z");
+    const r = await publishCard(cardBody(), "c1");
+    expect(r.expiryAt).toBe("2026-11-08T10:00:00.000Z");
+    const l = await lookupCard(r.token);
+    expect(l.state).toBe("ok");
+  });
+
+  it("keeps names and messages out of the link", async () => {
+    const r = await publishCard(cardBody({ recipientName: "Zelda Secret", finalMessage: "hidden words" }), "c1");
+    expect(r.token).not.toMatch(/Zelda|hidden/i);
+  });
+
+  it("is idempotent for a repeated publish request", async () => {
+    const body = cardBody();
+    const a = await publishCard(body, "c1");
+    const b = await publishCard(body, "c1");
+    expect(b.token).toBe(a.token);
+    expect(b.reused).toBe(true);
+  });
+
+  it("ignores any client duration and rejects pairs over 30 s from verified media", async () => {
+    const up = await uploadFixture(store, "greeting", "long-greeting.mp4");
+    expect(up.status.status).toBe("safe");
+    const body = cardBody({ greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, timedDurationMs: 1000 });
+    const e = await expectAppError(publishCard(body, "c1"), "too_long");
+    expect(e.message).toMatch(/seconds over the 30-second limit/);
+    const db = await getDb();
+    expect(await db.select().from(cards).where(eq(cards.publishRequestId, body.publishRequestId))).toHaveLength(0);
+  });
+
+  it("rejects an upload that is not safe yet", async () => {
+    const { signUpload } = await import("@/lib/uploads/service");
+    const s = await signUpload({ slot: "scare", mime: "video/mp4", bytes: 1000 }, "c1");
+    await expectAppError(publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } }), "c1"), "upload_not_ready");
+  });
+
+  it("rejects an upload with the wrong secret", async () => {
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    await expectAppError(publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: "nope" } }), "c1"), "unknown_upload");
+  });
+
+  it("supports all four template/upload combinations", async () => {
+    const combos: Array<[boolean, boolean]> = [[false, false], [false, true], [true, false], [true, true]];
+    for (const [gUp, sUp] of combos) {
+      const g = gUp ? await uploadFixture(store, "greeting", "short-greeting.webm") : null;
+      const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4") : null;
+      const r = await publishCard(
+        cardBody({
+          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "classic" },
+          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "classic" },
+        }),
+        "combo",
+      );
+      const l = await lookupCard(r.token);
+      if (l.state !== "ok") throw new Error("not ok");
+      const p = await toPlayable(l.card);
+      expect(p.greeting.src.startsWith(gUp ? "/api/cards/" : "/templates/")).toBe(true);
+      expect(p.scare.src.startsWith(sUp ? "/api/cards/" : "/templates/")).toBe(true);
+      expect(p.scareGainDb).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it("an upload cannot be attached to two cards", async () => {
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    const slot = { kind: "upload", mediaAssetId: up.assetId, secret: up.secret };
+    await publishCard(cardBody({ scare: slot }), "c1");
+    await expectAppError(publishCard(cardBody({ scare: slot }), "c1"), "upload_used");
+  });
+
+  it("validates required fields with English messages", async () => {
+    const e = await expectAppError(publishCard(cardBody({ recipientName: " ", finalMessage: "" }), "c1"), "invalid_input");
+    expect((e.extra.fields as Record<string, string>).recipientName).toMatch(/Enter/);
+  });
+
+  it("anonymous cards never expose the sender", async () => {
+    const r = await publishCard(cardBody({ anonymous: true, senderName: "Secret Sender" }), "c1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("not ok");
+    expect(l.card.senderDisplayName).toBeNull();
+    expect((await toPlayable(l.card)).senderName).toBeNull();
+  });
+});
+
+describe("lookup (Req 8.9, 15.6, 16.2)", () => {
+  it("treats malformed and unknown tokens the same", async () => {
+    expect(await lookupCard("abc")).toEqual({ state: "not_found" });
+    expect(await lookupCard(newCardToken())).toEqual({ state: "not_found" });
+  });
+
+  it("reading never changes the card", async () => {
+    const r = await publishCard(cardBody(), "c1");
+    const db = await getDb();
+    const before = (await db.select().from(cards).where(eq(cards.token, r.token)))[0];
+    for (let i = 0; i < 5; i++) await lookupCard(r.token);
+    const after = (await db.select().from(cards).where(eq(cards.token, r.token)))[0];
+    expect(after).toEqual(before);
+  });
+
+  it("expires at exactly publish + 7 days, before any cleanup", async () => {
+    setClock("2026-11-01T10:00:00.000Z");
+    const r = await publishCard(cardBody(), "c1");
+    setClock("2026-11-08T09:59:59.999Z");
+    expect((await lookupCard(r.token)).state).toBe("ok");
+    setClock("2026-11-08T10:00:00.000Z");
+    expect((await lookupCard(r.token)).state).toBe("expired");
+  });
+
+  it("uploaded media rows are attached to the published card", async () => {
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    const r = await publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "c1");
+    const db = await getDb();
+    const [card] = await db.select().from(cards).where(eq(cards.token, r.token));
+    const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, up.assetId));
+    expect(asset.cardId).toBe(card.id);
+  });
+});
