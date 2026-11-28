@@ -6,6 +6,9 @@ import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE, suggestText } from "@/lib/cards/d
 import { OCCASIONS, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
 import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
 import type { TemplateEntry } from "@/lib/templates";
+import { shareVisible } from "../backdrop/backdrop-machine";
+import { useBackdrop } from "../backdrop/BackdropProvider";
+import { OutroStage } from "../backdrop/OutroStage";
 import { FinalCard } from "../player/FinalCard";
 import { Player } from "../player/Player";
 import { StageText } from "../player/StageText";
@@ -41,6 +44,7 @@ export function Creator({ template }: Props) {
   const [preview, setPreview] = useState<null | "full" | "jumpscare">(null);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{ token: string; path: string; expiryAt: string; anonymous: boolean } | null>(null);
+  const backdrop = useBackdrop();
   const requestId = useRef(newRequestId());
   const [hydrated, setHydrated] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -198,6 +202,8 @@ export function Creator({ template }: Props) {
       return;
     }
     setPublishing(true);
+    // Unlock sound for the outro now, inside the click, before the network call (Requirement 29.10).
+    backdrop.prime();
     const slotBody = (slot: Slot) =>
       slots[slot].kind === "template" ? { kind: "template", templateId: template.id } : { kind: "upload", mediaAssetId: slots[slot].assetId, secret: slots[slot].secret };
     try {
@@ -226,7 +232,9 @@ export function Creator({ template }: Props) {
         setFormError(err.message ?? "Publishing failed. Try again.");
         return;
       }
+      // The card exists now, so the link is safe even if the outro never finishes (Requirement 29.8).
       setPublished({ token: body.token, path: body.path, expiryAt: body.expiryAt, anonymous: anonymous || !senderName.trim() });
+      backdrop.playOutro();
       window.scrollTo({ top: 0 });
     } catch {
       setFormError("We could not reach the server. Check your connection and select Publish again. You will not get a duplicate card.");
@@ -236,6 +244,7 @@ export function Creator({ template }: Props) {
   };
 
   const reset = () => {
+    backdrop.reset();
     requestId.current = newRequestId();
     setPublished(null);
     setSlots({ greeting: emptySlot(), scare: emptySlot() });
@@ -247,6 +256,7 @@ export function Creator({ template }: Props) {
     setFormError(null);
   };
 
+  if (published && !shareVisible(backdrop.phase)) return <OutroStage />;
   if (published) {
     return <SharePanel token={published.token} path={published.path} expiryAt={published.expiryAt} anonymous={published.anonymous} onAnother={reset} />;
   }

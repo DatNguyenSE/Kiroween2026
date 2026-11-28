@@ -69,6 +69,23 @@ These are digital signal limits. How loud it sounds at the ear depends on the de
 4. Update [`ATTRIBUTIONS.md`](ATTRIBUTIONS.md) with the new author and license.
 5. Keep the scare moderate: stylized imagery, no strobing (more than 3 flashes per second), no graphic gore.
 
+## Backdrop video
+
+The home page, creator and demo sit on one team-recorded video, `public/backdrop/intro.mp4`. It is not a template clip: nothing in a card uses it, and `/c/[token]` never shows it. Limits and paths are in `BACKDROP` in [`lib/config.ts`](../lib/config.ts).
+
+| Step | What happens |
+|---|---|
+| Explore on `/` | Plays from 0 s and pauses at the first frame at or after 2.15 s (`introEndSeconds`) |
+| Held frame | The paused video is the page backdrop. Direct visits seek to 2.17 s (`heldSeekSeconds`), the same frame |
+| Seal & publish succeeds | The rest plays and stops on the last frame. The share section appears after it, or at once on Skip, error or after 9 s |
+
+To replace or re-export it:
+
+```
+npm run backdrop:generate -- "path\to\your-video.mp4"
+```
+
+The script re-encodes to 720p H.264 + AAC with keyframes at 0 s and 2.15 s, runs the clip through the same audio pipeline as every other clip (true peak at most −1.5 dBTP, short-term at most −14 LUFS), estimates flashes per second from frame luma (limit 3), rewrites the three stills (`frame-start.webp`, `frame-held.webp`, `frame-end.webp`), and writes [`evidence/backdrop.json`](evidence/backdrop.json). It exits nonzero when a limit is broken. If you change `introEndSeconds`, run it again so `heldSeekSeconds` and the stills still match. Update [`ATTRIBUTIONS.md`](ATTRIBUTIONS.md) when the footage changes.
 ## Manifest fields
 
 | Field | Meaning |

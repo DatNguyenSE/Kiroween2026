@@ -453,6 +453,34 @@ This document is derived only from the authoritative project brief. It replaces 
 3. WHERE an AI feature is added after the core requirements pass, THE App SHALL provide a usable fallback when the AI service is unavailable.
 4. WHERE AI video generation is added, THE project SHALL use only a free path and SHALL document the fallback.
 
+### Requirement 29: Cinematic backdrop
+
+**User Story:** As a visitor, I want the landing page and the creator to sit on an atmospheric video backdrop, so that the product feels like the horror greeting it makes.
+
+#### Glossary additions
+
+- **Backdrop**: One decorative, team-recorded video (`public/backdrop/intro.mp4`) shown behind the page on `/`, `/create` and `/demo`.
+- **Intro_End**: 2.15 seconds into the Backdrop video (`BACKDROP.introEndSeconds` in `lib/config.ts`).
+- **Held_Frame**: The Backdrop paused at Intro_End.
+- **Outro**: The part of the Backdrop video after Intro_End, played once after a successful publish and ending on its last frame.
+
+#### Acceptance Criteria
+
+1. WHEN a visitor loads `/`, THE App SHALL show the Backdrop paused at second 0 with a description of the project and its process and an "Explore" control, and SHALL play no media and no sound before the visitor activates "Explore".
+2. WHEN the visitor activates "Explore", THE App SHALL play the Backdrop from second 0 to Intro_End with sound, pause it at Intro_End, and then show the landing content (title, tagline, "Create a card", and "Open the judge demo" while the Demo_Switch is on).
+3. WHEN a visitor loads `/create` or `/demo`, or navigates to them from within the App, THE App SHALL show the Held_Frame as the page backdrop.
+4. THE App SHALL show no Backdrop on `/c/[token]`, so the Sealed_Letter keeps its twist-free wording and no media plays before Open Letter.
+5. WHEN a Sender publishes a Card successfully, THE Creator SHALL play the Outro with sound while the form is hidden, end on the last frame of the video, and then show the share section over that frame.
+6. THE Creator SHALL not play the Outro when validation or publishing fails.
+7. WHEN the Outro cannot load, fails, is skipped with the Skip control, or exceeds a safety timeout, THE Creator SHALL show the share section immediately.
+8. THE Creator SHALL create the Card when publishing succeeds, independent of whether the Outro finishes, so the Card_Link is never lost.
+9. WHEN the Sender starts another card or the Recipient activates "Prank someone else", THE App SHALL return the Backdrop to the Held_Frame.
+10. WHILE the Backdrop plays with sound, THE App SHALL provide a mute control and SHALL start sound only after a visitor gesture (Explore or Seal & publish).
+11. WHERE Reduced_Motion is active, THE App SHALL show the Held_Frame and the landing content immediately without an Explore gate, SHALL not animate the Backdrop, and SHALL show the share section immediately after publishing.
+12. THE Backdrop video SHALL contain no flashing that exceeds three flashes in any one-second period, and its audio SHALL stay within the Peak_Cap and Short_Term_Limit.
+13. THE Backdrop SHALL be decorative: hidden from assistive technology, behind all content, with text over it meeting a contrast ratio of at least 4.5:1.
+14. THE project documentation SHALL record the Backdrop video and its still frames in the asset attributions as original footage recorded by the team.
+
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |
@@ -490,3 +518,4 @@ Limit values in A1 to A3, A5, and A10 are placeholders until verified against cu
 | Judge demo | 18 | 27.10 |
 | Email | 19, 20, 21 | 27.8 |
 | Platform and docs | 23, 25, 26, 28 | 27.1, 27.2 |
+| Cinematic backdrop | 29 | `e2e/backdrop.spec.ts`, `tests/backdrop-machine.test.ts` |

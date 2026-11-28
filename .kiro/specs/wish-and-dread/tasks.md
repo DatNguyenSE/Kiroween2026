@@ -408,6 +408,40 @@ Conventions:
   - Confirm `docs/TEST_REPORT.md` matches the runs, then write the handoff: exact local run command, verified URLs, files to read first, e2e checks that passed, and the external setup that remains (deployment, real email, public repo, YouTube, Devpost submission; all need team authorization)
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 14. Cinematic backdrop on `/`, `/create`, `/demo` (Requirement 29)
+  - [x] 14.1 Update the spec
+    - Requirement 29, the "Cinematic Backdrop" design section, and this task
+    - _Requirements: 29.1 to 29.14_
+    - **Check:** `npm run check:kiro && npm run check:docs` exit 0
+  - [x] 14.2 Process the video and produce stills
+    - `scripts/process-backdrop.ts`, `npm run backdrop:generate`, `public/backdrop/`, `BACKDROP` constants in `lib/config.ts`, attribution entry
+    - _Requirements: 29.12, 29.14_
+    - **Check:** the script prints duration, size, LUFS, true peak and flashes per second within the limits; `npm run check:docs` passes
+  - [x] 14.3 Backdrop state machine and provider
+    - `components/backdrop/backdrop-machine.ts`, `BackdropProvider`, `Backdrop`, mounted in `app/layout.tsx`; held frame on `/create` and `/demo`, none on `/c/[token]`
+    - _Requirements: 29.3, 29.4, 29.10, 29.13_
+    - **Check:** `npm run test -- backdrop-machine`
+  - [x] 14.4 Landing intro and reveal
+    - `LandingStage`, Explore gate, play to 2.15 s, reveal content, mute control, reduced motion
+    - _Requirements: 29.1, 29.2, 29.10, 29.11_
+    - **Check:** `npx playwright test e2e/backdrop.spec.ts`
+  - [x] 14.5 Publish outro
+    - Outro after a successful publish, Skip, error and timeout fallbacks, reset to the held frame
+    - _Requirements: 29.5, 29.6, 29.7, 29.8, 29.9_
+    - **Check:** `npx playwright test e2e/backdrop.spec.ts e2e/duration.spec.ts`
+  - [x] 14.6 Eerie styling
+    - `globals.css`, `TopBar`, `decor.tsx`: scrim, vignette, grain, fog, logo glow, reduced-motion fallbacks
+    - _Requirements: 29.11, 29.13, 22.1, 22.2, 22.6_
+    - **Check:** `npx playwright test e2e/a11y.spec.ts`
+  - [x] 14.7 Keep the suite green and add backdrop e2e
+    - The `publish()` helper clicks Skip on the outro, plus `e2e/backdrop.spec.ts`
+    - _Requirements: 29.1 to 29.11, 27.2_
+    - **Check:** `npx playwright test` passes on all four projects
+  - [x] 14.8 Documentation and final verification
+    - README, JUDGE_GUIDE, TEST_REPORT, KIRO_USAGE, ATTRIBUTIONS
+    - _Requirements: 29.14, 26.3_
+    - **Check:** `npm run verify && npm run build && npx playwright test`
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The e2e tasks 7.4 to 7.12 and unit tests in 7.2 are required.

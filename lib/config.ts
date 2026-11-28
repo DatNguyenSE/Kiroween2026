@@ -62,6 +62,30 @@ export const RATE_LIMITS = {
   emailGlobalPerDay: 250,
 } as const;
 
+/** Cinematic backdrop on `/`, `/create` and `/demo` (Requirement 29). Safe for client bundles. */
+export const BACKDROP = {
+  video: "/backdrop/intro.mp4",
+  stills: {
+    start: "/backdrop/frame-start.webp",
+    held: "/backdrop/frame-held.webp",
+    end: "/backdrop/frame-end.webp",
+  },
+  /** The intro plays from 0 s to here, then the video pauses. */
+  introEndSeconds: 2.15,
+  /**
+   * Where to seek to show the held frame directly. The video runs at 30 fps, so the
+   * first frame at or after 2.15 s starts at 2.1667 s; seeking slightly past it shows
+   * exactly that frame, the same one the intro pauses on.
+   */
+  heldSeekSeconds: 2.17,
+  /** If the outro has not ended after this long, the share section is shown anyway. */
+  outroTimeoutMs: 9_000,
+  /** Routes that show the backdrop. `/c/[token]` is deliberately absent (Requirement 29.4). */
+  routes: ["/", "/create", "/demo"],
+  /** Flash limit for the video (Requirement 5.7, 29.12). */
+  maxFlashesPerSecond: 3,
+} as const;
+
 export function isDemoEnabled(): boolean {
   return (process.env.DEMO_ENABLED ?? "true").trim().toLowerCase() !== "false";
 }

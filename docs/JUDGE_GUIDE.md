@@ -2,6 +2,10 @@
 
 Live app: **[TODO: live app URL after the team deploys]**. Locally: `npm install && npm run dev`, then use http://localhost:3000.
 
+## 0. The opening (10 seconds)
+
+Open the home page. You see a cemetery gate and an **Explore** button. Select it: the gate opens with sound for about two seconds and the page content appears over a still frame of the graveyard. That frame stays behind `/create` and `/demo`. When you publish a card, the rest of the video plays and ends on a mausoleum before the link appears. **Skip** and **Sound on / Sound off** are always shown.
+
 ## 1. The seeded demo (20 seconds)
 
 1. Open **`/demo`**. You see a sealed letter "For Sam, sealed by Alex". The page gives no warning about what comes next.

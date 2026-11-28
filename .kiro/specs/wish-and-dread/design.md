@@ -403,6 +403,29 @@ stateDiagram-v2
 
 This single `usePlayerMachine` hook (implemented with a small reducer, no external state library needed) drives the `<Player>` component, used identically by Preview (Requirement 4.2), Recipient_View, and Judge_Demo (18.2). `Reduced_Motion` swaps the `transition` state's blood-drip/animated visuals for static or opacity-only equivalents (8.6) without changing the state graph.
 
+## Cinematic Backdrop (Requirement 29)
+
+One persistent decorative `<video>` lives in a client `BackdropProvider` mounted in `app/layout.tsx`, so it survives client-side navigation between `/`, `/create` and `/demo`. It is not rendered on `/c/[token]` (29.4). A pure reducer (`components/backdrop/backdrop-machine.ts`, no DOM) drives it, mirroring `player-machine.ts`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> intro: load "/" (also on reload)
+    [*] --> held: land on /create or /demo
+    intro --> introPlaying: Explore (user gesture, sound on)
+    introPlaying --> held: currentTime >= 2.15 s, pause and seek to 2.15 s
+    held --> outroPlaying: publish succeeded (user gesture)
+    outroPlaying --> ended: video ended, Skip, error, or timeout
+    ended --> held: Create another card / Prank someone else
+    held --> intro: reload "/"
+```
+
+- **Precise stop.** The pause at 2.15 s uses `requestVideoFrameCallback` (fallback `requestAnimationFrame`), never `timeupdate`, which fires only a few times per second.
+- **Asset.** `scripts/process-backdrop.ts` re-encodes the team's footage to H.264 + AAC with `+faststart`, writes `public/backdrop/intro.mp4`, and extracts three still frames (0 s, 2.15 s, last frame) as WebP. Stills cover the loading and error cases so the page never flashes black. The script measures loudness with `lib/media/measure.ts` and luminance changes per second, and attenuates audio to the same caps as other clips (13.2, 13.4, 29.12). Only the `BACKDROP` constants in `lib/config.ts` hold the paths and `introEndSeconds`.
+- **Publish.** `Creator.publish()` still creates the Card first and stores `published`. `SharePanel` renders only when the backdrop phase is `held` with no outro pending, `ended`, or when the outro failed or timed out (29.5, 29.7, 29.8). Validation or API errors never start the outro (29.6).
+- **Reduced motion.** The provider starts in `held`, there is no Explore gate, and the share section shows at once (29.11).
+- **Tests.** No test-only flag. The shared `publish()` e2e helper clicks the real Skip control when the outro appears, so existing specs stay fast and the production path is what runs. `e2e/backdrop.spec.ts` covers the intro, the outro, Skip, failure and reduced motion.
+- **Decorative.** The element is `aria-hidden`, fixed behind content, with a dark scrim so text keeps a 4.5:1 contrast ratio (29.13).
+
 ## Text Layout Model (Overlay_Text and Final_Card text)
 
 - Position is stored as `{ xFraction: number, yFraction: number }` in `[0, 1]`, relative to the top-left of the `Video_Frame` — the visible rendered rectangle of the video **excluding letterbox bars** (3.5).

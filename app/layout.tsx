@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { BackdropProvider } from "@/components/backdrop/BackdropProvider";
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "@fontsource/nosifer/400.css";
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        {children}
+        <BackdropProvider>{children}</BackdropProvider>
       </body>
     </html>
   );

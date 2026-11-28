@@ -3,7 +3,7 @@ import Link from "next/link";
 export function TopBar({ minimal = false }: { minimal?: boolean }) {
   return (
     <header className="topbar">
-      <Link className="brand" href="/">
+      <Link className="brand logo" href="/" data-text="Wish & Dread">
         Wish <span>&amp;</span> Dread
       </Link>
       {!minimal && (

@@ -47,6 +47,26 @@ Browsers (Playwright 1.65.1): Chromium 1255 and WebKit 2388, each at 390×844 (m
 | 12.1–12.3 | A text file renamed `.mp4`, a truncated MP4, HEVC, oversize (declared and actual) and a 26 s clip are rejected with English messages | Pass, `tests/media.test.ts`, `tests/uploads.test.ts` |
 | 14.7 | A crashed upload stuck in `processing` is reclaimable. A missing upload stays retryable on the same row | Pass |
 
+## Cinematic backdrop (Requirement 29)
+
+Run on 2026-11-29 (UTC+7), same machine and browsers as above.
+
+| Req | Check | How | Expected | Actual |
+|---|---|---|---|---|
+| 29.12, 29.14 | Backdrop asset | `npm run backdrop:generate` ([evidence](evidence/backdrop.json)) | Audio within the caps, at most 3 flashes per second, keyframe at 2.15 s | 5.55 s, 1280×720, 1.7 MB. Before: −16.8 LUFS, −1.9 dBTP, short-term −15.8. After (−0.1 dB): −17.0 LUFS, −2.4 dBTP, short-term −16.0. 0 flashes per second. Keyframes at 0 s and 2.167 s |
+| 29 | State machine, flash estimate, assets | `tests/backdrop-machine.test.ts` | Every transition, route rule and limit holds | Pass, 18 tests |
+| 29.1, 29.2, 29.10 | Gate on `/` | `e2e/backdrop.spec.ts` | Paused at 0 s before Explore. Explore plays with sound, pauses between 2.14 and 2.30 s, then the content and buttons show. Mute works. Reload returns to the gate | Pass in all 4 projects. Screenshots: [gate](evidence/screens/backdrop-chromium-desktop-1-intro.png), [landing](evidence/screens/backdrop-chromium-desktop-2-landing.png) |
+| 29.3 | Held frame on `/create` and `/demo` | same | Direct visits sit paused on the 2.15 s frame. Navigating from `/` keeps the same `<video>` element without replaying | Pass in all 4 projects ([create](evidence/screens/backdrop-chromium-desktop-3-create.png), [demo](evidence/screens/backdrop-chromium-desktop-3-demo.png)) |
+| 29.4 | No backdrop on a card link | same | `/c/[token]` has no backdrop element | Pass |
+| 29.5, 29.8 | Publish outro | same | Form hidden, the rest plays, stops on the last frame, then the share panel shows a `/c/` link | Pass ([outro](evidence/screens/backdrop-chromium-desktop-4-outro.png), [share](evidence/screens/backdrop-chromium-desktop-5-share.png)) |
+| 29.6, 29.7, 29.9 | Failed publish, Skip, another card | same | No outro after a validation error. Skip shows the panel at once. "Make another card" returns to the held frame | Pass |
+| 29.7 | Video fails to load | same, request aborted | Stills stand in, the gate and the link still work | Pass on Chromium. Skipped on WebKit, where Playwright cannot intercept media requests |
+| 29.11 | Reduced motion | same, `reducedMotion: "reduce"` | No gate, content at once, no outro | Pass in all 4 projects |
+| 27.2 | Whole suite after the change | `npx playwright test` | Every earlier scenario still passes | **122/124 pass, 2 skipped** (the WebKit video-failure case above), 0 failed, in 13.7 min. 31 tests × 4 projects |
+| 23.3 | Lint, types, unit tests, checks, build | `npm run verify`, `npm run build` | All exit 0 | Pass. 85/85 unit tests in 12 files |
+
+The WebKit projects first failed the `/demo` held-frame check (WebKit ignored a seek issued before enough data loaded). After the fix, `e2e/backdrop.spec.ts` passed twice in a row on `webkit-mobile` and `webkit-desktop` (52 passed, 4 skipped as noted above). The shared `publish()` helper now clicks Skip on the outro, so the earlier specs run the real publish path.
+
 ## NOT VERIFIED (needs team action)
 
 | Item | Why | How to verify |
@@ -58,3 +78,4 @@ Browsers (Playwright 1.65.1): Chromium 1255 and WebKit 2388, each at 390×844 (m
 | Video frames in WebKit screenshots | Playwright WebKit on Windows plays the clips (`currentTime` advances, scenes change) but captures a black video frame ([example](evidence/screens/e2e-webkit-mobile-greeting.png)) | Open the demo on a real iPhone (Safari) and on macOS Safari |
 | Real devices (iPhone Safari, Android Chrome) and Firefox | Not available in the session | Quang: test on phones and record the result |
 | Sound levels by ear | The limits are digital signal measurements | Listen on a phone at normal volume |
+| Backdrop sound on a real iPhone | iOS may refuse sound for the publish outro if the unlock inside the tap does not carry over the network call. The code then falls back to muted playback, which Playwright cannot show | Publish a card on an iPhone with sound on and listen for the outro |

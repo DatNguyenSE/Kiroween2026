@@ -35,6 +35,7 @@ People who want a greeting that gets a reaction, such as friends, partners, cowo
 - **Sharing**: Copy Link and Send by Email, both always available. The email hides the twist ("You have a surprise from Riley" or "You have a mystery letter"). Duplicate sends are blocked, and a failed send keeps the link working.
 - **Privacy**: 128-bit opaque links, no names in URLs, private storage, no plain-text addresses stored. Cards expire exactly 7 days after publishing, and a daily cleanup deletes their uploads.
 - **Judge demo** at `/demo`, independent of expiry, switched by `DEMO_ENABLED`.
+- **Cinematic backdrop**: `/` opens on a cemetery gate with an Explore button. Explore plays the first 2.15 s of a team-recorded video (with sound), then the page content appears. That frame stays behind `/`, `/create` and `/demo`. After a successful Seal & publish the rest of the video plays and ends on its last frame, then the share section appears. Skip and a mute control are always there. Reduced motion shows the still frame with no gate, and card links (`/c/...`) never show it. See [docs/ATTRIBUTIONS.md](docs/ATTRIBUTIONS.md).
 
 ## Quick start
 
@@ -50,6 +51,7 @@ Open http://localhost:3000. No accounts or keys are needed. The database (PGlite
 | `npm run dev` | App on port 3000 |
 | `npm run verify` | Lint, typecheck, unit tests, template check, Kiro artifact check |
 | `npm run e2e` | Playwright on Chromium + WebKit, mobile + desktop (first run: `npx playwright install chromium webkit`) |
+| `npm run backdrop:generate -- <video.mp4>` | Re-encode the backdrop video, cap its sound, check flashes, write the stills (see [docs/TEMPLATES.md](docs/TEMPLATES.md)) |
 | `npm run check:loud` | Run the deliberately loud fixture through the audio pipeline |
 | `npm run check:release` | Pre-judging checklist |
 | `npm run build` | Production build |

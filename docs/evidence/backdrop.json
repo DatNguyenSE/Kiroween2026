@@ -1,0 +1,42 @@
+{
+  "source": "G:\\Kiroween image\\1128.mp4",
+  "output": "public\\backdrop\\intro.mp4",
+  "durationSeconds": 5.55,
+  "introEndSeconds": 2.15,
+  "outroSeconds": 3.4,
+  "sizeBytes": 1777929,
+  "width": 1280,
+  "height": 720,
+  "hasAudio": true,
+  "audioSilent": false,
+  "audioCaps": {
+    "truePeakDbtp": -1.5,
+    "shortTermLufs": -14
+  },
+  "before": {
+    "integratedLufs": -16.8,
+    "truePeakDbtp": -1.9,
+    "shortTermMaxLufs": -15.8,
+    "momentaryMaxLufs": -13.2
+  },
+  "after": {
+    "integratedLufs": -17,
+    "truePeakDbtp": -2.4,
+    "shortTermMaxLufs": -16,
+    "momentaryMaxLufs": -13.4
+  },
+  "appliedGainDb": -0.1,
+  "maxFlashesPerSecond": 0,
+  "keyframeAtIntroEnd": true,
+  "keyframes": [
+    0,
+    2.167
+  ],
+  "stills": [
+    "/backdrop/frame-start.webp",
+    "/backdrop/frame-held.webp",
+    "/backdrop/frame-end.webp"
+  ],
+  "measuredOn": "2026-11-28",
+  "problems": []
+}

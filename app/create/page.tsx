@@ -13,10 +13,12 @@ export default function CreatePage() {
     <div className="shell">
       <TopBar />
       <main id="main">
-        <h1 style={{ fontFamily: "var(--font-horror)", fontWeight: 400, fontSize: "clamp(26px, 6vw, 40px)", margin: "0 0 4px" }}>Seal a letter</h1>
-        <p className="tagline" style={{ fontSize: 20 }}>
-          A little wish. A little terror.
-        </p>
+        <div className="page-head">
+          <h1 style={{ fontFamily: "var(--font-horror)", fontWeight: 400, fontSize: "clamp(26px, 6vw, 40px)", margin: "0 0 4px" }}>Seal a letter</h1>
+          <p className="tagline" style={{ fontSize: 20 }}>
+            A little wish. A little terror.
+          </p>
+        </div>
         <Creator template={manifest.templates[0]} />
       </main>
     </div>

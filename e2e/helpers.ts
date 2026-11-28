@@ -35,7 +35,12 @@ export async function waitReady(page: Page, slot: "greeting" | "scare") {
 
 export async function publish(page: Page): Promise<string> {
   await page.getByTestId("publish").click();
-  await expect(page.getByTestId("share-panel")).toBeVisible();
+  // After a successful publish the rest of the backdrop video plays. Skip it like a hurried sender would.
+  const panel = page.getByTestId("share-panel");
+  const skip = page.getByTestId("outro-skip");
+  await expect(panel.or(skip)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(panel).toBeVisible();
   return page.getByTestId("card-link").inputValue();
 }
 
