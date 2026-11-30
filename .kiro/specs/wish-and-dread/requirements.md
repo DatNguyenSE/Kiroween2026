@@ -455,6 +455,8 @@ This document is derived only from the authoritative project brief. It replaces 
 
 ### Requirement 29: Cinematic backdrop
 
+> **Retired (2026-12-01).** Replaced by Requirements 30 to 34. The team removed the backdrop video from every route. The criteria below stay for traceability with task 14 and its evidence, and no longer apply.
+
 **User Story:** As a visitor, I want the landing page and the creator to sit on an atmospheric video backdrop, so that the product feels like the horror greeting it makes.
 
 #### Glossary additions
@@ -481,6 +483,108 @@ This document is derived only from the authoritative project brief. It replaces 
 13. THE Backdrop SHALL be decorative: hidden from assistive technology, behind all content, with text over it meeting a contrast ratio of at least 4.5:1.
 14. THE project documentation SHALL record the Backdrop video and its still frames in the asset attributions as original footage recorded by the team.
 
+### Requirements 30 to 34: Wish and Dread moods (added 2026-12-01)
+
+The App now has two moods. The site first looks like an ordinary, friendly card maker (Wish). A spider hanging in one corner is the only hint of the other side. Pulling the spider "unmasks" the site into its horror costume (Dread). A Wish card is a sincere greeting with no scare. A Dread card keeps the original greeting, jumpscare and final card flow. The Sender picks the mood; the Recipient never does.
+
+#### Glossary additions
+
+- **Mood**: `wish` or `dread`. Chosen by the Sender on `/` and stored on the Card.
+- **Wish_Look**: White background, friendly icons, a plain Arial logo reading "Wish", and the Wish fonts (Playfair Display and Dancing Script).
+- **Dread_Look**: Dark red and black background, cobwebs, Halloween icons, the full "Wish & Dread" logo in a dripping typeface, and the Dread fonts (Nosifer and Creepster).
+- **Spider_Lure**: A spider hanging from a top corner of `/` on a thread drawn in code, swaying gently.
+- **Pull_Threshold**: The pull distance past which a released Spider_Lure triggers the Unmasking (`SPIDER.pullThresholdPx` in `lib/config.ts`).
+- **Unmasking**: The animated change from Wish_Look to Dread_Look: background color shift, the logo gains "& Dread" in a dripping typeface, cobwebs spread from the corner, and each Wish icon morphs into its paired Dread icon.
+- **Icon_Pair**: A Wish icon and a Dread icon with a similar silhouette (envelope and coffin, balloon and ghost, flower and dead rose, heart and bat, candle and green-flame candle).
+- **Unmask_Sound**: A short sound of the spider dropping and wind, with no laughter, at most 3 seconds long.
+- **Envelope**: The sealed screen and the Link_Preview_Image for both moods: a plain envelope with the recipient name and a stamp.
+- **Link_Preview_Image**: The Open Graph image shown when a Card_Link is pasted into a chat app.
+
+### Requirement 30: Landing page and the Spider_Lure
+
+**User Story:** As a visitor, I want the site to look like a normal card maker with one odd spider, so that pulling it feels like discovering a secret.
+
+#### Acceptance Criteria
+
+1. WHEN a visitor loads `/`, THE App SHALL show the Wish_Look with a "Create a card" button, the Spider_Lure, a small hint reading "psst… don't pull the spider", and no media playback or sound.
+2. WHILE no pull is in progress, THE Spider_Lure SHALL sway gently with no flashing.
+3. WHILE the visitor drags the Spider_Lure down by mouse or touch, THE App SHALL stretch the thread to follow the pointer and darken the page in proportion to the pull distance, without scrolling the page.
+4. IF the visitor releases the Spider_Lure before the Pull_Threshold, THEN THE App SHALL spring the spider back and restore the Wish_Look.
+5. WHEN the visitor releases the Spider_Lure past the Pull_Threshold, THE App SHALL run the Unmasking, play the Unmask_Sound, and then open the Creator in the Dread mood.
+6. THE Spider_Lure SHALL be a focusable control with the accessible name "Pull the spider", and activating it by click, tap, Enter or Space SHALL have the same effect as a pull past the Pull_Threshold.
+7. WHEN the visitor activates "Create a card", THE App SHALL open the Creator in the Wish mood with no Unmasking.
+8. THE App SHALL provide a visible mute control on `/` that silences the Unmask_Sound.
+9. WHERE Reduced_Motion is active, THE App SHALL show the Spider_Lure without sway, and SHALL replace the Unmasking with an opacity-only crossfade.
+10. THE Unmasking SHALL finish within 3 seconds and SHALL contain no flashing that exceeds three flashes in any one-second period.
+11. WHEN a visitor returns to `/`, THE App SHALL show the Wish_Look again.
+12. THE Unmask_Sound SHALL stay within the Peak_Cap and the Short_Term_Limit.
+
+### Requirement 31: Creator in each mood
+
+**User Story:** As a Sender, I want the Creator to match the mood I picked, so that a sincere card never shows horror and a prank card feels ominous.
+
+#### Acceptance Criteria
+
+1. THE Creator SHALL read the Mood from the route and SHALL offer no control to switch the Mood; the Sender changes the Mood only by returning to `/`.
+2. WHILE the Mood is `wish`, THE Creator SHALL use the Wish_Look, offer only Wish Templates and Wish font presets, show one Greeting_Clip Slot, and hide the Scare_Clip Slot and the Jumpscare preview.
+3. WHILE the Mood is `wish`, THE Creator SHALL let the Sender choose a Wish Template or an Upload for the Greeting_Clip Slot.
+4. WHILE the Mood is `dread`, THE Creator SHALL use the Dread_Look, offer only Dread Templates and Dread font presets, and keep both Slots, the Jumpscare preview and the Full preview.
+5. WHEN the Mood is `wish`, THE App SHALL compute the Timed_Duration from the Greeting_Clip alone.
+6. WHEN a Card is published, THE App SHALL store its Mood and SHALL reject publishing with an English error if a Wish Card has a Scare_Clip Slot, a Dread Card lacks one, or a Slot names a Template of the other Mood.
+7. THE Creator SHALL fill default opening text and final message in the voice of the Mood: sincere for `wish`, teasing for `dread`.
+
+### Requirement 32: Recipient flow in each mood
+
+**User Story:** As a Recipient, I want every card to arrive looking harmless, so that a Dread card still surprises me.
+
+#### Acceptance Criteria
+
+1. THE Recipient_View SHALL show the same Envelope, wording, page title and social preview metadata for both Moods, so that nothing reveals the Mood before Open Letter.
+2. THE Recipient_View SHALL not ask the Recipient to choose a Mood.
+3. WHEN the Recipient opens a Wish Card, THE Player SHALL play the Greeting_Clip with Overlay_Text in the Wish_Look and then show the Final_Card in the Wish_Look, with no transition and no Scare_Clip.
+4. WHEN the Recipient opens a Dread Card, THE Player SHALL play the Greeting_Clip in the Wish_Look, run the Unmasking during the transition, play the Scare_Clip, and show the Final_Card in the Dread_Look.
+5. THE Player SHALL count the Unmasking as transition time in the Timed_Duration of a Dread Card.
+6. THE Final_Card of a Wish Card SHALL have exactly one onward action labeled "Make your own card", linking to `/`.
+7. THE Final_Card of a Dread Card SHALL have exactly one onward action labeled "Prank someone else", linking to the Creator in the Dread mood.
+8. THE Player SHALL apply sound off at start, Sound On, mute and Skip to Message in both Moods.
+9. THE Preview SHALL show the same Mood flow as Recipient_View.
+
+### Requirement 33: Link preview image
+
+**User Story:** As a Sender, I want my link to show a pretty envelope when I paste it into a chat, so that the Recipient wants to open it.
+
+#### Acceptance Criteria
+
+1. WHEN a client requests the Link_Preview_Image of a valid Card, THE App SHALL return a 1200 × 630 image of the Envelope showing the recipient name and a stamp.
+2. THE Link_Preview_Image SHALL look the same for both Moods and SHALL show no sender name, no jumpscare reference and no message text.
+3. WHEN a client requests the Link_Preview_Image of an unknown, malformed or expired token, THE App SHALL return one generic Envelope image with no name, identical for all three cases.
+4. THE App SHALL generate the Link_Preview_Image without changing the Card state (8.9).
+
+### Requirement 34: Template catalog per mood
+
+**User Story:** As a Sender, I want several clips to pick from in each mood, so that cards do not all look the same.
+
+#### Acceptance Criteria
+
+1. THE App SHALL ship four Wish Templates, each with a Greeting_Clip, and four Dread Templates, each with a Greeting_Clip and a Scare_Clip.
+2. THE Template_Manifest SHALL record the Mood, label, license and source URL of every Template.
+3. THE manifest check script SHALL verify every entry as in 24.3, and SHALL fail when a Dread Template lacks a Scare_Clip, a Wish Template has one, or a Dread pair plus the Unmasking exceeds the Max_Timed_Duration.
+4. THE App SHALL use only clips that are original or under a license that permits redistribution (for example Pexels, Pixabay or Mixkit), and SHALL record each in the asset attributions.
+5. THE Dread Scare_Clips SHALL stay stylized, with no graphic gore and no flashing beyond three flashes per second.
+
+#### Criteria changed by Requirements 30 to 34
+
+| Criterion | Change |
+|---|---|
+| 2.1, 2.6, 4.1 | The Scare_Clip Slot and the Jumpscare preview exist only in the Dread mood (31.2, 31.4) |
+| 2.4 | One Template becomes four Templates per Mood (34.1) |
+| 3.9 | Each Mood has its own display fonts; Atkinson Hyperlegible stays the readable UI font in both (31.2, 31.4) |
+| 5.1 to 5.4, 8.4, 8.5 | Apply to Dread Cards. Wish Cards go from greeting straight to the Final_Card (32.3) |
+| 8.1 | The sealed screen is the Envelope for both Moods (32.1) |
+| 10.4, 10.5 | The onward action depends on the Mood (32.6, 32.7) |
+| 18.2 | Judge_Demo plays a Dread Template |
+| 29 | Retired; no backdrop video |
+
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |
@@ -503,6 +607,9 @@ This document is derived only from the authoritative project brief. It replaces 
 | A16 | Judge_Demo switch | Environment variable `DEMO_ENABLED` (`true` by default) | Low | Document in `docs/DEPLOYMENT.md` |
 | A17 | Time source | Server clock abstraction with test override via environment variable in non-production only | Low | Confirm override is unavailable in production |
 | A18 | Free-project pause mitigation | The daily Cleanup_Job cron also runs a small database read, and the team checks the project is active before judging. Supabase may still pause an inactive project, so this lowers the risk and does not remove it | Low | Confirm in the Supabase dashboard that the project is active on the first day of judging; move to a paid plan if the demo must be guaranteed |
+| A19 | Mood in the URL | `/create?mood=dread`; a missing or unknown value means `wish`. The query holds no personal data (15.2) | Low | None |
+| A20 | Template clip sources | Pexels, Pixabay or Mixkit clips, or FFmpeg-generated originals, each re-encoded to MP4 H.264 + AAC | Low | License page of each source at download time, recorded in `docs/ATTRIBUTIONS.md` |
+| A21 | Wish fonts | Playfair Display and Dancing Script (OFL-1.1), self-hosted | Low | License text |
 
 Limit values in A1 to A3, A5, and A10 are placeholders until verified against current official documentation, with date and URL recorded in `docs/DEPLOYMENT.md` as required by criterion 14.3.
 
@@ -518,4 +625,5 @@ Limit values in A1 to A3, A5, and A10 are placeholders until verified against cu
 | Judge demo | 18 | 27.10 |
 | Email | 19, 20, 21 | 27.8 |
 | Platform and docs | 23, 25, 26, 28 | 27.1, 27.2 |
-| Cinematic backdrop | 29 | `e2e/backdrop.spec.ts`, `tests/backdrop-machine.test.ts` |
+| Cinematic backdrop (retired) | 29 | `e2e/backdrop.spec.ts`, `tests/backdrop-machine.test.ts` |
+| Wish and Dread moods | 30, 31, 32, 33, 34 | Task 15 checks in `tasks.md` |

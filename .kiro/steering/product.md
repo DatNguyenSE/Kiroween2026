@@ -8,18 +8,22 @@ Tagline: "A little wish. A little terror." Kiroween 2026, Costume Contest catego
 
 An accountless web app that turns any celebration (birthday, anniversary, graduation, ceremony, job offer, Halloween, custom) into a short personalized horror greeting:
 
-Sealed letter → Open Letter → greeting clip with personal text → mood change and jumpscare → sincere final card with "Prank someone else".
+The site wears a costume: `/` looks like an ordinary white card maker, with one spider hanging in a corner. The Sender picks a mood (Requirements 30 to 34):
+
+- **Wish** ("Create a card"): envelope → Open Letter → greeting clip with personal text → final card with "Make your own card" (links to `/`). No horror anywhere.
+- **Dread** (pull the spider, or click or press Enter on it): the site unmasks into its horror look, then envelope → Open Letter → greeting clip → the page unmasks → jumpscare → final card with "Prank someone else" (links to the Dread creator).
 
 ## Rules that must not regress
 
 - English everywhere: UI, errors, email, docs.
 - The sealed letter, email, page title and social preview never reveal the twist and never warn about a jumpscare.
 - Nothing plays before Open Letter. Sound starts off. Sound On, Mute and Skip to Message are always reachable. Skip goes straight to the final card.
-- The final card is untimed and has exactly one action, "Prank someone else", linking to `/create`.
+- The envelope, title and link preview image look identical for Wish and Dread cards. The Recipient never picks the mood.
+- The final card is untimed and has exactly one action: "Make your own card" for Wish, "Prank someone else" for Dread.
 - Anonymous cards never show the sender name in the email or the recipient view.
 - Timed playback (greeting + transition + jumpscare) is at most 30 s, enforced on the server from verified durations.
 - Cards expire exactly 7 days after publishing. Expired page text: "This surprise has expired", with no call to action.
-- The scare stays moderate and stylized: no strobes, no gore.
+- The scare and the unmasking stay moderate and stylized: no strobes, no gore. The spider pull always has a click and keyboard alternative.
 - No accounts, no admin dashboard. The judge demo (`/demo`) is controlled only by `DEMO_ENABLED`.
 
 Source of truth for requirements: #[[file:.kiro/specs/wish-and-dread/requirements.md]]

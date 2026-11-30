@@ -442,6 +442,45 @@ Conventions:
     - _Requirements: 29.14, 26.3_
     - **Check:** `npm run verify && npm run build && npx playwright test`
 
+- [ ] 15. Wish and Dread moods (Requirements 30 to 34)
+  - [ ] 15.1 Remove the backdrop and the recipient mood picker
+    - Delete the backdrop provider, outro and `public/backdrop/`; remove `MoodPicker` and the `choose` scene from the Player; keep `mood-machine.ts`
+    - Update e2e specs and the `publish()` helper that clicked the outro Skip
+    - _Requirements: 29 (retired), 32.2_
+    - **Check:** `npm run verify && npx playwright test` pass with no backdrop or picker references
+  - [ ] 15.2 Add Mood to the data model and publish rules
+    - `cards.mood` column and migration; `POST /api/cards` validates Slots and Template IDs per Mood; Wish Timed_Duration is the greeting only; Dread adds `MOOD.unmaskMs`
+    - _Requirements: 31.5, 31.6, 32.5_
+    - **Check:** `npm run test -- publish-limits` covers a Wish card with a scare Slot, a Dread card without one, a cross-mood Template ID, and both duration formulas
+  - [ ] 15.3 Template catalog: four Templates per Mood
+    - Manifest version 2 with `mood`, `license`, `sourceUrl`; `templatesFor(mood)`; download or generate the eight clip sets, re-encode, measure; mood rules in `scripts/check-templates.ts`
+    - _Requirements: 34.1 to 34.5, 24.3, 24.6_
+    - **Check:** `npm run check:templates` exits 0; a Vitest case fails a Wish entry with a scare clip and a Dread pair over 30 s
+  - [ ] 15.4 Mood look: theme variables, fonts, icons
+    - `MoodProvider`, CSS variables per Mood, self-hosted Playfair Display, Dancing Script, Nosifer, Creepster; `MoodIcon` with the team's Icon_Pair SVGs
+    - _Requirements: 31.2, 31.4, 3.10, 22.6_
+    - **Check:** `npx playwright test e2e/mood.spec.ts`; `npm run check:docs` finds an attribution for every font and icon file
+  - [ ] 15.5 Landing page with the Spider_Lure and the Unmasking
+    - Wish_Look landing, hint text, `SpiderLure` (drag, spring back, threshold, button activation), `Unmasking`, Unmask_Sound with mute, reduced-motion crossfade, navigation to `/create?mood=dread`
+    - _Requirements: 30.1 to 30.12_
+    - **Check:** `npx playwright test e2e/home.spec.ts` covers a short pull springing back, a full mouse pull, a touch pull, Enter on the spider, the "Create a card" path, reduced motion and the 3 s bound
+  - [ ] 15.6 Creator in each Mood
+    - Wish: one Slot, Wish Templates and presets, no Jumpscare preview. Dread: current Creator in the Dread_Look. Mood-voiced default text
+    - _Requirements: 31.1 to 31.4, 31.7_
+    - **Check:** `npm run test -- creator-form` covers both Moods; `npx playwright test e2e/combos.spec.ts` publishes a Wish card with a Template and with an Upload
+  - [ ] 15.7 Recipient flow and final card per Mood
+    - Shared Envelope; Wish `greeting → final`; Dread with the Unmasking as the transition; onward action per Mood
+    - _Requirements: 32.1, 32.3, 32.4, 32.6 to 32.9_
+    - **Check:** `npm run test -- player-machine` covers the Wish path; `npx playwright test e2e/anniversary.spec.ts e2e/controls.spec.ts` covers both Moods and asserts the sealed screen HTML is identical
+  - [ ] 15.8 Link preview image
+    - `opengraph-image.tsx` for `/c/[token]`; generic image for unknown, malformed and expired tokens
+    - _Requirements: 33.1 to 33.4_
+    - **Check:** `npm run test -- recipient-route` asserts a 1200 × 630 PNG, equal bytes for the three invalid cases, and an unchanged card row
+  - [ ] 15.9 Docs and full verification
+    - Steering `product.md` and `structure.md`, README, JUDGE_GUIDE, DEMO_SCRIPT (spider pull in the first 15 s), TEST_REPORT, ATTRIBUTIONS, DEVPOST costume angle
+    - _Requirements: 26.1, 26.3, 26.5, 34.4_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The e2e tasks 7.4 to 7.12 and unit tests in 7.2 are required.

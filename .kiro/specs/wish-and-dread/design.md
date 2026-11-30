@@ -403,7 +403,97 @@ stateDiagram-v2
 
 This single `usePlayerMachine` hook (implemented with a small reducer, no external state library needed) drives the `<Player>` component, used identically by Preview (Requirement 4.2), Recipient_View, and Judge_Demo (18.2). `Reduced_Motion` swaps the `transition` state's blood-drip/animated visuals for static or opacity-only equivalents (8.6) without changing the state graph.
 
-## Cinematic Backdrop (Requirement 29)
+## Wish and Dread Moods (Requirements 30 to 34)
+
+This section replaces the Cinematic Backdrop below (Requirement 29, retired). It also replaces the recipient-side Wish/Dread picker that the `thai` branch added in commit `c8e6542` (`MoodPicker`, the `choose` scene): the Sender picks the Mood, the Recipient never does (32.2). The pure `mood-machine.ts` reducer from that commit is kept and reused for the Unmasking.
+
+### Flow
+
+```mermaid
+flowchart LR
+    L["/ (Wish_Look)"] -->|Create a card| CW["/create (wish)"]
+    L -->|pull spider past threshold, or click / Enter| U[Unmasking + Unmask_Sound] --> CD["/create?mood=dread"]
+    CW -->|publish| W["Card mood=wish"]
+    CD -->|publish| D["Card mood=dread"]
+    W --> E1[Envelope] --> G1[Greeting, Wish_Look] --> F1["Final_Card, Wish_Look<br/>Make your own card → /"]
+    D --> E2[Same Envelope] --> G2[Greeting, Wish_Look] --> UM[Unmasking in transition] --> S[Scare_Clip] --> F2["Final_Card, Dread_Look<br/>Prank someone else → /create?mood=dread"]
+```
+
+### Components
+
+| Component | Role | Requirements |
+|---|---|---|
+| `components/mood/MoodProvider.tsx` | Sets `data-mood` on `<html>`; CSS variables for colors and fonts switch on it | 31.2, 31.4 |
+| `components/landing/SpiderLure.tsx` | SVG spider on an SVG `<path>` thread. Pointer events with `setPointerCapture` and `touch-action: none`. Pull distance maps to a 0–1 `--pull` variable that darkens the page. Past `SPIDER.pullThresholdPx` on release, dispatches `UNMASK`; below it, springs back. It is a `<button>` named "Pull the spider", so click, Enter and Space also dispatch `UNMASK` | 30.2 to 30.6 |
+| `components/mood/Unmasking.tsx` | Runs the change: background wash, logo "& Dread" drips in, cobwebs scale in from the corner, each Icon_Pair crossfades with a slight scale so the shared silhouette appears to morph. Calls `onDone` after at most 3 s. Reduced motion: one opacity crossfade | 30.5, 30.9, 30.10, 32.4 |
+| `components/mood/MoodIcon.tsx` | Renders one Icon_Pair; shows the Wish or Dread SVG by mood | 30.5 |
+| `Player` | Takes `card.mood`. Wish: `greeting → final`. Dread: the existing `greeting → transition → jumpscare → final`, with `<Unmasking>` as the transition overlay | 32.3 to 32.5, 32.8 |
+| `app/c/[token]/opengraph-image.tsx` | `next/og` `ImageResponse` 1200 × 630 Envelope with recipient name and stamp; generic Envelope for unknown, malformed or expired tokens | 33 |
+
+### State
+
+`mood-machine.ts` drives the landing page: `choose` (Wish_Look) `--UNMASK--> spreading --SPREAD_DONE--> chosen`, then `router.push("/create?mood=dread")`. A partial pull lives only in component state, so springing back never touches the reducer. The Player state graph gains one rule: when `mood === "wish"`, `GREETING_ENDED` goes to `final`.
+
+The Unmask_Sound plays from the same user gesture that ends the pull (release, click or key), so browsers allow it. A small script measures it with `lib/media/measure.ts`, attenuates it to the Peak_Cap and Short_Term_Limit (30.12), and writes it under `public/sfx/`.
+
+### Data model and API
+
+- `cards.mood varchar(8) not null default 'dread'`. The default keeps existing rows valid. New migration under `drizzle/`.
+- `POST /api/cards` accepts `mood`. For `wish`, `scareSlot` must be absent and Timed_Duration is the greeting duration. For `dread`, both Slots are required and the Unmasking time (`MOOD.unmaskMs` in `lib/config.ts`) is added. Template IDs must match the Mood (31.6).
+- `GET /api/cards/[token]` returns `mood` with the rest of the playable card. The Envelope component does not receive it, so the sealed screen, title and metadata are identical for both Moods (32.1).
+
+### Manifest
+
+```json
+{
+  "version": 2,
+  "templates": [
+    {
+      "id": "wish-confetti",
+      "mood": "wish",
+      "label": "Confetti",
+      "license": "Pexels License",
+      "sourceUrl": "https://www.pexels.com/video/…",
+      "greeting": { "file": "public/templates/wish-confetti.mp4", "src": "/templates/wish-confetti.mp4", "durationMs": 9000 }
+    },
+    {
+      "id": "dread-candles",
+      "mood": "dread",
+      "label": "Candles go out",
+      "license": "Pixabay Content License",
+      "sourceUrl": "https://pixabay.com/videos/…",
+      "greeting": { "file": "…", "src": "…", "durationMs": 8000 },
+      "scare": { "file": "…", "src": "…", "durationMs": 4000 }
+    }
+  ]
+}
+```
+
+`lib/templates.ts` stays the only reader and gains `templatesFor(mood)`. `scripts/check-templates.ts` adds the mood rules in 34.3.
+
+### Assets
+
+| Asset | Source | Format |
+|---|---|---|
+| Spider body (legs as separate groups) | Team | SVG |
+| Icon_Pairs: envelope/coffin, balloon/ghost, flower/dead rose, heart/bat, candle/green-flame candle | Team | SVG, or transparent PNG 512 × 512 |
+| Cobwebs: corner and full-width | Team | SVG |
+| Stamp | Team | SVG |
+| 4 Wish greeting clips, 4 Dread greeting + scare pairs | Pexels, Pixabay, Mixkit, or FFmpeg | MP4 after re-encode |
+| Unmask_Sound | Pixabay or Mixkit sound effects | MP3/M4A after measurement |
+| Wish fonts: Playfair Display, Dancing Script. Dread fonts: Nosifer, Creepster | Google Fonts (OFL-1.1), self-hosted | WOFF2 |
+
+### Tradeoffs
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Icon morph | Crossfade plus scale between paired SVGs | True path morphing (Flubber, GSAP MorphSVG) | Works with any team-drawn SVG and with PNGs; no new dependency. Matching silhouettes make the crossfade read as a morph |
+| Mood in URL | Query string | Cookie or sessionStorage | Visible, shareable, survives reload, no consent banner |
+| Same Envelope for both moods | Yes | Mood-tinted envelope | Any visible difference would let a Recipient guess the twist (8.2, 32.1) |
+
+## Cinematic Backdrop (Requirement 29, retired)
+
+Retired on 2026-12-01 and replaced by the section above. Kept as a record of task 14.
 
 One persistent decorative `<video>` lives in a client `BackdropProvider` mounted in `app/layout.tsx`, so it survives client-side navigation between `/`, `/create` and `/demo`. It is not rendered on `/c/[token]` (29.4). A pure reducer (`components/backdrop/backdrop-machine.ts`, no DOM) drives it, mirroring `player-machine.ts`.
 
