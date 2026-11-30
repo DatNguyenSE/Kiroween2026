@@ -10,6 +10,8 @@ import { manifest } from "./templates";
 export function demoCard(): PlayableCard {
   const t = manifest.templates[0];
   return {
+    // The judge demo shows the full prank (18.2): a Dread card.
+    mood: "dread",
     recipientName: "Sam",
     openingText: "Happy 5th anniversary, Sam!",
     finalMessage: "Five years, one tiny scare.\nThank you for every ordinary day that felt like a celebration.\nI love you.",

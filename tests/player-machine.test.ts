@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialPlayerState, playerReducer, scenePlaysMedia, type PlayerEvent, type PlayerState } from "@/components/player/player-machine";
+import { initialPlayerState, playerReducer, playerStateFor, scenePlaysMedia, type PlayerEvent, type PlayerState } from "@/components/player/player-machine";
 
 const run = (events: PlayerEvent["type"][], from: PlayerState = initialPlayerState) =>
   events.reduce((s, type) => playerReducer(s, { type } as PlayerEvent), from);
@@ -60,30 +60,20 @@ describe("player state machine (Req 5, 8, 9)", () => {
   });
 });
 
-describe("the recipient's card choice (Req 30)", () => {
-  it("Open Letter goes to the choice, where nothing plays, and the pick starts the greeting", () => {
-    const choose = run(["OPEN_TO_CHOICE"]);
-    expect(choose.scene).toBe("choose");
-    expect(scenePlaysMedia(choose.scene)).toBeNull();
-    const greeting = run(["PICK"], choose);
-    expect(greeting.scene).toBe("greeting");
-    expect(greeting.run).toBe(choose.run + 1);
-    expect(scenePlaysMedia(greeting.scene)).toBe("greeting");
-  });
-  it("only a choice can be picked, and only a sealed letter opens to the choice", () => {
-    expect(run(["PICK"]).scene).toBe("sealed");
-    expect(run(["OPEN", "OPEN_TO_CHOICE"]).scene).toBe("greeting");
-    expect(run(["OPEN_TO_CHOICE", "OPEN_TO_CHOICE"]).scene).toBe("choose");
-  });
-  it("clip and error events cannot move the choice along", () => {
-    expect(run(["OPEN_TO_CHOICE", "GREETING_ENDED", "SCARE_ENDED", "MEDIA_ERROR", "PLAY_BLOCKED", "TRANSITION_START"]).scene).toBe("choose");
-  });
-  it("Skip to Message works from the choice and keeps the sound off", () => {
-    const s = run(["OPEN_TO_CHOICE", "SKIP"]);
+describe("Wish cards have no jumpscare (Req 32.3)", () => {
+  const wish = playerStateFor(false);
+  it("goes from the greeting straight to the final card", () => {
+    const s = run(["OPEN", "TRANSITION_START", "GREETING_ENDED"], wish);
     expect(s.scene).toBe("final");
-    expect(s.soundOn).toBe(false);
+    expect(s.transitioning).toBe(false);
   });
-  it("after the pick the rest of the timeline is unchanged", () => {
-    expect(run(["OPEN_TO_CHOICE", "PICK", "GREETING_ENDED", "SCARE_ENDED"]).scene).toBe("final");
+  it("never opens at the cut, even from a jumpscare preview", () => {
+    expect(run(["OPEN_AT_SCARE"], wish).scene).toBe("sealed");
+  });
+  it("a broken greeting continues to the final card", () => {
+    expect(run(["OPEN", "MEDIA_ERROR", "CONTINUE"], wish).scene).toBe("final");
+  });
+  it("reset keeps the mood", () => {
+    expect(run(["OPEN", "SKIP", "RESET"], wish)).toMatchObject({ scene: "sealed", hasScare: false });
   });
 });

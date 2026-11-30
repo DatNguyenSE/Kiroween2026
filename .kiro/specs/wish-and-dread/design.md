@@ -412,7 +412,7 @@ This section replaces the Cinematic Backdrop below (Requirement 29, retired). It
 ```mermaid
 flowchart LR
     L["/ (Wish_Look)"] -->|Create a card| CW["/create (wish)"]
-    L -->|pull spider past threshold, or click / Enter| U[Unmasking + Unmask_Sound] --> CD["/create?mood=dread"]
+    L -->|pull spider past threshold, or click / Enter| U[Unmasking + Unmask_Sound] --> LD["/ (Dread_Look)"] -->|Plan the scare| CD["/create?mood=dread"]
     CW -->|publish| W["Card mood=wish"]
     CD -->|publish| D["Card mood=dread"]
     W --> E1[Envelope] --> G1[Greeting, Wish_Look] --> F1["Final_Card, Wish_Look<br/>Make your own card → /"]
@@ -432,7 +432,7 @@ flowchart LR
 
 ### State
 
-`mood-machine.ts` drives the landing page: `choose` (Wish_Look) `--UNMASK--> spreading --SPREAD_DONE--> chosen`, then `router.push("/create?mood=dread")`. A partial pull lives only in component state, so springing back never touches the reducer. The Player state graph gains one rule: when `mood === "wish"`, `GREETING_ENDED` goes to `final`.
+`components/landing/Landing.tsx` keeps its own phase: `idle` (Wish_Look) `-> pull -> unmask` (`fade` under reduced motion) `-> dread`. In `dread` the Dread scene loses `inert`, its "Plan the scare" button (the same box as "Create a card", now dripping red) takes focus, and the visitor stays on `/` until they activate it. A partial pull lives only in refs and DOM transforms, so springing back never re-renders React. The Player state graph gains one rule: when a card has no jumpscare, `GREETING_ENDED` goes to `final`.
 
 The Unmask_Sound plays from the same user gesture that ends the pull (release, click or key), so browsers allow it. A small script measures it with `lib/media/measure.ts`, attenuates it to the Peak_Cap and Short_Term_Limit (30.12), and writes it under `public/sfx/`.
 
@@ -476,8 +476,8 @@ The Unmask_Sound plays from the same user gesture that ends the pull (release, c
 | Asset | Source | Format |
 |---|---|---|
 | Spider body (legs as separate groups) | Team | SVG |
-| Icon_Pairs: envelope/coffin, balloon/ghost, flower/dead rose, heart/bat, candle/green-flame candle | Team | SVG, or transparent PNG 512 × 512 |
-| Cobwebs: corner and full-width | Team | SVG |
+| Icon_Pairs in use: balloon/ghost, heart/bat, pumpkin/witch cat. Dread letter: `dread/letter.webp` (Canva AI) | Team | Transparent WebP |
+| Cobwebs: two top corners and a torn bottom-left web with hanging threads and dew, all drawn in code (`components/landing/cobweb.ts`) | Code | SVG |
 | Stamp | Team | SVG |
 | 4 Wish greeting clips, 4 Dread greeting + scare pairs | Pexels, Pixabay, Mixkit, or FFmpeg | MP4 after re-encode |
 | Unmask_Sound | Pixabay or Mixkit sound effects | MP3/M4A after measurement |

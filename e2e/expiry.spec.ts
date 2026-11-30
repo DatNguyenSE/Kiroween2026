@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DAY, fillBasics, openAndPick, publish, setClockOffset, uploadSlot, waitReady, waitScene } from "./helpers";
+import { DAY, fillBasics, openLetter, publish, setClockOffset, uploadSlot, waitReady, waitScene } from "./helpers";
 
 test.afterEach(async ({ page }) => setClockOffset(page, null));
 
@@ -38,6 +38,6 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   // The judge demo ignores the 7-day rule.
   await setClockOffset(page, 400 * DAY);
   await page.goto("/demo");
-  await openAndPick(page);
+  await openLetter(page);
   await waitScene(page, "greeting", 5_000);
 });

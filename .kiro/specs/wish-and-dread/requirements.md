@@ -495,7 +495,7 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 - **Spider_Lure**: A spider hanging from a top corner of `/` on a thread drawn in code, swaying gently.
 - **Pull_Threshold**: The pull distance past which a released Spider_Lure triggers the Unmasking (`SPIDER.pullThresholdPx` in `lib/config.ts`).
 - **Unmasking**: The animated change from Wish_Look to Dread_Look: background color shift, the logo gains "& Dread" in a dripping typeface, cobwebs spread from the corner, and each Wish icon morphs into its paired Dread icon.
-- **Icon_Pair**: A Wish icon and a Dread icon with a similar silhouette (envelope and coffin, balloon and ghost, flower and dead rose, heart and bat, candle and green-flame candle).
+- **Icon_Pair**: A Wish icon and a Dread icon with a similar silhouette (for example balloon and ghost, heart and bat, pumpkin and witch cat).
 - **Unmask_Sound**: A short sound of the spider dropping and wind, with no laughter, at most 3 seconds long.
 - **Envelope**: The sealed screen and the Link_Preview_Image for both moods: a plain envelope with the recipient name and a stamp.
 - **Link_Preview_Image**: The Open Graph image shown when a Card_Link is pasted into a chat app.
@@ -510,10 +510,11 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 2. WHILE no pull is in progress, THE Spider_Lure SHALL sway gently with no flashing.
 3. WHILE the visitor drags the Spider_Lure down by mouse or touch, THE App SHALL stretch the thread to follow the pointer and darken the page in proportion to the pull distance, without scrolling the page.
 4. IF the visitor releases the Spider_Lure before the Pull_Threshold, THEN THE App SHALL spring the spider back and restore the Wish_Look.
-5. WHEN the visitor releases the Spider_Lure past the Pull_Threshold, THE App SHALL run the Unmasking, play the Unmask_Sound, and then open the Creator in the Dread mood.
+5. WHEN the visitor releases the Spider_Lure past the Pull_Threshold, THE App SHALL run the Unmasking and play the Unmask_Sound, SHALL keep the visitor on `/` in the Dread_Look, and SHALL turn the "Create a card" button into a Dread button labeled "Plan the scare" that opens the Creator in the Dread mood only when activated.
 6. THE Spider_Lure SHALL be a focusable control with the accessible name "Pull the spider", and activating it by click, tap, Enter or Space SHALL have the same effect as a pull past the Pull_Threshold.
-7. WHEN the visitor activates "Create a card", THE App SHALL open the Creator in the Wish mood with no Unmasking.
-8. THE App SHALL provide a visible mute control on `/` that silences the Unmask_Sound.
+7. WHEN the visitor activates "Create a card" before the Unmasking, THE App SHALL open the Creator in the Wish mood with no Unmasking.
+13. WHEN the Unmasking finishes, THE App SHALL announce the change to assistive technology, and WHERE the visitor started the Unmasking from the keyboard, THE App SHALL move focus to the "Plan the scare" button.
+8. THE App SHALL play the Unmask_Sound only as part of the gesture that starts the Unmasking, and SHALL show no separate sound control on `/` (team decision 2026-12-01: sound on `/` is always on). The Player keeps its own sound-off start, Sound On and mute controls (9.1 to 9.4).
 9. WHERE Reduced_Motion is active, THE App SHALL show the Spider_Lure without sway, and SHALL replace the Unmasking with an opacity-only crossfade.
 10. THE Unmasking SHALL finish within 3 seconds and SHALL contain no flashing that exceeds three flashes in any one-second period.
 11. WHEN a visitor returns to `/`, THE App SHALL show the Wish_Look again.

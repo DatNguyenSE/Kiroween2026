@@ -9,8 +9,9 @@ export async function setClockOffset(page: Page, offsetMs: number | null) {
   expect(res.ok()).toBeTruthy();
 }
 
-export async function fillBasics(page: Page, opts: { recipient: string; occasion?: string; sender?: string; anonymous?: boolean }) {
-  await page.goto("/create");
+export async function fillBasics(page: Page, opts: { recipient: string; occasion?: string; sender?: string; anonymous?: boolean; mood?: "wish" | "dread" }) {
+  // Most scenarios exercise the jumpscare, so they use the Dread creator (Requirement 31).
+  await page.goto((opts.mood ?? "dread") === "dread" ? "/create?mood=dread" : "/create");
   // Typing before React hydrates would be wiped by hydration.
   await expect(page.getByTestId("creator")).toHaveAttribute("data-hydrated", "true", { timeout: 60_000 });
   await page.getByTestId(`occasion-${opts.occasion ?? "anniversary"}`).check({ force: true });
@@ -35,12 +36,7 @@ export async function waitReady(page: Page, slot: "greeting" | "scare") {
 
 export async function publish(page: Page): Promise<string> {
   await page.getByTestId("publish").click();
-  // After a successful publish the rest of the backdrop video plays. Skip it like a hurried sender would.
-  const panel = page.getByTestId("share-panel");
-  const skip = page.getByTestId("outro-skip");
-  await expect(panel.or(skip)).toBeVisible();
-  if (await skip.isVisible()) await skip.click();
-  await expect(panel).toBeVisible();
+  await expect(page.getByTestId("share-panel")).toBeVisible();
   return page.getByTestId("card-link").inputValue();
 }
 
@@ -64,8 +60,7 @@ export async function videoState(page: Page, testId: string) {
   return page.getByTestId(testId).evaluate((v: HTMLVideoElement) => ({ paused: v.paused, muted: v.muted, time: v.currentTime, src: v.currentSrc, ready: v.readyState }));
 }
 
-/** Open the sealed letter, then pick a card. The pick is the tap that starts the greeting (Requirement 30). */
-export async function openAndPick(page: Page, mood: "wish" | "dread" = "wish") {
+/** Open the sealed letter. The tap starts the greeting; the recipient never picks a mood (Requirement 32.2). */
+export async function openLetter(page: Page) {
   await page.getByTestId("open-letter").click();
-  await page.getByTestId(`card-${mood}`).click();
 }

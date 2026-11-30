@@ -1,13 +1,14 @@
 import { TEXT_LIMITS } from "../config";
 import { AppError } from "../errors";
 import { SIZE_RANGE } from "./defaults";
-import { FONT_PRESETS, OCCASIONS, type OccasionId, type TextStyle } from "./types";
+import { FONT_PRESETS, OCCASIONS, parseMood, type Mood, type OccasionId, type TextStyle } from "./types";
 import { clampCenter } from "../layout";
 
 export type SlotInput = { kind: "template"; templateId: string } | { kind: "upload"; mediaAssetId: string; secret: string };
 
 export interface PublishInput {
   publishRequestId: string;
+  mood: Mood;
   recipientName: string;
   occasion: OccasionId;
   customOccasion: string;
@@ -16,7 +17,8 @@ export interface PublishInput {
   senderName: string;
   anonymous: boolean;
   greeting: SlotInput;
-  scare: SlotInput;
+  /** Null for Wish cards (31.6). */
+  scare: SlotInput | null;
   overlayStyle: TextStyle;
   finalStyle: TextStyle;
 }
@@ -67,10 +69,13 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   field(errors, "finalMessage", "the final message", finalMessage, TEXT_LIMITS.finalMessage, true);
   field(errors, "senderName", "your name", senderName, TEXT_LIMITS.senderName, false);
   if (occasion === "custom") field(errors, "customOccasion", "the occasion", customOccasion, TEXT_LIMITS.customOccasion, false);
+  // Older clients send no mood; their cards always had a jumpscare.
+  const mood = parseMood(b.mood);
   const greeting = parseSlot(b.greeting, "greeting");
   const scare = parseSlot(b.scare, "scare");
   if (!greeting) errors.greeting = "Choose a greeting clip.";
-  if (!scare) errors.scare = "Choose a jumpscare clip.";
+  if (mood === "dread" && !scare) errors.scare = "Choose a jumpscare clip.";
+  if (mood === "wish" && b.scare != null) errors.scare = "A Wish card has no jumpscare. Remove the jumpscare clip, or start a Dread card from the home page.";
   const publishRequestId = str(b.publishRequestId);
   if (!/^[A-Za-z0-9_-]{22,64}$/.test(publishRequestId)) errors.publishRequestId = "Reload the page and try again.";
   if (Object.keys(errors).length) {
@@ -78,6 +83,7 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   }
   return {
     publishRequestId,
+    mood,
     recipientName,
     occasion,
     customOccasion: occasion === "custom" ? customOccasion : "",
@@ -86,7 +92,7 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
     senderName,
     anonymous: anonymous || !senderName,
     greeting: greeting!,
-    scare: scare!,
+    scare: mood === "dread" ? scare! : null,
     overlayStyle: parseStyle(b.overlayStyle, fallbackStyles.overlay),
     finalStyle: parseStyle(b.finalStyle, fallbackStyles.final),
   };

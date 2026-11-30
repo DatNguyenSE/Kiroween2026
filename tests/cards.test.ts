@@ -29,6 +29,34 @@ describe("tokens (Req 15.1)", () => {
   });
 });
 
+describe("moods (Req 31.5, 31.6, 32.3)", () => {
+  it("a Wish card stores no jumpscare and times the greeting alone", async () => {
+    const { manifest } = await import("@/lib/templates");
+    const r = await publishCard(cardBody({ mood: "wish", scare: undefined }), "m1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.mood).toBe("wish");
+    expect(l.card.scareSlot).toBeNull();
+    expect(l.card.timedDurationMs).toBe(manifest.templates[0].greeting.durationMs);
+    const p = await toPlayable(l.card);
+    expect(p.mood).toBe("wish");
+    expect(p.scare).toBeNull();
+  });
+  it("a Wish card that carries a jumpscare is refused", async () => {
+    const e = await expectAppError(publishCard(cardBody({ mood: "wish" }), "m1"), "invalid_input");
+    expect((e.extra as { fields: Record<string, string> }).fields.scare).toMatch(/Wish card has no jumpscare/);
+  });
+  it("a Dread card still needs its jumpscare", async () => {
+    await expectAppError(publishCard(cardBody({ mood: "dread", scare: undefined }), "m1"), "invalid_input");
+  });
+  it("a body with no mood is a Dread card, as before moods existed", async () => {
+    const r = await publishCard(cardBody(), "m1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.mood).toBe("dread");
+  });
+});
+
 describe("publishing (Req 6, 7)", () => {
   it("publishes a template card that expires exactly 7 days later", async () => {
     setClock("2026-11-01T10:00:00.000Z");
@@ -88,7 +116,7 @@ describe("publishing (Req 6, 7)", () => {
       if (l.state !== "ok") throw new Error("not ok");
       const p = await toPlayable(l.card);
       expect(p.greeting.src.startsWith(gUp ? "/api/cards/" : "/templates/")).toBe(true);
-      expect(p.scare.src.startsWith(sUp ? "/api/cards/" : "/templates/")).toBe(true);
+      expect(p.scare!.src.startsWith(sUp ? "/api/cards/" : "/templates/")).toBe(true);
       expect(p.scareGainDb).toBeLessThanOrEqual(0);
     }
   });

@@ -1,9 +1,7 @@
-import { HomeChoice } from "@/components/home/HomeChoice";
+import { Landing } from "@/components/landing/Landing";
 import { isDemoEnabled } from "@/lib/config";
-
 export const dynamic = "force-dynamic";
-
-/** Home: a host offers two letters, Wish and Dread. The pick changes the whole page. */
+/** Home: an ordinary card maker with one spider in the corner (Requirement 30). */
 export default function Home() {
-  return <HomeChoice demo={isDemoEnabled()} />;
+  return <Landing demo={isDemoEnabled()} />;
 }

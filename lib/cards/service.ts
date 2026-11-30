@@ -10,7 +10,7 @@ import { enforce, HOUR } from "../ratelimit";
 import { getTemplate } from "../templates";
 import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE } from "./defaults";
 import { isWellFormedToken, newCardToken, sha256 } from "./token";
-import type { PlayableCard, PlayableClip, Slot, SlotChoice } from "./types";
+import { parseMood, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
 import { parsePublishInput, type SlotInput } from "./validate";
 
 interface ResolvedSlot {
@@ -71,15 +71,16 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
 
   await enforce("publish", client, RATE_LIMITS.publishPerClientPerHour, HOUR, "cards published");
   const greeting = await resolveSlot("greeting", input.greeting);
-  const scare = await resolveSlot("scare", input.scare);
-  const total = timedDurationMs(greeting.durationMs, scare.durationMs);
+  // Wish cards have no jumpscare, so their timed playback is the greeting alone (31.5).
+  const scare = input.scare ? await resolveSlot("scare", input.scare) : null;
+  const total = scare ? timedDurationMs(greeting.durationMs, scare.durationMs) : greeting.durationMs;
   const err = durationError(total);
   if (err) throw err;
 
   const publishedAt = now();
   const expiryAt = new Date(publishedAt.getTime() + LIMITS.cardLifetimeMs);
   const token = newCardToken();
-  const gain = scareGainDb(greeting, scare);
+  const gain = scare ? scareGainDb(greeting, scare) : 0;
 
   const result = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -94,8 +95,9 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
         finalMessage: input.finalMessage,
         senderDisplayName: input.anonymous ? null : input.senderName,
         isAnonymous: input.anonymous,
+        mood: input.mood,
         greetingSlot: greeting.choice,
-        scareSlot: scare.choice,
+        scareSlot: scare?.choice ?? null,
         overlayTextStyle: input.overlayStyle,
         finalMessageStyle: input.finalStyle,
         scareGainDb: gain,
@@ -108,7 +110,7 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
       .returning();
     if (!row) return null;
     for (const r of [greeting, scare]) {
-      if (!r.asset) continue;
+      if (!r?.asset) continue;
       const claimed = await tx
         .update(mediaAssets)
         .set({ cardId: row.id })
@@ -154,7 +156,9 @@ async function clipFor(token: string, slot: Slot, choice: SlotChoice | null): Pr
 }
 
 export async function toPlayable(card: CardRow): Promise<PlayableCard> {
+  const mood = parseMood(card.mood);
   return {
+    mood,
     recipientName: card.recipientName ?? "",
     openingText: card.openingText ?? "",
     finalMessage: card.finalMessage ?? "",
@@ -162,7 +166,7 @@ export async function toPlayable(card: CardRow): Promise<PlayableCard> {
     overlayStyle: card.overlayTextStyle ?? AUTO_OVERLAY_STYLE,
     finalStyle: card.finalMessageStyle ?? AUTO_FINAL_STYLE,
     greeting: await clipFor(card.token, "greeting", card.greetingSlot),
-    scare: await clipFor(card.token, "scare", card.scareSlot),
+    scare: mood === "wish" ? null : await clipFor(card.token, "scare", card.scareSlot),
     scareGainDb: card.scareGainDb ?? 0,
   };
 }

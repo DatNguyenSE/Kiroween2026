@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { BackdropProvider } from "@/components/backdrop/BackdropProvider";
 import "@fontsource/atkinson-hyperlegible/400.css";
 import "@fontsource/atkinson-hyperlegible/700.css";
 import "@fontsource/nosifer/400.css";
 import "@fontsource/creepster/400.css";
+import "@fontsource/dancing-script/400.css";
+import "@fontsource/playfair-display/400.css";
+import "@fontsource/playfair-display/700.css";
 import "@fontsource/im-fell-english/400.css";
 import "./globals.css";
 
@@ -30,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <BackdropProvider>{children}</BackdropProvider>
+        {children}
       </body>
     </html>
   );

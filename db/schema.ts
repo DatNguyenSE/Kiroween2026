@@ -31,6 +31,8 @@ export const cards = pgTable(
     finalMessage: text("final_message"),
     senderDisplayName: text("sender_display_name"),
     isAnonymous: boolean("is_anonymous").notNull().default(false),
+    /** wish | dread (Requirement 31.6). Cards published before moods existed are dread. */
+    mood: varchar("mood", { length: 8 }).notNull().default("dread"),
     greetingSlot: jsonb("greeting_slot").$type<SlotChoice>(),
     scareSlot: jsonb("scare_slot").$type<SlotChoice>(),
     overlayTextStyle: jsonb("overlay_text_style").$type<TextStyle>(),

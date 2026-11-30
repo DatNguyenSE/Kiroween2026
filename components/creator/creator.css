@@ -1,0 +1,402 @@
+/* The Creator in each mood (Requirement 31). Same structure and controls; the mood sets the look.
+   Wish: white paper, navy ink, Arial headings, quiet. Dread: the unmasked landing page, carried on.
+   Colors come from the landing page (components/landing/landing.css). */
+
+.cr {
+  --cr-ink: #1f2a44;
+  --cr-ink-soft: #4a5468;
+  --cr-line: #d3d8e2;
+  --cr-field: #ffffff;
+  --cr-paper: #ffffff;
+  --cr-tint: #eef6f9;
+  --cr-accent: #a9cfdd;
+  --cr-focus: #1f2a44;
+  min-height: 100svh;
+  position: relative;
+  overflow-x: clip;
+}
+
+/* ================= Wish ================= */
+
+.cr[data-mood="wish"] {
+  background: var(--cr-paper);
+  color: var(--cr-ink);
+}
+body:has(.cr[data-mood="wish"]) {
+  background: #ffffff;
+}
+.cr[data-mood="wish"] :focus-visible {
+  outline: 3px solid var(--cr-focus);
+  outline-offset: 3px;
+}
+.cr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0 18px;
+}
+.cr-logo {
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+  color: inherit;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.cr-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0 28px;
+}
+.cr-title {
+  margin: 0 0 6px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: clamp(34px, 5vw, 50px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.cr-lede {
+  margin: 0;
+  max-width: 52ch;
+  text-wrap: pretty;
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--cr-ink-soft);
+}
+.cr-sticker {
+  flex: none;
+  width: clamp(72px, 10vw, 120px);
+  height: clamp(72px, 10vw, 120px);
+  object-fit: contain;
+  transform: rotate(8deg);
+}
+
+.cr[data-mood="wish"] .panel {
+  background: var(--cr-paper);
+  border: 1px solid var(--cr-line);
+  border-radius: 18px;
+  padding: 22px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cr[data-mood="wish"] .panel h2 {
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .panel h3 {
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .sticky .panel {
+  background: var(--cr-tint);
+  border-color: #cfe3ea;
+}
+.cr[data-mood="wish"] .help,
+.cr[data-mood="wish"] .field .help,
+.cr[data-mood="wish"] .limits {
+  color: var(--cr-ink-soft);
+}
+.cr[data-mood="wish"] .field .error,
+.cr[data-mood="wish"] .form-error,
+.cr[data-mood="wish"] .duration.over strong {
+  color: #a3161d;
+}
+.cr[data-mood="wish"] input[type="text"],
+.cr[data-mood="wish"] input[type="email"],
+.cr[data-mood="wish"] textarea,
+.cr[data-mood="wish"] select {
+  background: var(--cr-field);
+  color: var(--cr-ink);
+  border: 1.5px solid #bcc3d0;
+  border-radius: 12px;
+}
+.cr[data-mood="wish"] input:focus-visible,
+.cr[data-mood="wish"] textarea:focus-visible,
+.cr[data-mood="wish"] select:focus-visible {
+  outline: none;
+  border-color: var(--cr-ink);
+  box-shadow: 0 0 0 4px rgba(169, 207, 221, 0.7);
+}
+.cr[data-mood="wish"] input[aria-invalid="true"],
+.cr[data-mood="wish"] textarea[aria-invalid="true"] {
+  border-color: #b8232f;
+}
+.cr[data-mood="wish"] .chip span {
+  border: 1.5px solid #bcc3d0;
+  color: var(--cr-ink);
+  background: var(--cr-paper);
+}
+.cr[data-mood="wish"] .chip input:checked + span {
+  background: var(--cr-ink);
+  border-color: var(--cr-ink);
+  color: #ffffff;
+}
+.cr[data-mood="wish"] .chip input:focus-visible + span {
+  outline: 3px solid var(--cr-focus);
+}
+.cr[data-mood="wish"] .slot {
+  border: 1px dashed #bcc3d0;
+  border-radius: 14px;
+}
+.cr[data-mood="wish"] .btn-primary {
+  background: var(--cr-ink);
+  border-color: var(--cr-ink);
+  color: #ffffff;
+  box-shadow: none;
+}
+.cr[data-mood="wish"] .btn-primary:hover:not(:disabled) {
+  background: #2d3c60;
+}
+.cr[data-mood="wish"] .btn-ghost {
+  background: var(--cr-paper);
+  border: 1.5px solid #bcc3d0;
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .btn-ghost:hover:not(:disabled) {
+  border-color: var(--cr-ink);
+  background: var(--cr-paper);
+}
+.cr[data-mood="wish"] .tabs button[aria-selected="true"] {
+  background: var(--cr-ink);
+  border-color: var(--cr-ink);
+  color: #ffffff;
+}
+.cr[data-mood="wish"] .duration-bar,
+.cr[data-mood="wish"] .progress {
+  background: #e3e8ef;
+}
+.cr[data-mood="wish"] .duration-bar .g,
+.cr[data-mood="wish"] .progress > div {
+  background: #5aa9c4;
+}
+.cr[data-mood="wish"] input[type="range"] {
+  accent-color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .swatch {
+  border-color: #bcc3d0;
+}
+.cr[data-mood="wish"] .swatch[aria-pressed="true"] {
+  outline-color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .notice.info {
+  background: #eef4ff;
+  border-color: #b9ccf0;
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .notice.ok {
+  background: #edf7f0;
+  border-color: #a9d4b5;
+  color: #1d4a2b;
+}
+.cr[data-mood="wish"] .notice.warn {
+  background: #fff7e6;
+  border-color: #f0d08a;
+  color: #5c3d00;
+}
+.cr[data-mood="wish"] .notice.error {
+  background: #fdeeee;
+  border-color: #efb3b3;
+  color: #7a1418;
+}
+.cr[data-mood="wish"] a {
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] .stage-text.draggable {
+  outline-color: rgba(255, 255, 255, 0.9);
+}
+.cr[data-mood="wish"] .stage {
+  box-shadow: 0 18px 40px -16px rgba(31, 42, 68, 0.45);
+}
+.cr[data-mood="wish"] .modal {
+  background: rgba(244, 247, 251, 0.97);
+  color: var(--cr-ink);
+}
+.cr-rule {
+  border: 0;
+  border-top: 1px solid var(--cr-line);
+  margin: 18px 0;
+}
+
+/* The Wish final card: plain card stock with an inner hairline frame. */
+.final-card.card-stock {
+  background: #fffdf9;
+  box-shadow:
+    inset 0 0 0 12px #fffdf9,
+    inset 0 0 0 13px #d9dee8,
+    0 18px 40px -18px rgba(31, 42, 68, 0.4);
+  border: 1px solid #e3e6ee;
+}
+.final-card.card-stock .signature {
+  font-family: "Dancing Script", cursive;
+  font-size: clamp(19px, 4.6vw, 24px);
+  color: #4a5468;
+}
+
+/* ================= Dread ================= */
+
+.cr[data-mood="dread"] {
+  --cr-ink: #e9e2d0;
+  --cr-ink-soft: #cbbfae;
+  --cr-line: rgba(233, 226, 208, 0.16);
+  --cr-focus: #e9e2d0;
+  color: var(--cr-ink);
+  background:
+    radial-gradient(70% 600px at 50% 100%, rgba(95, 225, 230, 0.08), transparent 70%),
+    radial-gradient(140% 1100px at 50% 0%, #5c0a10 0%, #2a0407 45%, #000 100%);
+  background-color: #000;
+  background-repeat: no-repeat;
+}
+body:has(.cr[data-mood="dread"]) {
+  background: #000;
+}
+.cr[data-mood="dread"] :focus-visible {
+  outline: 3px solid var(--cr-focus);
+  outline-offset: 3px;
+}
+.cr[data-mood="dread"] .cr-logo {
+  font-family: var(--font-horror);
+  font-weight: 400;
+  font-size: 20px;
+  letter-spacing: 0;
+}
+.cr[data-mood="dread"] .cr-logo span {
+  color: #c41e25;
+}
+.cr[data-mood="dread"] .cr-title {
+  font-family: var(--font-creep);
+  font-weight: 400;
+  font-size: clamp(42px, 6.4vw, 66px);
+  letter-spacing: 0.01em;
+}
+.cr-tint {
+  display: block;
+  background: var(--cr-ink);
+  -webkit-mask: var(--src) center / contain no-repeat;
+  mask: var(--src) center / contain no-repeat;
+  filter: drop-shadow(0 0 14px rgba(95, 225, 230, 0.3));
+  transform: rotate(-6deg);
+}
+.cr-web {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(150px, 22vw, 260px);
+  height: auto;
+  transform: rotate(90deg);
+  pointer-events: none;
+  z-index: 0;
+}
+.cr-web path {
+  fill: none;
+  stroke: rgba(233, 226, 208, 0.38);
+  stroke-width: 1;
+}
+.cr-web .cr-spoke {
+  stroke: rgba(233, 226, 208, 0.5);
+  stroke-width: 1.3;
+}
+.cr[data-mood="dread"] .shell {
+  position: relative;
+  z-index: 1;
+}
+.cr[data-mood="dread"] .panel {
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid var(--cr-line);
+  border-radius: 16px;
+  padding: 22px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cr[data-mood="dread"] .panel h2 {
+  font-family: var(--font-creep);
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  color: var(--cr-ink);
+}
+.cr[data-mood="dread"] .help,
+.cr[data-mood="dread"] .field .help,
+.cr[data-mood="dread"] .limits {
+  color: var(--cr-ink-soft);
+}
+.cr[data-mood="dread"] input[type="text"],
+.cr[data-mood="dread"] input[type="email"],
+.cr[data-mood="dread"] textarea,
+.cr[data-mood="dread"] select {
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--cr-ink);
+  border: 1.5px solid rgba(233, 226, 208, 0.28);
+  border-radius: 12px;
+}
+.cr[data-mood="dread"] input:focus-visible,
+.cr[data-mood="dread"] textarea:focus-visible,
+.cr[data-mood="dread"] select:focus-visible {
+  outline: none;
+  border-color: var(--cr-ink);
+  box-shadow: 0 0 0 4px rgba(95, 225, 230, 0.28);
+}
+.cr[data-mood="dread"] .chip span {
+  border: 1.5px solid rgba(233, 226, 208, 0.3);
+}
+.cr[data-mood="dread"] .chip input:checked + span {
+  background: #8e1119;
+  border-color: #c41e25;
+}
+.cr[data-mood="dread"] .chip input:focus-visible + span {
+  outline-color: var(--cr-focus);
+}
+.cr[data-mood="dread"] .slot {
+  border: 1px solid var(--cr-line);
+  border-radius: 14px;
+}
+.cr[data-mood="dread"] .btn-primary {
+  background: #8e1119;
+  border-color: #c41e25;
+  color: var(--cr-ink);
+  box-shadow: none;
+}
+.cr[data-mood="dread"] .btn-primary:hover:not(:disabled) {
+  background: #a8141e;
+}
+.cr[data-mood="dread"] .btn-ghost {
+  background: transparent;
+  border: 1.5px solid rgba(233, 226, 208, 0.4);
+  color: var(--cr-ink);
+}
+.cr[data-mood="dread"] .btn-ghost:hover:not(:disabled) {
+  border-color: var(--cr-ink);
+  background: rgba(233, 226, 208, 0.06);
+}
+.cr[data-mood="dread"] .tabs button[aria-selected="true"] {
+  background: var(--cr-ink);
+  color: #2a0407;
+}
+.cr[data-mood="dread"] .duration-bar .g {
+  background: var(--cr-ink);
+}
+.cr[data-mood="dread"] .duration-bar .s {
+  background: #c41e25;
+}
+.cr[data-mood="dread"] input[type="range"] {
+  accent-color: #c41e25;
+}
+.cr[data-mood="dread"] .sticky .panel {
+  background: rgba(20, 2, 4, 0.6);
+  border-color: rgba(196, 30, 37, 0.35);
+}
+
+@media (max-width: 640px) {
+  .cr-head {
+    align-items: flex-start;
+  }
+  .cr-sticker {
+    margin-top: 6px;
+  }
+}

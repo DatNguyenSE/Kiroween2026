@@ -62,31 +62,32 @@ export const RATE_LIMITS = {
   emailGlobalPerDay: 250,
 } as const;
 
-/** Cinematic backdrop on `/`, `/create` and `/demo` (Requirement 29). Safe for client bundles. */
-export const BACKDROP = {
-  video: "/backdrop/intro.mp4",
-  stills: {
-    start: "/backdrop/frame-start.webp",
-    held: "/backdrop/frame-held.webp",
-    end: "/backdrop/frame-end.webp",
-  },
-  /** The intro plays from 0 s to here, then the video pauses. */
-  introEndSeconds: 2.15,
-  /**
-   * Where to seek to show the held frame directly. The video runs at 30 fps, so the
-   * first frame at or after 2.15 s starts at 2.1667 s; seeking slightly past it shows
-   * exactly that frame, the same one the intro pauses on.
-   */
-  heldSeekSeconds: 2.17,
-  /** If the outro has not ended after this long, the share section is shown anyway. */
-  outroTimeoutMs: 9_000,
-  /**
-   * Routes that show the backdrop. `/c/[token]` is deliberately absent (Requirement 29.4), and so is
-   * `/`, whose letter choice replaced the intro gate.
-   */
-  routes: ["/create", "/demo"],
-  /** Flash limit for the video (Requirement 5.7, 29.12). */
-  maxFlashesPerSecond: 3,
+/**
+ * The landing page spider and the Unmasking (Requirement 30, design.md "Wish and Dread Moods").
+ * Times are milliseconds after the thread snaps. Safe for client bundles.
+ */
+export const SPIDER = {
+  /** Resting thread length below the top edge. */
+  threadPx: 132,
+  /** A release past this pull distance unmasks the site (30.5). */
+  pullThresholdPx: 150,
+  /** Pulls stop stretching here. */
+  maxPullPx: 260,
+  /** Moves shorter than this count as a click, which also unmasks (30.6). */
+  clickSlopPx: 6,
+  /** Everything holds still for a beat after the snap. */
+  freezeMs: 150,
+  /** The spider falls for this long, then lands. */
+  fallMs: 400,
+  /** The colour wash spreads from the landing point for this long. */
+  washMs: 1_400,
+  /** "& Dread" drips into the logo for this long once the wash reaches it. */
+  logoDripMs: 700,
+  /** The Dread page becomes usable at this time; the visitor stays on `/`. Must stay within 3 s (30.10). */
+  settleMs: 2_800,
+  /** Reduced motion: a plain crossfade of this length (30.9). */
+  reducedFadeMs: 600,
+  sound: "/sfx/unmask.m4a",
 } as const;
 
 export function isDemoEnabled(): boolean {

@@ -31,3 +31,6 @@ Thumbs.db
 *.log
 
 # The .kiro directory is intentionally tracked (specs, steering, skills, agents, hooks).
+
+# local screenshots and recordings
+.local-shots/

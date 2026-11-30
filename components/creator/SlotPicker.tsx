@@ -2,7 +2,7 @@
 
 import { useId, useRef } from "react";
 import { ALLOWED_FORMATS, LIMITS } from "@/lib/config";
-import type { Slot } from "@/lib/cards/types";
+import type { Mood, Slot } from "@/lib/cards/types";
 import type { TemplateClip } from "@/lib/templates";
 import type { ServerUploadStatus } from "./uploader";
 
@@ -28,6 +28,7 @@ interface Props {
   slot: Slot;
   title: string;
   template: TemplateClip;
+  mood: Mood;
   state: SlotState;
   onKind: (kind: "template" | "upload") => void;
   onFile: (file: File) => void;
@@ -36,7 +37,7 @@ interface Props {
 
 const fmt = (ms: number | null | undefined) => (typeof ms === "number" ? `${(ms / 1000).toFixed(1)} s` : "unknown length");
 
-export function SlotPicker({ slot, title, template, state, onKind, onFile, onRetry }: Props) {
+export function SlotPicker({ slot, title, template, mood, state, onKind, onFile, onRetry }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const accept = ALLOWED_FORMATS.map((f) => `${f.mime},${f.ext}`).join(",");
@@ -65,7 +66,7 @@ export function SlotPicker({ slot, title, template, state, onKind, onFile, onRet
           <ul className="limits" id={`${id}-limits`}>
             <li>Formats: {ALLOWED_FORMATS.map((f) => f.label).join(", or ")}</li>
             <li>Up to {LIMITS.maxUploadBytes / 1048576} MB per clip</li>
-            <li>Both clips together: {LIMITS.maxTimedDurationMs / 1000} seconds or less</li>
+            <li>{mood === "wish" ? "Length" : "Both clips together"}: {LIMITS.maxTimedDurationMs / 1000} seconds or less</li>
             <li>Sound is measured and turned down if it is too loud</li>
           </ul>
           <label className="btn btn-ghost btn-small" htmlFor={`${id}-file`} style={{ cursor: "pointer" }}>

@@ -6,11 +6,8 @@ import { dbToLinear } from "@/lib/audio-rules";
 import { LIMITS } from "@/lib/config";
 import type { PlayableCard } from "@/lib/cards/types";
 import { Drips } from "../decor";
-import { initialMoodState, MOOD_COPY, moodReducer, type Mood } from "../mood/mood-machine";
-import { MoodLayers, originFrom, type MoodOrigin } from "../mood/MoodLayers";
-import { MoodPicker } from "../mood/MoodPicker";
 import { FinalCard } from "./FinalCard";
-import { initialPlayerState, playerReducer } from "./player-machine";
+import { playerReducer, playerStateFor } from "./player-machine";
 import { SealedLetter } from "./SealedLetter";
 import { StageText } from "./StageText";
 import { useFrame } from "./useFrame";
@@ -35,11 +32,9 @@ const START_TIMEOUT_MS = 12_000;
  * rules are identical everywhere.
  */
 export function Player({ card, mode, startAt = "greeting", onClose, banner }: Props) {
-  const [state, dispatch] = useReducer(playerReducer, initialPlayerState);
-  // The recipient picks a Wish or Dread card after Open Letter. Previews skip it (Requirement 30.8).
-  const withChoice = mode !== "preview";
-  const [moodState, moodDispatch] = useReducer(moodReducer, undefined, () => initialMoodState(false));
-  const [moodOrigin, setMoodOrigin] = useState<MoodOrigin>({ x: 0, y: 0, r: 0 });
+  // Wish cards have no jumpscare and end after the greeting (Requirement 32.3).
+  const scareClip = card.scare;
+  const [state, dispatch] = useReducer(playerReducer, scareClip !== null, playerStateFor);
   const greetingRef = useRef<HTMLVideoElement>(null);
   const scareRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -52,7 +47,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const [corsFallback, setCorsFallback] = useState(false);
   const sceneRef = useRef<string>("sealed");
   const frame = useFrame(stageRef, aspect);
-  const needsGain = card.scare.hasAudio && card.scareGainDb < -0.05;
+  const needsGain = !!scareClip?.hasAudio && card.scareGainDb < -0.05;
 
   const clearWatchdog = () => {
     if (watchdog.current) clearTimeout(watchdog.current);
@@ -109,10 +104,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   );
 
   /** Start the greeting and unlock the second clip inside the same tap so it can start on its own later (iOS). */
-  const beginGreeting = (event: "OPEN" | "PICK") => {
+  const beginGreeting = () => {
     const g = greetingRef.current;
     const s = scareRef.current;
-    dispatch({ type: event });
+    dispatch({ type: "OPEN" });
     if (g) g.currentTime = 0;
     playVideo(g, true);
     if (s) {
@@ -135,31 +130,9 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       playVideo(s, true);
       return;
     }
-    // Nothing plays until the recipient picks a card; that tap starts the greeting.
-    if (withChoice) {
-      dispatch({ type: "OPEN_TO_CHOICE" });
-      return;
-    }
-    beginGreeting("OPEN");
-  };
-  const onSpreadDone = useCallback(() => moodDispatch({ type: "SPREAD_DONE" }), []);
-  const pickCard = (e: React.MouseEvent<HTMLButtonElement>, mood: Mood) => {
-    setMoodOrigin(originFrom(e.currentTarget));
-    moodDispatch({ type: "PICK", mood });
-    void audioCtx.current?.resume();
-    beginGreeting("PICK");
+    beginGreeting();
   };
   const scene = state.scene;
-  // Reduced motion: no spreading wash, the new look shows at once.
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const apply = () => {
-      if (mq.matches) moodDispatch({ type: "SET_INSTANT" });
-    };
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, []);
   const scareMuted = !state.soundOn || scareForcedMute;
   useEffect(() => {
     sceneRef.current = scene;
@@ -226,35 +199,26 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   };
 
   const playing = scene === "greeting" || scene === "jumpscare";
+  // Exactly one onward action, named for the mood (32.6, 32.7).
+  const onward = card.mood === "wish" ? { label: "Make your own card", href: "/" } : { label: "Prank someone else", href: "/create?mood=dread" };
   const finalAction =
     mode === "preview" ? (
       <button type="button" className="btn btn-primary" onClick={onClose} data-testid="prank-cta">
-        Prank someone else
+        {onward.label}
       </button>
     ) : (
-      <Link className="btn btn-primary" href="/create" data-testid="prank-cta">
-        Prank someone else
+      <Link className="btn btn-primary" href={onward.href} data-testid="prank-cta">
+        {onward.label}
       </Link>
     );
 
   return (
-    <div className="player" data-scene={scene} data-mood={moodState.mood ?? undefined} data-testid="player">
+    <div className="player" data-scene={scene} data-mood={card.mood} data-testid="player">
       {banner}
       {scene === "sealed" && (
         <SealedLetter recipientName={card.recipientName} senderName={card.senderName} onOpen={open} openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"} />
       )}
 
-      <p className="visually-hidden" role="status" data-testid="mood-announce">
-        {moodState.mood ? MOOD_COPY[moodState.mood].announce : ""}
-      </p>
-      {scene === "choose" && <MoodPicker onPick={pickCard} onSkip={() => dispatch({ type: "SKIP" })} />}
-      <MoodLayers
-        phase={moodState.phase}
-        mood={moodState.mood}
-        origin={moodOrigin}
-        hideItems={scene === "jumpscare"}
-        onSpreadDone={onSpreadDone}
-      />
       <div
         style={playing ? undefined : { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}
         aria-hidden={!playing}
@@ -279,9 +243,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
             onEnded={() => dispatch({ type: "GREETING_ENDED" })}
             onError={() => dispatch({ type: "MEDIA_ERROR" })}
           />
+          {scareClip && (
           <video
             ref={scareRef}
-            src={card.scare.src}
+            src={scareClip.src}
             playsInline
             preload="auto"
             muted
@@ -302,8 +267,9 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
               if (scene === "jumpscare") dispatch({ type: "MEDIA_ERROR" });
             }}
           />
+          )}
           <div className="mood-overlay" />
-          {scene === "greeting" && <Drips />}
+          {scene === "greeting" && card.mood === "dread" && <Drips />}
           {scene === "greeting" && <StageText text={card.openingText} style={card.overlayStyle} frame={frame} testId="overlay-text" />}
         </div>
         {playing && (
@@ -351,9 +317,9 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
 
       {scene === "final" && (
         <div className="final-wrap" data-testid="final">
-          <FinalCard message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />
+          <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />
           {finalAction}
-          {mode === "preview" && <p className="hint">In the real card this opens the creator for the recipient.</p>}
+          {mode === "preview" && <p className="hint">In the real card this opens {card.mood === "wish" ? "the home page" : "the creator"} for the recipient.</p>}
         </div>
       )}
     </div>

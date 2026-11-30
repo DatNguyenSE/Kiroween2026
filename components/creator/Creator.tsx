@@ -2,13 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { scareGainDb } from "@/lib/audio-rules";
-import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE, suggestText } from "@/lib/cards/defaults";
-import { OCCASIONS, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
+import { AUTO_STYLES, suggestText } from "@/lib/cards/defaults";
+import { OCCASIONS, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
 import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
 import type { TemplateEntry } from "@/lib/templates";
-import { shareVisible } from "../backdrop/backdrop-machine";
-import { useBackdrop } from "../backdrop/BackdropProvider";
-import { OutroStage } from "../backdrop/OutroStage";
 import { FinalCard } from "../player/FinalCard";
 import { Player } from "../player/Player";
 import { StageText } from "../player/StageText";
@@ -20,15 +17,36 @@ import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } f
 
 interface Props {
   template: TemplateEntry;
+  /** Wish: one greeting clip, no jumpscare. Dread: greeting and jumpscare (Requirement 31). */
+  mood: Mood;
+  /** Pre-selected from a home page occasion chip. */
+  initialOccasion?: OccasionId;
 }
+
+/** Words that change with the mood. Labels and actions keep the same names in both. */
+const COPY: Record<Mood, { finalLabel: string; clipsHelp: string; greetingTitle: string }> = {
+  wish: {
+    finalLabel: "Final message (shown after the clip)",
+    clipsHelp: "The clip plays first, with your opening text on top. Your final message follows.",
+    greetingTitle: "Greeting clip",
+  },
+  dread: {
+    finalLabel: "Final message (the sincere part, shown last)",
+    clipsHelp: "The greeting plays first. When it ends, the jumpscare starts on its own. Pick each one separately.",
+    greetingTitle: "1. Greeting clip",
+  },
+};
 
 type FieldErrors = Partial<Record<"recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare", string>>;
 
 const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, "");
 
-export function Creator({ template }: Props) {
+export function Creator({ template, mood, initialOccasion }: Props) {
+  const auto = AUTO_STYLES[mood];
+  const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
+  const copy = COPY[mood];
   const [recipientName, setRecipientName] = useState("");
-  const [occasion, setOccasion] = useState<OccasionId>("birthday");
+  const [occasion, setOccasion] = useState<OccasionId>(initialOccasion ?? "birthday");
   const [customOccasion, setCustomOccasion] = useState("");
   const [openingDraft, setOpeningText] = useState("");
   const [finalDraft, setFinalMessage] = useState("");
@@ -37,14 +55,14 @@ export function Creator({ template }: Props) {
   const [anonymous, setAnonymous] = useState(false);
   const [slots, setSlots] = useState<Record<Slot, SlotState>>({ greeting: emptySlot(), scare: emptySlot() });
   const [styleMode, setStyleMode] = useState<"auto" | "custom">("auto");
-  const [overlayStyle, setOverlayStyle] = useState<TextStyle>(AUTO_OVERLAY_STYLE);
-  const [finalStyle, setFinalStyle] = useState<TextStyle>(AUTO_FINAL_STYLE);
+  const [overlayStyle, setOverlayStyle] = useState<TextStyle>(auto.overlay);
+  const [finalStyle, setFinalStyle] = useState<TextStyle>(auto.final);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [preview, setPreview] = useState<null | "full" | "jumpscare">(null);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{ token: string; path: string; expiryAt: string; anonymous: boolean } | null>(null);
-  const backdrop = useBackdrop();
+
   const requestId = useRef(newRequestId());
   const [hydrated, setHydrated] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -55,7 +73,7 @@ export function Creator({ template }: Props) {
   }, [slots]);
 
   // Editable defaults from occasion and name; user edits are never overwritten (Requirement 1.2).
-  const suggestion = suggestText(occasion, recipientName, customOccasion);
+  const suggestion = suggestText(occasion, recipientName, customOccasion, mood);
   const openingText = edited.opening ? openingDraft : suggestion.opening;
   const finalMessage = edited.final ? finalDraft : suggestion.final;
 
@@ -143,12 +161,13 @@ export function Creator({ template }: Props) {
     return { ms: s.localDurationMs ?? null, verified: false };
   };
   const g = clipDuration("greeting");
-  const sc = clipDuration("scare");
-  const totalMs = (g.ms ?? 0) + (sc.ms ?? 0) + LIMITS.transitionAddedMs;
+  const sc = mood === "dread" ? clipDuration("scare") : { ms: 0, verified: true };
+  // A Wish card's timed playback is the greeting alone (31.5).
+  const totalMs = mood === "dread" ? (g.ms ?? 0) + (sc.ms ?? 0) + LIMITS.transitionAddedMs : (g.ms ?? 0);
   const overBy = totalMs - LIMITS.maxTimedDurationMs;
   const slotReady = (slot: Slot) => slots[slot].kind === "template" || slots[slot].phase === "safe";
-  const anyProcessing = (["greeting", "scare"] as Slot[]).some((s) => slots[s].kind === "upload" && ["checking", "uploading", "processing"].includes(slots[s].phase));
-  const ready = slotReady("greeting") && slotReady("scare") && overBy <= 0;
+  const anyProcessing = slotList.some((s) => slots[s].kind === "upload" && ["checking", "uploading", "processing"].includes(slots[s].phase));
+  const ready = slotList.every(slotReady) && overBy <= 0;
 
   const clipFor = (slot: Slot): PlayableClip => {
     const s = slots[slot];
@@ -159,13 +178,14 @@ export function Creator({ template }: Props) {
     return { src: t.src, durationMs: t.durationMs, hasAudio: t.hasAudio, integratedLufs: t.integratedLufs };
   };
 
-  const effectiveOverlay = styleMode === "auto" ? { ...AUTO_OVERLAY_STYLE, x: overlayStyle.x, y: overlayStyle.y } : overlayStyle;
-  const effectiveFinal = styleMode === "auto" ? { ...AUTO_FINAL_STYLE, x: finalStyle.x, y: finalStyle.y } : finalStyle;
+  const effectiveOverlay = styleMode === "auto" ? { ...auto.overlay, x: overlayStyle.x, y: overlayStyle.y } : overlayStyle;
+  const effectiveFinal = styleMode === "auto" ? { ...auto.final, x: finalStyle.x, y: finalStyle.y } : finalStyle;
 
   const playable: PlayableCard = useMemo(() => {
     const greeting = clipFor("greeting");
-    const scare = clipFor("scare");
+    const scare = mood === "dread" ? clipFor("scare") : null;
     return {
+      mood,
       recipientName: recipientName.trim(),
       openingText: openingText.trim(),
       finalMessage: finalMessage.trim(),
@@ -174,7 +194,7 @@ export function Creator({ template }: Props) {
       finalStyle: effectiveFinal,
       greeting,
       scare,
-      scareGainDb: scareGainDb(greeting, scare),
+      scareGainDb: scare ? scareGainDb(greeting, scare) : 0,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);
@@ -185,7 +205,7 @@ export function Creator({ template }: Props) {
     if (!openingText.trim()) e.openingText = "Enter the opening text.";
     if (!finalMessage.trim()) e.finalMessage = "Enter the final message.";
     if (!slotReady("greeting")) e.greeting = "The greeting clip is not ready yet.";
-    if (!slotReady("scare")) e.scare = "The jumpscare clip is not ready yet.";
+    if (mood === "dread" && !slotReady("scare")) e.scare = "The jumpscare clip is not ready yet.";
     return e;
   };
 
@@ -202,8 +222,6 @@ export function Creator({ template }: Props) {
       return;
     }
     setPublishing(true);
-    // Unlock sound for the outro now, inside the click, before the network call (Requirement 29.10).
-    backdrop.prime();
     const slotBody = (slot: Slot) =>
       slots[slot].kind === "template" ? { kind: "template", templateId: template.id } : { kind: "upload", mediaAssetId: slots[slot].assetId, secret: slots[slot].secret };
     try {
@@ -212,6 +230,7 @@ export function Creator({ template }: Props) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           publishRequestId: requestId.current,
+          mood,
           recipientName,
           occasion,
           customOccasion,
@@ -220,7 +239,7 @@ export function Creator({ template }: Props) {
           senderName: anonymous ? "" : senderName,
           anonymous,
           greeting: slotBody("greeting"),
-          scare: slotBody("scare"),
+          ...(mood === "dread" ? { scare: slotBody("scare") } : {}),
           overlayStyle: effectiveOverlay,
           finalStyle: effectiveFinal,
         }),
@@ -232,9 +251,7 @@ export function Creator({ template }: Props) {
         setFormError(err.message ?? "Publishing failed. Try again.");
         return;
       }
-      // The card exists now, so the link is safe even if the outro never finishes (Requirement 29.8).
       setPublished({ token: body.token, path: body.path, expiryAt: body.expiryAt, anonymous: anonymous || !senderName.trim() });
-      backdrop.playOutro();
       window.scrollTo({ top: 0 });
     } catch {
       setFormError("We could not reach the server. Check your connection and select Publish again. You will not get a duplicate card.");
@@ -244,7 +261,6 @@ export function Creator({ template }: Props) {
   };
 
   const reset = () => {
-    backdrop.reset();
     requestId.current = newRequestId();
     setPublished(null);
     setSlots({ greeting: emptySlot(), scare: emptySlot() });
@@ -256,13 +272,12 @@ export function Creator({ template }: Props) {
     setFormError(null);
   };
 
-  if (published && !shareVisible(backdrop.phase)) return <OutroStage />;
   if (published) {
     return <SharePanel token={published.token} path={published.path} expiryAt={published.expiryAt} anonymous={published.anonymous} onAnother={reset} />;
   }
 
   return (
-    <div className="creator" data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
+    <div className="creator" data-mood={mood} data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
       <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
         <section className="panel" aria-labelledby="who">
           <h2 id="who">Who is it for?</h2>
@@ -330,7 +345,7 @@ export function Creator({ template }: Props) {
             {errors.openingText && <span className="error">{errors.openingText}</span>}
           </div>
           <div className="field">
-            <label htmlFor="finalMessage">Final message (the sincere part, shown last)</label>
+            <label htmlFor="finalMessage">{copy.finalLabel}</label>
             <textarea
               id="finalMessage"
               value={finalMessage}
@@ -375,15 +390,16 @@ export function Creator({ template }: Props) {
         <section className="panel" aria-labelledby="clips">
           <h2 id="clips">Clips</h2>
           <p className="help" style={{ marginTop: 0 }}>
-            The greeting plays first. When it ends, the jumpscare starts on its own. Pick each one separately.
+            {copy.clipsHelp}
           </p>
           <div className="slots">
-            {(["greeting", "scare"] as Slot[]).map((slot) => (
+            {slotList.map((slot) => (
               <SlotPicker
                 key={slot}
                 slot={slot}
-                title={slot === "greeting" ? "1. Greeting clip" : "2. Jumpscare clip"}
+                title={slot === "greeting" ? copy.greetingTitle : "2. Jumpscare clip"}
                 template={template[slot]}
+                mood={mood}
                 state={slots[slot]}
                 onKind={(kind) => (kind === "template" ? setSlots((s) => ({ ...s, [slot]: emptySlot() })) : patchSlot(slot, { kind: "upload" }))}
                 onFile={(f) => void onFile(slot, f)}
@@ -398,11 +414,11 @@ export function Creator({ template }: Props) {
               <strong data-testid="duration-total">
                 {(totalMs / 1000).toFixed(1)} s / {LIMITS.maxTimedDurationMs / 1000} s
               </strong>
-              {(!g.verified || !sc.verified) && " (estimate until processing finishes)"} · the final message has no time limit
+              {(!g.verified || !sc.verified) && " (estimate until processing finishes)"}. The final message has no time limit.
             </span>
             <div className="duration-bar" aria-hidden="true">
               <div className="g" style={{ width: `${Math.min(100, ((g.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
-              <div className="s" style={{ width: `${Math.min(100, ((sc.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
+              {mood === "dread" && <div className="s" style={{ width: `${Math.min(100, ((sc.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />}
             </div>
             {overBy > 0 && (
               <strong role="alert" data-testid="duration-error">
@@ -439,6 +455,7 @@ export function Creator({ template }: Props) {
               <span className="help">Final card</span>
               <div style={{ width: "min(100%, 300px)" }}>
                 <FinalCard
+                  mood={mood}
                   message={finalMessage || " "}
                   style={effectiveFinal}
                   senderName={anonymous ? null : senderName.trim() || null}
@@ -449,8 +466,8 @@ export function Creator({ template }: Props) {
           </div>
           {styleMode === "custom" && (
             <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-              <StyleControls title="Opening text" style={overlayStyle} onChange={setOverlayStyle} testPrefix="overlay" />
-              <StyleControls title="Final message" style={finalStyle} onChange={setFinalStyle} testPrefix="final" />
+              <StyleControls title="Opening text" mood={mood} style={overlayStyle} onChange={setOverlayStyle} testPrefix="overlay" />
+              <StyleControls title="Final message" mood={mood} style={finalStyle} onChange={setFinalStyle} testPrefix="final" />
             </div>
           )}
         </section>
@@ -468,14 +485,16 @@ export function Creator({ template }: Props) {
             </p>
           )}
           <div className="cta-row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
-              Preview jumpscare
-            </button>
+            {mood === "dread" && (
+              <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
+                Preview jumpscare
+              </button>
+            )}
             <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("full")} data-testid="preview-full">
               Full preview
             </button>
           </div>
-          <hr style={{ borderColor: "rgba(255,247,230,0.15)", margin: "18px 0" }} />
+          <hr className="cr-rule" />
           <p className="help">Publishing seals the letter and gives you a private link that works for 7 days. You can copy it, email it, or both.</p>
           {formError && (
             <p className="notice error" role="alert" data-testid="form-error">

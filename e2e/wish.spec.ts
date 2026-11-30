@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { fillBasics, openAsRecipient, openLetter, publish, waitScene } from "./helpers";
+
+// Requirements 31 and 32: a Wish card has one clip, no jumpscare, and its own onward action.
+test("a Wish card has no jumpscare from creator to final card", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  await fillBasics(page, { recipient: "Mia", occasion: "birthday", sender: "Leo", mood: "wish" });
+  await expect(page.getByTestId("creator")).toHaveAttribute("data-mood", "wish");
+  await expect(page.getByTestId("slot-greeting")).toBeVisible();
+  await expect(page.getByTestId("slot-scare")).toHaveCount(0);
+  await expect(page.getByTestId("preview-jumpscare")).toHaveCount(0);
+  await expect(page.getByTestId("final-text")).not.toHaveValue(/scare|fright/i);
+  const link = await publish(page);
+
+  const { ctx, r } = await openAsRecipient(browser, page, link);
+  await openLetter(r);
+  await waitScene(r, "greeting", 10_000);
+  await expect(r.getByTestId("scare-video")).toHaveCount(0);
+  // The greeting ends on its own and goes straight to the final card.
+  await waitScene(r, "final", 40_000);
+  await expect(r.getByTestId("final-card")).toHaveAttribute("data-mood", "wish");
+  const cta = r.getByTestId("prank-cta");
+  await expect(cta).toHaveText("Make your own card");
+  await expect(cta).toHaveAttribute("href", "/");
+  await ctx.close();
+});
+
+test("the server refuses a Wish card that carries a jumpscare (31.6)", async ({ request }) => {
+  const res = await request.post("/api/cards", {
+    data: {
+      publishRequestId: "wish-with-scare-0000000000",
+      mood: "wish",
+      recipientName: "Mia",
+      occasion: "birthday",
+      openingText: "Hi",
+      finalMessage: "Hello",
+      greeting: { kind: "template", templateId: "classic" },
+      scare: { kind: "template", templateId: "classic" },
+    },
+  });
+  expect(res.status()).toBe(400);
+  const body = await res.json();
+  expect(body.error.fields.scare).toMatch(/Wish card has no jumpscare/);
+});

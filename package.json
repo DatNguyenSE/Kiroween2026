@@ -25,15 +25,16 @@
     "check:release": "tsx scripts/release-check.ts",
     "check:docs": "tsx scripts/check-docs.ts",
     "process:media": "tsx scripts/process-media.ts",
-    "backdrop:generate": "tsx scripts/process-backdrop.ts",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run check:templates && npm run check:kiro && npm run check:docs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",
     "@fontsource/creepster": "^5.3.0",
+    "@fontsource/dancing-script": "^5.3.0",
     "@fontsource/im-fell-english": "^5.3.0",
     "@fontsource/nosifer": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
     "@supabase/supabase-js": "^2.119.2",
     "drizzle-orm": "^0.45.4",
     "ffmpeg-static": "^5.3.0",

@@ -461,7 +461,7 @@ Conventions:
     - _Requirements: 31.2, 31.4, 3.10, 22.6_
     - **Check:** `npx playwright test e2e/mood.spec.ts`; `npm run check:docs` finds an attribution for every font and icon file
   - [ ] 15.5 Landing page with the Spider_Lure and the Unmasking
-    - Wish_Look landing, hint text, `SpiderLure` (drag, spring back, threshold, button activation), `Unmasking`, Unmask_Sound with mute, reduced-motion crossfade, navigation to `/create?mood=dread`
+    - Wish_Look landing, hint text, `SpiderLure` (drag, spring back, threshold, button activation), `Unmasking`, Unmask_Sound (always on, started by the gesture), reduced-motion crossfade; the page stays on `/` and the "Create a card" button turns into "Plan the scare", which opens `/create?mood=dread`
     - _Requirements: 30.1 to 30.12_
     - **Check:** `npx playwright test e2e/home.spec.ts` covers a short pull springing back, a full mouse pull, a touch pull, Enter on the spider, the "Create a card" path, reduced motion and the 3 s bound
   - [ ] 15.6 Creator in each Mood

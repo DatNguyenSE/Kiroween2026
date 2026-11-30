@@ -28,7 +28,7 @@ describe("judge demo (Req 18)", () => {
     const before = (await db.select().from(cards)).length;
     const d = demoCard();
     expect(d.greeting.src).toBe(manifest.templates[0].greeting.src);
-    expect(d.scare.src).toBe(manifest.templates[0].scare.src);
+    expect(d.scare!.src).toBe(manifest.templates[0].scare.src);
     expect(d.finalMessage).toMatch(/love you/);
     expect((await db.select().from(cards)).length).toBe(before);
   });

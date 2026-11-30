@@ -1,18 +1,20 @@
 "use client";
 
 import { useId } from "react";
-import { SIZE_RANGE, TEXT_COLORS } from "@/lib/cards/defaults";
-import { FONT_PRESETS, type TextStyle } from "@/lib/cards/types";
+import { SIZE_RANGE, TEXT_COLORS_BY_MOOD } from "@/lib/cards/defaults";
+import { fontsFor, type Mood, type TextStyle } from "@/lib/cards/types";
 
 interface Props {
   title: string;
+  /** Each mood offers only its own fonts and colors (31.2, 31.4). */
+  mood: Mood;
   style: TextStyle;
   onChange: (s: TextStyle) => void;
   testPrefix: string;
 }
 
 /** Font, size, color and a non-drag position control (Requirement 3.2, 22.3). */
-export function StyleControls({ title, style, onChange, testPrefix }: Props) {
+export function StyleControls({ title, mood, style, onChange, testPrefix }: Props) {
   const id = useId();
   const set = (patch: Partial<TextStyle>) => onChange({ ...style, ...patch });
   return (
@@ -22,7 +24,7 @@ export function StyleControls({ title, style, onChange, testPrefix }: Props) {
         <div className="field">
           <label htmlFor={`${id}-font`}>Font</label>
           <select id={`${id}-font`} value={style.font} onChange={(e) => set({ font: e.target.value as TextStyle["font"] })} data-testid={`${testPrefix}-font`}>
-            {FONT_PRESETS.map((f) => (
+            {fontsFor(mood).map((f) => (
               <option key={f.id} value={f.id}>
                 {f.label}
               </option>
@@ -56,7 +58,7 @@ export function StyleControls({ title, style, onChange, testPrefix }: Props) {
           Color
         </span>
         <div className="swatches" role="group" aria-labelledby={`${id}-color`}>
-          {TEXT_COLORS.map((c) => (
+          {TEXT_COLORS_BY_MOOD[mood].map((c) => (
             <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={`Color ${c}`} aria-pressed={style.color === c} onClick={() => set({ color: c })} />
           ))}
           <label className="checkbox" style={{ minHeight: 36 }}>
