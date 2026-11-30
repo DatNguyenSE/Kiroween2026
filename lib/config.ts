@@ -80,8 +80,11 @@ export const BACKDROP = {
   heldSeekSeconds: 2.17,
   /** If the outro has not ended after this long, the share section is shown anyway. */
   outroTimeoutMs: 9_000,
-  /** Routes that show the backdrop. `/c/[token]` is deliberately absent (Requirement 29.4). */
-  routes: ["/", "/create", "/demo"],
+  /**
+   * Routes that show the backdrop. `/c/[token]` is deliberately absent (Requirement 29.4), and so is
+   * `/`, whose letter choice replaced the intro gate.
+   */
+  routes: ["/create", "/demo"],
   /** Flash limit for the video (Requirement 5.7, 29.12). */
   maxFlashesPerSecond: 3,
 } as const;

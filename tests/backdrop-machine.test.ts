@@ -108,8 +108,9 @@ describe("backdrop state machine (Req 29)", () => {
     expect(shouldHoldOnNavigate("held", "/create")).toBe(false);
   });
 
-  it("shows the backdrop on /, /create and /demo only, never on a card link (29.4)", () => {
-    expect(showsBackdrop("/")).toBe(true);
+  it("shows the backdrop on /create and /demo only, never on a card link (29.4)", () => {
+    // The home page shows the letter choice, not the video.
+    expect(showsBackdrop("/")).toBe(false);
     expect(showsBackdrop("/create")).toBe(true);
     expect(showsBackdrop("/demo")).toBe(true);
     expect(showsBackdrop("/c/abcDEF123")).toBe(false);

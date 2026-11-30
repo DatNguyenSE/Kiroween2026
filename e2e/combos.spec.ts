@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openAsRecipient, publish, uploadSlot, waitReady, waitScene } from "./helpers";
+import { fillBasics, openAndPick, openAsRecipient, publish, uploadSlot, waitReady, waitScene } from "./helpers";
 
 // Scenario 2 (Req 27.4): every built-in/upload combination publishes and plays.
 const combos = [
@@ -20,7 +20,7 @@ for (const c of combos) {
     if (c.s) await expect(page.getByTestId("scare-status")).toHaveAttribute("data-phase", "safe");
     const link = await publish(page);
     const { ctx, r } = await openAsRecipient(browser, page, link);
-    await r.getByTestId("open-letter").click();
+    await openAndPick(r);
     await waitScene(r, "greeting", 5_000);
     const g = r.getByTestId("greeting-video");
     await expect.poll(async () => g.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);

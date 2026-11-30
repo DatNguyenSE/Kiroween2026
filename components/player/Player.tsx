@@ -6,6 +6,9 @@ import { dbToLinear } from "@/lib/audio-rules";
 import { LIMITS } from "@/lib/config";
 import type { PlayableCard } from "@/lib/cards/types";
 import { Drips } from "../decor";
+import { initialMoodState, MOOD_COPY, moodReducer, type Mood } from "../mood/mood-machine";
+import { MoodLayers, originFrom, type MoodOrigin } from "../mood/MoodLayers";
+import { MoodPicker } from "../mood/MoodPicker";
 import { FinalCard } from "./FinalCard";
 import { initialPlayerState, playerReducer } from "./player-machine";
 import { SealedLetter } from "./SealedLetter";
@@ -33,6 +36,10 @@ const START_TIMEOUT_MS = 12_000;
  */
 export function Player({ card, mode, startAt = "greeting", onClose, banner }: Props) {
   const [state, dispatch] = useReducer(playerReducer, initialPlayerState);
+  // The recipient picks a Wish or Dread card after Open Letter. Previews skip it (Requirement 30.8).
+  const withChoice = mode !== "preview";
+  const [moodState, moodDispatch] = useReducer(moodReducer, undefined, () => initialMoodState(false));
+  const [moodOrigin, setMoodOrigin] = useState<MoodOrigin>({ x: 0, y: 0, r: 0 });
   const greetingRef = useRef<HTMLVideoElement>(null);
   const scareRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -101,21 +108,13 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     [armWatchdog],
   );
 
-  const open = () => {
+  /** Start the greeting and unlock the second clip inside the same tap so it can start on its own later (iOS). */
+  const beginGreeting = (event: "OPEN" | "PICK") => {
     const g = greetingRef.current;
     const s = scareRef.current;
-    setupAudio();
-    void audioCtx.current?.resume();
-    if (startAt === "jumpscare") {
-      dispatch({ type: "OPEN_AT_SCARE" });
-      if (s) s.currentTime = 0;
-      playVideo(s, true);
-      return;
-    }
-    dispatch({ type: "OPEN" });
+    dispatch({ type: event });
     if (g) g.currentTime = 0;
     playVideo(g, true);
-    // Unlock the second clip inside the same tap so it can start on its own later (iOS).
     if (s) {
       s.muted = true;
       s.play()
@@ -126,8 +125,41 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         .catch(() => undefined);
     }
   };
-
+  const open = () => {
+    const s = scareRef.current;
+    setupAudio();
+    void audioCtx.current?.resume();
+    if (startAt === "jumpscare") {
+      dispatch({ type: "OPEN_AT_SCARE" });
+      if (s) s.currentTime = 0;
+      playVideo(s, true);
+      return;
+    }
+    // Nothing plays until the recipient picks a card; that tap starts the greeting.
+    if (withChoice) {
+      dispatch({ type: "OPEN_TO_CHOICE" });
+      return;
+    }
+    beginGreeting("OPEN");
+  };
+  const onSpreadDone = useCallback(() => moodDispatch({ type: "SPREAD_DONE" }), []);
+  const pickCard = (e: React.MouseEvent<HTMLButtonElement>, mood: Mood) => {
+    setMoodOrigin(originFrom(e.currentTarget));
+    moodDispatch({ type: "PICK", mood });
+    void audioCtx.current?.resume();
+    beginGreeting("PICK");
+  };
   const scene = state.scene;
+  // Reduced motion: no spreading wash, the new look shows at once.
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => {
+      if (mq.matches) moodDispatch({ type: "SET_INSTANT" });
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
   const scareMuted = !state.soundOn || scareForcedMute;
   useEffect(() => {
     sceneRef.current = scene;
@@ -206,12 +238,23 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     );
 
   return (
-    <div className="player" data-scene={scene} data-testid="player">
+    <div className="player" data-scene={scene} data-mood={moodState.mood ?? undefined} data-testid="player">
       {banner}
       {scene === "sealed" && (
         <SealedLetter recipientName={card.recipientName} senderName={card.senderName} onOpen={open} openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"} />
       )}
 
+      <p className="visually-hidden" role="status" data-testid="mood-announce">
+        {moodState.mood ? MOOD_COPY[moodState.mood].announce : ""}
+      </p>
+      {scene === "choose" && <MoodPicker onPick={pickCard} onSkip={() => dispatch({ type: "SKIP" })} />}
+      <MoodLayers
+        phase={moodState.phase}
+        mood={moodState.mood}
+        origin={moodOrigin}
+        hideItems={scene === "jumpscare"}
+        onSpreadDone={onSpreadDone}
+      />
       <div
         style={playing ? undefined : { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}
         aria-hidden={!playing}

@@ -38,6 +38,7 @@ async function flow(browser: Browser, tag: string, viewport: { width: number; he
   await r.getByTestId("sealed-letter").waitFor();
   await shoot(r, `${tag}-sealed`);
   await r.getByTestId("open-letter").click();
+  await r.getByTestId("card-wish").click();
   await r.waitForTimeout(2500);
   await shoot(r, `${tag}-greeting`);
   await r.waitForFunction(() => document.querySelector("[data-testid=player]")?.getAttribute("data-scene") === "jumpscare", null, { timeout: 20000 });

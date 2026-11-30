@@ -59,3 +59,31 @@ describe("player state machine (Req 5, 8, 9)", () => {
     expect(run(["OPEN_AT_SCARE"]).scene).toBe("jumpscare");
   });
 });
+
+describe("the recipient's card choice (Req 30)", () => {
+  it("Open Letter goes to the choice, where nothing plays, and the pick starts the greeting", () => {
+    const choose = run(["OPEN_TO_CHOICE"]);
+    expect(choose.scene).toBe("choose");
+    expect(scenePlaysMedia(choose.scene)).toBeNull();
+    const greeting = run(["PICK"], choose);
+    expect(greeting.scene).toBe("greeting");
+    expect(greeting.run).toBe(choose.run + 1);
+    expect(scenePlaysMedia(greeting.scene)).toBe("greeting");
+  });
+  it("only a choice can be picked, and only a sealed letter opens to the choice", () => {
+    expect(run(["PICK"]).scene).toBe("sealed");
+    expect(run(["OPEN", "OPEN_TO_CHOICE"]).scene).toBe("greeting");
+    expect(run(["OPEN_TO_CHOICE", "OPEN_TO_CHOICE"]).scene).toBe("choose");
+  });
+  it("clip and error events cannot move the choice along", () => {
+    expect(run(["OPEN_TO_CHOICE", "GREETING_ENDED", "SCARE_ENDED", "MEDIA_ERROR", "PLAY_BLOCKED", "TRANSITION_START"]).scene).toBe("choose");
+  });
+  it("Skip to Message works from the choice and keeps the sound off", () => {
+    const s = run(["OPEN_TO_CHOICE", "SKIP"]);
+    expect(s.scene).toBe("final");
+    expect(s.soundOn).toBe(false);
+  });
+  it("after the pick the rest of the timeline is unchanged", () => {
+    expect(run(["OPEN_TO_CHOICE", "PICK", "GREETING_ENDED", "SCARE_ENDED"]).scene).toBe("final");
+  });
+});

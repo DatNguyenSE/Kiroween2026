@@ -63,3 +63,9 @@ export async function openAsRecipient(browser: Browser, page: Page, link: string
 export async function videoState(page: Page, testId: string) {
   return page.getByTestId(testId).evaluate((v: HTMLVideoElement) => ({ paused: v.paused, muted: v.muted, time: v.currentTime, src: v.currentSrc, ready: v.readyState }));
 }
+
+/** Open the sealed letter, then pick a card. The pick is the tap that starts the greeting (Requirement 30). */
+export async function openAndPick(page: Page, mood: "wish" | "dread" = "wish") {
+  await page.getByTestId("open-letter").click();
+  await page.getByTestId(`card-${mood}`).click();
+}

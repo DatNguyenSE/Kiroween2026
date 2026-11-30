@@ -2,7 +2,11 @@
  * Shared player state machine (design.md, Player State Machine). Pure and
  * DOM-free so the preview, recipient view and judge demo run the same rules.
  */
-export type Scene = "sealed" | "greeting" | "jumpscare" | "final" | "error";
+/**
+ * `choose` sits between Open Letter and the greeting: the recipient picks a Wish or a Dread card.
+ * Nothing plays there. The pick is the tap that starts the greeting (Requirement 30).
+ */
+export type Scene = "sealed" | "choose" | "greeting" | "jumpscare" | "final" | "error";
 
 export interface PlayerState {
   scene: Scene;
@@ -18,6 +22,8 @@ export interface PlayerState {
 
 export type PlayerEvent =
   | { type: "OPEN" }
+  | { type: "OPEN_TO_CHOICE" }
+  | { type: "PICK" }
   | { type: "OPEN_AT_SCARE" }
   | { type: "TRANSITION_START" }
   | { type: "GREETING_ENDED" }
@@ -37,6 +43,10 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
   switch (event.type) {
     case "OPEN":
       return state.scene === "sealed" ? { ...state, scene: "greeting", transitioning: false, run: state.run + 1 } : state;
+    case "OPEN_TO_CHOICE":
+      return state.scene === "sealed" ? { ...state, scene: "choose" } : state;
+    case "PICK":
+      return state.scene === "choose" ? { ...state, scene: "greeting", transitioning: false, run: state.run + 1 } : state;
     case "OPEN_AT_SCARE":
       // Jumpscare preview in the creator: same player, starting at the cut.
       return state.scene === "sealed" ? { ...state, scene: "jumpscare", transitioning: false, run: state.run + 1 } : state;
@@ -47,7 +57,7 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
     case "SCARE_ENDED":
       return state.scene === "jumpscare" ? { ...state, scene: "final" } : state;
     case "SKIP":
-      return state.scene === "greeting" || state.scene === "jumpscare" || state.scene === "error"
+      return state.scene === "choose" || state.scene === "greeting" || state.scene === "jumpscare" || state.scene === "error"
         ? { ...state, scene: "final", transitioning: false, resumeScene: null, errorKind: null }
         : state;
     case "MEDIA_ERROR":

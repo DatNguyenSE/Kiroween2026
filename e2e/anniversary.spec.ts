@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openAsRecipient, publish, videoState, waitScene } from "./helpers";
+import { fillBasics, openAndPick, openAsRecipient, publish, videoState, waitScene } from "./helpers";
 
 // Scenario 1 (Req 27.3): anniversary card with the bundled clips.
 test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fresh", async ({ page, browser }, info) => {
@@ -59,7 +59,7 @@ test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fre
   await expect(r.getByTestId("sealed-letter")).toContainText("For Jordan");
   await expect(r.getByTestId("sealed-letter")).not.toContainText(/scare|horror|warning/i);
   expect((await videoState(r, "greeting-video")).paused).toBe(true);
-  await r.getByTestId("open-letter").click();
+  await openAndPick(r);
   await waitScene(r, "greeting", 5_000);
   const text = r.getByTestId("overlay-text");
   await expect(text).toHaveText("Happy anniversary, Jordan! Five years!");

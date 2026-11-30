@@ -4,8 +4,8 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { fillBasics, publish } from "./helpers";
 
 /**
- * Cinematic backdrop (Requirement 29): the gate on `/`, the held frame on `/create` and
- * `/demo`, the outro after publishing, Skip, failure and reduced motion.
+ * Cinematic backdrop (Requirement 29): the held frame on `/create` and `/demo`, the outro after
+ * publishing, Skip, failure and reduced motion. `/` now opens on the letter choice (home.spec.ts).
  * WebKit on Windows captures black video frames, so every check reads the video's state
  * (paused, currentTime, muted) instead of its pixels.
  */
@@ -32,64 +32,6 @@ async function heldReady(page: Page) {
   await expect(page.getByTestId("backdrop-video")).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
 }
 
-test.describe("landing gate", () => {
-  test("starts on frame 0 with an Explore gate and plays nothing before it (29.1)", async ({ page }, info) => {
-    await page.goto("/");
-    await hydrated(page);
-    await expect(page.getByTestId("intro-stage")).toBeVisible();
-    await expect(page.getByTestId("explore")).toBeVisible();
-    await expect(page.getByTestId("explore")).toHaveText("Explore");
-    await expect(page.getByTestId("landing-content")).toBeHidden();
-    await expect(page.getByTestId("backdrop")).toHaveAttribute("data-phase", "intro");
-    await page.waitForTimeout(1500);
-    const v = await video(page);
-    expect(v.paused).toBe(true);
-    expect(v.time).toBeLessThan(0.1);
-    await shot(page, info, "1-intro");
-  });
-
-  test("Explore plays to 2.15 s with sound, pauses, then shows the content (29.2, 29.10)", async ({ page }, info) => {
-    await page.goto("/");
-    await hydrated(page);
-    await page.getByTestId("explore").click();
-    await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "held", { timeout: 20_000 });
-    await expect(page.getByTestId("landing-content")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Create a card" }).last()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open the judge demo" })).toBeVisible();
-    await expect(page.getByTestId("intro-stage")).toBeHidden();
-    await page.waitForTimeout(800); // a paused video must stay put
-    const v = await video(page);
-    expect(v.paused).toBe(true);
-    expect(v.muted).toBe(false);
-    expect(v.time).toBeGreaterThanOrEqual(INTRO_END - 0.01);
-    expect(v.time).toBeLessThan(INTRO_END + 0.15);
-    await shot(page, info, "2-landing");
-  });
-
-  test("the mute toggle silences the intro (29.10)", async ({ page }) => {
-    await page.goto("/");
-    await hydrated(page);
-    const mute = page.getByTestId("backdrop-mute");
-    await expect(mute).toHaveAttribute("aria-pressed", "false");
-    await mute.click();
-    await expect(mute).toHaveAttribute("aria-pressed", "true");
-    await page.getByTestId("explore").click();
-    await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "held", { timeout: 20_000 });
-    expect((await video(page)).muted).toBe(true);
-  });
-
-  test("a reload starts from the gate again", async ({ page }) => {
-    await page.goto("/");
-    await hydrated(page);
-    await page.getByTestId("explore").click();
-    await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "held", { timeout: 20_000 });
-    await page.reload();
-    await hydrated(page);
-    await expect(page.getByTestId("explore")).toBeVisible();
-    await expect(page.getByTestId("backdrop")).toHaveAttribute("data-phase", "intro");
-  });
-});
-
 test.describe("held frame", () => {
   for (const route of ["/create", "/demo"]) {
     test(`${route} shows the held frame when opened directly (29.3)`, async ({ page }, info) => {
@@ -105,10 +47,9 @@ test.describe("held frame", () => {
   }
 
   test("the same video persists across navigation and does not replay (29.3)", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/demo");
     await hydrated(page);
-    await page.getByTestId("explore").click();
-    await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "held", { timeout: 20_000 });
+    await heldReady(page);
     await page.getByTestId("backdrop-video").evaluate((v: HTMLVideoElement) => (v.dataset.mark = "kept"));
     await page.getByRole("link", { name: "Create a card" }).last().click();
     await expect(page).toHaveURL(/\/create$/);
@@ -189,11 +130,9 @@ test.describe("video failure", () => {
 
   test("falls back to stills and never blocks the page or the link (29.7)", async ({ page }) => {
     await page.route("**/backdrop/intro.mp4", (route) => route.abort());
-    await page.goto("/");
+    await page.goto("/create");
     await hydrated(page);
     await expect(page.getByTestId("backdrop")).toHaveAttribute("data-failed", "true", { timeout: 20_000 });
-    await page.getByTestId("explore").click();
-    await expect(page.getByTestId("landing-content")).toBeVisible();
     await fillBasics(page, { recipient: "Ines" });
     await page.getByTestId("publish").click();
     await expect(page.getByTestId("share-panel")).toBeVisible({ timeout: 20_000 });
@@ -204,11 +143,9 @@ test.describe("video failure", () => {
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("shows the held frame and the content at once, with no gate and no outro (29.11)", async ({ page }) => {
-    await page.goto("/");
+  test("shows the held frame at once and no outro (29.11)", async ({ page }) => {
+    await page.goto("/create");
     await hydrated(page);
-    await expect(page.getByTestId("landing-content")).toBeVisible();
-    await expect(page.getByTestId("intro-stage")).toBeHidden();
     await expect(page.getByTestId("backdrop")).toHaveAttribute("data-phase", "held");
     await heldReady(page);
     expect((await video(page)).paused).toBe(true);
