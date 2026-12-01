@@ -41,30 +41,30 @@ export function suggestText(occasion: OccasionId, recipientName: string, customO
   }
 }
 
-/** Auto Style presets (Requirement 3.1). The Dread pair is the original look. */
-export const AUTO_OVERLAY_STYLE: TextStyle = { font: "creepster", size: 0.06, color: "#fff7e6", x: 0.5, y: 0.2 };
+/**
+ * Auto Style presets (Requirement 3.1). The opening text is the same in both moods, because the greeting and
+ * the ritual wait must look identical until the first gesture (32.4, 41.3). Only the final card differs:
+ * the Dread pair keeps the original old-letter look.
+ */
+export const AUTO_OVERLAY_STYLE: TextStyle = { font: "playfair", size: 0.058, color: "#ffffff", x: 0.5, y: 0.2 };
 export const AUTO_FINAL_STYLE: TextStyle = { font: "fell", size: 0.055, color: "#3b0d0c", x: 0.5, y: 0.5 };
 export const AUTO_STYLES: Record<Mood, { overlay: TextStyle; final: TextStyle }> = {
   dread: { overlay: AUTO_OVERLAY_STYLE, final: AUTO_FINAL_STYLE },
   wish: {
-    overlay: { font: "playfair", size: 0.058, color: "#ffffff", x: 0.5, y: 0.2 },
+    overlay: AUTO_OVERLAY_STYLE,
     final: { font: "script", size: 0.062, color: "#1f2a44", x: 0.5, y: 0.48 },
   },
 };
 
 /**
- * Auto Style over an Animated_Card (36.1): dark ink on cream paper. The Dread card uses the old-letter face
- * so it looks exactly like an ordinary letter until it burns.
+ * Auto Style over an Animated_Card (36.1): dark ink on cream paper. The Dread letter wears the Wish letter's
+ * style, so it looks exactly like the Wish card until it burns (32.4, 41.3).
  */
+const CHRISTMAS_LETTER: TextStyle = { font: "script", size: 0.064, color: "#8b1e24", x: 0.5, y: 0.36 };
+const HALLOWEEN_LETTER: TextStyle = { font: "script", size: 0.064, color: "#5b2a86", x: 0.5, y: 0.42 };
 export const CARD_AUTO_OVERLAY: Record<"christmas" | "halloween", Record<Mood, TextStyle>> = {
-  christmas: {
-    wish: { font: "script", size: 0.064, color: "#8b1e24", x: 0.5, y: 0.36 },
-    dread: { font: "fell", size: 0.06, color: "#3b0d0c", x: 0.5, y: 0.36 },
-  },
-  halloween: {
-    wish: { font: "script", size: 0.064, color: "#5b2a86", x: 0.5, y: 0.42 },
-    dread: { font: "fell", size: 0.06, color: "#3b0d0c", x: 0.5, y: 0.42 },
-  },
+  christmas: { wish: CHRISTMAS_LETTER, dread: CHRISTMAS_LETTER },
+  halloween: { wish: HALLOWEEN_LETTER, dread: HALLOWEEN_LETTER },
 };
 
 export const TEXT_COLORS = ["#fff7e6", "#ffd166", "#ff5d73", "#8b0000", "#3b0d0c", "#1b1b1b", "#c9f2ff"] as const;

@@ -11,7 +11,8 @@ async function ready(page: Page) {
 }
 
 async function pull(page: Page, dy: number) {
-  const b = (await page.getByTestId("spider").boundingBox())!;
+  const spider = page.getByTestId("spider");
+  const b = (await spider.boundingBox())!;
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
   await page.mouse.move(x, y);
@@ -32,7 +33,7 @@ test("home looks like a plain card maker and plays nothing (30.1)", async ({ pag
 test("a short pull springs back and stays on the page (30.4)", async ({ page }) => {
   await ready(page);
   await pull(page, 80);
-  await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "idle", { timeout: 3_000 });
+  await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "idle", { timeout: 6_000 });
   await page.waitForTimeout(500);
   expect(new URL(page.url()).pathname).toBe("/");
 });

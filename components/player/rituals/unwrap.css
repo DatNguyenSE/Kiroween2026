@@ -304,11 +304,7 @@
 .ritual-unwrap .ritual-btn:hover:not([aria-disabled="true"]) {
   background: linear-gradient(180deg, #ffffff, #f7ecd2);
 }
-/* After the gesture the main control steps back and the scene carries the moment. A keyboard user still
-   sees where focus is (the shell's dimmed control with its focus ring). */
-.ritual-unwrap .ritual-btn[aria-disabled="true"]:not(:focus-visible) {
-  opacity: 0;
-}
+/* The spent control after the gesture steps back for every ritual: the shared rule in rituals.css. */
 /* Dread: the second control is the only warm, bright thing left. */
 .ritual-unwrap [data-testid="ritual-again"] {
   box-shadow:

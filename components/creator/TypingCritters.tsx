@@ -3,8 +3,9 @@ import { useEffect } from "react";
 
 /**
  * Dread Creator only: every letter typed into a text field drops one small creature out of that letter, in
- * turn a spider, a skull, a bat and a ghost, each falling down from the caret in its own way. Purely decorative: the layer is aria-hidden, takes
- * no pointer events, never covers the field for longer than a moment and is off under reduced motion.
+ * turn a spider, a skull, a bat and a ghost, each falling down from just below the field in its own way. Purely
+ * decorative: every creature is aria-hidden, takes no pointer events, stays under the labels and fields it
+ * falls past, and is off under reduced motion.
  * Nothing flashes; each creature moves and fades once.
  */
 
@@ -59,33 +60,44 @@ function caretPoint(el: HTMLInputElement | HTMLTextAreaElement): { x: number; y:
   mirror.remove();
   // Half the letter down to its foot, a small gap, then half the creature (26 px) so its top sits below the text.
   const below = (parseFloat(cs.fontSize) || 16) * 0.55 + 4 + 13;
-  return { x: Math.min(Math.max(x, r.left + 8), r.right - 8), y: Math.max(y, r.top + 4) + below };
+  // Never above the field's bottom edge, so the creature starts outside the field and its own label.
+  const floor = r.bottom + 4 + 13;
+  return { x: Math.min(Math.max(x, r.left + 8), r.right - 8), y: Math.max(Math.max(y, r.top + 4) + below, floor) };
 }
 
 let turn = 0;
 
-function spawn(layer: HTMLElement, x: number, y: number, delayMs: number) {
-  if (layer.childElementCount >= MAX_LIVE) return;
+/**
+ * The creature goes into the field it came from, after the field's own content, so it paints in document
+ * order: below the labels, legends and inputs of the fields that follow (positioned in globals.css), which
+ * it falls past (31.9). Positions are converted from the screen to the creature's containing block.
+ */
+function spawn(host: HTMLElement, live: Set<HTMLElement>, x: number, y: number, delayMs: number) {
+  if (live.size >= MAX_LIVE) return;
   const kind = KINDS[turn++ % KINDS.length];
   const el = document.createElement("span");
   el.className = `critter critter-${kind}`;
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
+  el.setAttribute("aria-hidden", "true");
+  el.style.pointerEvents = "none";
   el.style.animationDelay = `${delayMs}ms`;
   el.style.setProperty("--dx", `${Math.round((Math.random() * 2 - 1) * 26)}px`);
   el.style.setProperty("--rot", `${Math.round((Math.random() * 2 - 1) * 35)}deg`);
   el.innerHTML = SVG[kind];
-  layer.appendChild(el);
-  window.setTimeout(() => el.remove(), LIFETIME_MS + delayMs);
+  host.appendChild(el);
+  const box = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  el.style.left = `${x - box.left}px`;
+  el.style.top = `${y - box.top}px`;
+  live.add(el);
+  window.setTimeout(() => {
+    el.remove();
+    live.delete(el);
+  }, LIFETIME_MS + delayMs);
 }
 
 export function TypingCritters() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const layer = document.createElement("div");
-    layer.className = "critter-layer";
-    layer.setAttribute("aria-hidden", "true");
-    document.body.appendChild(layer);
+    const live = new Set<HTMLElement>();
 
     const onInput = (e: Event) => {
       const t = e.target;
@@ -96,13 +108,16 @@ export function TypingCritters() {
       // One creature per letter typed; a paste lets out a few, not hundreds. Spaces let nothing out.
       const letters = (ie.data ?? "").replace(/\s/g, "").length || (ie.inputType === "insertFromPaste" ? 3 : 0);
       if (!letters) return;
+      const host = t.closest<HTMLElement>(".field") ?? t.parentElement;
+      if (!host) return;
       const p = caretPoint(t);
-      for (let i = 0; i < Math.min(letters, 4); i++) spawn(layer, p.x - i * 7, p.y, i * 80);
+      for (let i = 0; i < Math.min(letters, 4); i++) spawn(host, live, p.x - i * 7, p.y, i * 80);
     };
     document.addEventListener("input", onInput, true);
     return () => {
       document.removeEventListener("input", onInput, true);
-      layer.remove();
+      live.forEach((el) => el.remove());
+      live.clear();
     };
   }, []);
   return null;

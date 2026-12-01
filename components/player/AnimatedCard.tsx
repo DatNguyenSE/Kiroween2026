@@ -25,8 +25,10 @@ export const BURN_TIMING = { riseMs: 1300, scareMs: 1100, bleedMs: 1100, burnMs:
 
 /** The jumpscare preview shows the resting letter this long before the scare. */
 const PREVIEW_LEAD_MS = 400;
-/** The dark letter's blood. */
+/** The dark letter's blood, on the pale candle-lit patch of the dark letter (animated-card.css `.ac-dark`). */
 export const GHOST_RED = "#b3191f";
+/** A brighter blood for the Ghost_Text over a dark video, with a dark outline (globals.css `.ghost-on-video`). */
+export const GHOST_RED_VIDEO = "#e3242b";
 
 interface Props {
   theme: CardTheme;

@@ -150,8 +150,9 @@ export function HalloweenDarkLetter() {
 }
 
 /**
- * The thing that lunges from the letter: a carved jack-o'-lantern behind old cobwebs in the dark, its
- * eyes and grin lit from inside, graded black and orange-red. A pumpkin, not a person; no wounds.
+ * The thing that lunges from the letter: a real carved jack-o'-lantern, close, lit from inside, graded
+ * black and ember red like the Christmas Santa scare. The candle flares behind its carved eyes and grin
+ * in code. A pumpkin, not a person; no wounds.
  */
 export function HalloweenScare() {
   return (
@@ -177,13 +178,13 @@ export function HalloweenScare() {
         </radialGradient>
       </defs>
       <image href={`${PHOTO}/scare.webp`} x="0" y="0" width="100" height="130" mask="url(#hp-edge)" />
-      {/* The candle inside flares up behind the carved eyes and grin. */}
+      {/* The candle inside flares up behind the carved eyes and grin (positions measured on scare.webp). */}
       <g className="hp-eyes" style={{ mixBlendMode: "screen" }}>
-        <circle cx="41" cy="64" r="13" fill="url(#hp-halo)" />
-        <circle cx="64.6" cy="59.3" r="12" fill="url(#hp-halo)" />
-        <ellipse cx="56" cy="83" rx="20" ry="8" fill="url(#hp-halo)" />
-        <circle className="hp-ember" cx="41" cy="64" r="4.2" fill="url(#hp-iris)" />
-        <circle className="hp-ember" cx="64.6" cy="59.3" r="3.8" fill="url(#hp-iris)" />
+        <circle cx="58" cy="41" r="12" fill="url(#hp-halo)" />
+        <circle cx="73" cy="37" r="9" fill="url(#hp-halo)" />
+        <ellipse cx="62" cy="77" rx="21" ry="9" fill="url(#hp-halo)" />
+        <circle className="hp-ember" cx="58.5" cy="40" r="3.8" fill="url(#hp-iris)" />
+        <circle className="hp-ember" cx="74" cy="36" r="3" fill="url(#hp-iris)" />
       </g>
     </svg>
   );

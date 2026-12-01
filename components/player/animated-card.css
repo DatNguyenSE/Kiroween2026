@@ -374,8 +374,15 @@
 .ac-dark .ac-letter {
   filter: brightness(1.25) drop-shadow(0 0 30px rgba(120, 10, 10, 0.35));
 }
+/* The Ghost_Text (GHOST_RED) sits on a pale, candle-lit patch of the paper with soft edges, so the large
+   text keeps at least 3:1 (about 3.9:1) on the dark Halloween and Christmas letters. */
 .ac-dark .stage-text {
-  text-shadow: 0 0 10px rgba(180, 20, 25, 0.45);
+  padding: 0.2em 0.4em;
+  border-radius: 40%;
+  background: rgba(228, 214, 192, 0.84);
+  /* Same color and strength at the box edge, then a long soft fall-off: a glow, not a box. */
+  box-shadow: 0 0 40px 22px rgba(228, 214, 192, 0.84);
+  text-shadow: 0 0 1px rgba(70, 0, 0, 0.45);
 }
 .ac-ash .ac-flake {
   background: #6b6561;

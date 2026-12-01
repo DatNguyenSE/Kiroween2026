@@ -90,9 +90,11 @@ export function Landing({ demo }: { demo: boolean }) {
     let a = drag.current.angle;
     let vx = 0;
     let va = 0;
-    let last = performance.now();
+    // Time only from rAF timestamps: Safari's can be on a different base than performance.now().
+    let last: number | null = null;
     const step = (now: number) => {
-      const dt = Math.min(0.032, (now - last) / 1000);
+      // Real elapsed time, capped so slow frames (Safari, throttled tabs) cannot destabilise the spring.
+      const dt = last === null ? 0.016 : Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       vx += (-220 * x - 14 * vx) * dt;
       va += (-160 * a - 10 * va) * dt;
@@ -259,7 +261,11 @@ export function Landing({ demo }: { demo: boolean }) {
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (phaseRef.current !== "idle" && phaseRef.current !== "pull") return;
     if (raf.current) cancelAnimationFrame(raf.current);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // A pointer that is no longer active cannot be captured; the drag still works without capture.
+    }
     drag.current = { ...drag.current, active: true, startX: e.clientX, startY: e.clientY - drag.current.dy, moved: 0, id: e.pointerId };
     go("pull");
   };

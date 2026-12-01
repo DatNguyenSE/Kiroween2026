@@ -1,9 +1,10 @@
 /* Knock (Halloween, Requirement 41), on real photographs. All motion is code over still pictures.
    The wait step is the same in both moods: the door at dusk, its lights breathing. Each knock shakes the
    door leaf and lights one of three small candles by the step.
-   Wish (`reward`): the leaf swings open on warm light, the sheet-ghost child fills the doorway, the bubble.
-   Dread (`dud`, then `again`): the door turns to night, the lights die, the leaf creaks open on black,
-   then the empty hallway.
+   Wish (`reward`): the leaf swings open on a lamplit hallway, the sheet-ghost child steps up in front of
+   the doorway, the bubble.
+   Dread (`dud`, then `again`): the door turns to night, the lights die, the leaf creaks open on the same
+   hallway, dark and empty, seen only inside the door opening.
    No flashing: every light change is one slow fade or a shallow breath. Reduced motion: the same steps,
    opacity only (rituals.css resets transforms and animations under `.ritual-visual`; these rules fall
    back to transitions). */
@@ -111,33 +112,46 @@
 /* ---------- The door ---------- */
 
 .kn-doorway {
+  overflow: hidden;
   background: #050308;
 }
 .kn-doorway i {
   opacity: 0;
 }
-/* Through the open door: the hallway photo, lamplit and warm for Wish, unlit for Dread. */
+/* Through the open door: the old house's hallway, lamplit for Wish, dark for Dread. Only inside the
+   door opening; the porch around it stays the door photo. */
 .kn-doorway-warm,
 .kn-doorway-dark {
-  background-position: 50% 45%;
+  background-position: 50% 50%;
   background-size: cover;
-}
-.kn-doorway-warm {
-  filter: sepia(1) saturate(1.8) hue-rotate(-12deg) brightness(1.25) contrast(0.9);
 }
 .kn-doorway-warm::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(55% 45% at 50% 52%, rgba(255, 236, 190, 0.85), rgba(255, 190, 110, 0.35) 55%, rgba(120, 50, 20, 0.2) 100%);
+  background: radial-gradient(60% 45% at 50% 40%, rgba(255, 220, 160, 0.35), rgba(255, 180, 100, 0.1) 60%, rgba(255, 180, 100, 0) 100%);
   mix-blend-mode: screen;
 }
 .kn-doorway-dark {
-  filter: brightness(0.55);
+  transform-origin: 50% 38%;
 }
-.ritual-knock[data-step="reward"] .kn-doorway-warm,
+/* The hallway shows only once the leaf has started to move, so the closed door never looks see-through. */
+.ritual-knock[data-step="reward"] .kn-doorway-warm {
+  opacity: 1;
+  transition: opacity 0.4s ease 0.2s;
+}
 .ritual-knock:is([data-step="dud"], [data-step="again"]) .kn-doorway-dark {
   opacity: 1;
+  transition: opacity 0.9s ease 0.6s;
+}
+/* At the second control the hallway slowly leans in: a held breath. */
+.ritual-knock[data-step="again"] .kn-doorway-dark {
+  animation: kn-lean 9s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes kn-lean {
+  to {
+    transform: scale(1.08);
+  }
 }
 
 /* The leaf swings into the house on its right-hand hinges. */
@@ -287,7 +301,14 @@
 .ritual-knock[data-step="reward"] .kn-burst {
   opacity: 1;
 }
+/* The cut-out ghost: its soft alpha edge and faded hem come from the photo; the warm rim is the doorway
+   light behind it. */
 .kn-ghost {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 1cqw rgba(255, 186, 104, 0.5)) drop-shadow(0 0 3cqw rgba(255, 150, 70, 0.14));
   opacity: 0;
   transition: opacity 0.7s ease 0.95s;
 }
@@ -297,7 +318,7 @@
 }
 @keyframes kn-push {
   from {
-    transform: scale(1.07);
+    transform: translateY(2%) scale(0.96);
   }
   to {
     transform: none;
@@ -368,22 +389,6 @@
 .ritual-knock:is([data-step="dud"], [data-step="again"]) :is(.kn-lights i, .kn-glass, .kn-count i) {
   opacity: 0;
   animation: none;
-}
-.kn-hall {
-  opacity: 0;
-  transition: opacity 0.6s ease 1s;
-}
-.ritual-knock:is([data-step="dud"], [data-step="again"]) .kn-hall {
-  opacity: 1;
-}
-/* At the second control the hallway slowly leans in: a held breath. */
-.ritual-knock[data-step="again"] .kn-hall {
-  animation: kn-lean 9s cubic-bezier(0.3, 0, 0.2, 1) both;
-}
-@keyframes kn-lean {
-  to {
-    transform: scale(1.06);
-  }
 }
 .kn-shade {
   pointer-events: none;

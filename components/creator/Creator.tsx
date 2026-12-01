@@ -14,13 +14,12 @@ import { Player } from "../player/Player";
 import { StageText } from "../player/StageText";
 import { useFrame } from "../player/useFrame";
 import { SharePanel } from "./SharePanel";
-import { GhostCarrier } from "./GhostCarrier";
 import { emptySlot, SlotPicker, type SlotState } from "./SlotPicker";
 import { StyleControls } from "./StyleControls";
 import { TypingCritters } from "./TypingCritters";
+import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
 import { GhostTwinLine } from "./GhostTwinLine"; // haunted creator (43)
 import { hauntedVoice, HoldToSeal } from "./HoldToSeal"; // haunted creator (43)
-import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
 
 interface Props {
   /** Wish: one greeting clip, no jumpscare. Dread: greeting and jumpscare (Requirement 31). */
@@ -85,8 +84,8 @@ const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.rando
 export function Creator({ mood, initialOccasion }: Props) {
   const auto = AUTO_STYLES[mood];
   const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
-  const say = hauntedVoice(mood); // haunted creator (43): Dread wording for the Creator's own errors
   const copy = COPY[mood];
+  const say = hauntedVoice(mood); // haunted creator (43): Dread wording for the Creator's own errors
   const [recipientName, setRecipientName] = useState("");
   const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "congrats");
   // Each occasion brings its own Template in this mood (35.3).
@@ -475,9 +474,6 @@ export function Creator({ mood, initialOccasion }: Props) {
         </ol>
       </nav>
 
-      {/* Dread: the ghost carries the panel in and holds it (GhostCarrier, creator.css `.gh`). */}
-      <div className="wz-hold" data-testid="step-hold">
-      {mood === "dread" && <GhostCarrier step={step} />}
       <section className="panel wz-panel" aria-labelledby="wz-h">
         {/* Dread: a mourning-card frame with four corner ornaments (creator.css `.wz-frame`). */}
         {mood === "dread" && (
@@ -565,12 +561,12 @@ export function Creator({ mood, initialOccasion }: Props) {
                     setOpeningText(e.target.value);
                     setEdited((x) => ({ ...x, opening: true }));
                   }}
-                {/* haunted creator (43): the Ghost_Text under the opening text, Dread only (42.5) */}
-                {mood === "dread" && <GhostTwinLine text={openingText} theme={themeOf(occasion)} recipientName={recipientName} />}
                   aria-invalid={!!errors.openingText}
                   data-testid="opening-text"
                 />
                 {errors.openingText && <span className="error">{errors.openingText}</span>}
+                {/* haunted creator (43): the Ghost_Text under the opening text, Dread only (42.5) */}
+                {mood === "dread" && <GhostTwinLine text={openingText} theme={themeOf(occasion)} recipientName={recipientName} />}
               </div>
               <div className="field">
                 <label htmlFor="finalMessage">{copy.finalLabel}</label>
@@ -728,7 +724,6 @@ export function Creator({ mood, initialOccasion }: Props) {
           </div>
         </div>
       </section>
-      </div>
 
       {/* The card as it stands, on every step. On the Style step it becomes the editor. */}
       <aside className="wz-preview" aria-labelledby="wz-preview-h" data-editable={editable || undefined}>

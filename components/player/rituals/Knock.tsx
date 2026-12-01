@@ -15,10 +15,10 @@ import "./knock.css";
  * Wait (both moods, identical): a real front door at dusk, the lamp, the lanterns and the jack-o'-lanterns
  * lit, the door glass warm. Each knock shakes the door leaf (a cut-out of the same photo, aligned to it)
  * and one of three small lights by the step comes on.
- * Wish (`reward`): the leaf swings open on warm light, then a child in a sheet-ghost costume with a candy
- * bucket fills the doorway: "Trick or treat!".
+ * Wish (`reward`): the leaf swings open on a lamplit old-house hallway, then a child in a sheet-ghost
+ * costume holding up a jack-o'-lantern pail steps in front of the doorway: "Trick or treat!".
  * Dread (`dud`, then `again`): the same door turns to night, the glass goes dark and the candles die, the
- * leaf creaks open on black, then an empty dark hallway, then "Close the door".
+ * leaf creaks open on the same hallway, dark and empty (only inside the door opening), then "Close the door".
  *
  * Layout: every layer sits in `.kn-frame`, a 9:16 box that covers the stage like the photos
  * (knock.css). Positions are fractions of that box, so the cut-out leaf always lands on the photo's leaf.
@@ -48,6 +48,14 @@ function box(x: number, y: number, w: number, h: number): CSSProperties {
   return { left: pct(x), top: pct(y), width: pct(w), height: pct(h) };
 }
 
+/**
+ * The ghost cut-out (640 x 1080) on the top step, centered on the door, a little nearer than the door.
+ * Its width keeps the photo's aspect in the 9:16 frame: height * (640 / 1080) * (16 / 9).
+ */
+const GHOST_H = 0.56;
+const GHOST_W = GHOST_H * (640 / 1080) * (16 / 9);
+const GHOST_BOX = box(LEAF.x + LEAF.w / 2 - GHOST_W / 2, 0.3, GHOST_W, GHOST_H);
+
 /** The leaf cut out of a door photo: the same picture, scaled and shifted so it lines up with the leaf. */
 function leafPhoto(file: string): CSSProperties {
   return {
@@ -70,6 +78,7 @@ export function Knock(props: RitualProps) {
   // Both are fetched in both moods, so the network traffic does not reveal the mood either.
   preload(`${PHOTO}/door-dread.webp`, { as: "image" });
   preload(`${PHOTO}/ghost.webp`, { as: "image" });
+  preload(`${PHOTO}/hall-warm.webp`, { as: "image" });
   preload(`${PHOTO}/hall.webp`, { as: "image" });
   return (
     <RitualShell
@@ -100,9 +109,10 @@ export function Knock(props: RitualProps) {
               ))}
             </div>
 
-            {/* Behind the leaf: warm light (Wish) or black (Dread), seen as the door opens. */}
+            {/* Behind the leaf, only inside the door opening: the old house's hallway, lamplit (Wish) or
+                dark (Dread), seen as the door opens. */}
             <div className="kn-doorway" style={box(LEAF.x, LEAF.y, LEAF.w, LEAF.h)}>
-              <i className="kn-doorway-warm" style={{ backgroundImage: `url(${PHOTO}/hall.webp)` }} />
+              <i className="kn-doorway-warm" style={{ backgroundImage: `url(${PHOTO}/hall-warm.webp)` }} />
               <i className="kn-doorway-dark" style={{ backgroundImage: `url(${PHOTO}/hall.webp)` }} />
             </div>
             <div className="kn-hinge" style={box(LEAF.x, LEAF.y, LEAF.w, LEAF.h)}>
@@ -124,8 +134,8 @@ export function Knock(props: RitualProps) {
             </div>
 
             <div className="kn-burst" />
-            <div className="kn-photo kn-ghost" style={{ backgroundImage: `url(${PHOTO}/ghost.webp)` }} />
-            <div className="kn-photo kn-hall" style={{ backgroundImage: `url(${PHOTO}/hall.webp)` }} />
+            {/* The trick-or-treater, cut out with a soft edge, steps onto the porch in front of the doorway. */}
+            <div className="kn-ghost" style={{ ...GHOST_BOX, backgroundImage: `url(${PHOTO}/ghost.webp)` }} />
             <div className="kn-shade" />
           </div>
           {/* The words appear only with the reward, so nothing mood-specific exists before the gesture. */}

@@ -1307,17 +1307,36 @@
   z-index: -1;
   background: radial-gradient(70% 90% at 0% 40%, rgba(255, 251, 240, 0.82), rgba(255, 251, 240, 0.35) 55%, transparent 80%);
 }
-/* The Halloween and Congrats photos are full to the left edge, so their words get a firmer wash that
-   fades out before the lanterns and the balloon on the right. */
+/* The Congrats photo has open cream wall on the left, so its words need only a light wash. */
 @media (min-width: 821px) {
-  .lp-banner.lp-banner-halloween::before,
   .lp-banner.lp-banner-congrats::before {
-    background: linear-gradient(90deg, rgba(255, 251, 240, 0.92), rgba(255, 251, 240, 0.8) 36%, rgba(255, 251, 240, 0.25) 60%, transparent 76%);
+    background: linear-gradient(90deg, rgba(255, 251, 240, 0.7), rgba(255, 251, 240, 0.45) 40%, transparent 62%);
   }
   .lp-dread .lp-banner.lp-banner-halloween::before,
   .lp-dread .lp-banner.lp-banner-congrats::before {
-    background: linear-gradient(90deg, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.66) 36%, rgba(4, 6, 10, 0.18) 60%, transparent 76%);
+    background: linear-gradient(90deg, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.6) 34%, rgba(4, 6, 10, 0.12) 56%, transparent 70%);
   }
+  /* Keep the words clear of the lanterns and the balloons, which start just past the middle of the picture. */
+  .lp-banner.lp-banner-halloween .lp-banner-copy,
+  .lp-banner.lp-banner-congrats .lp-banner-copy {
+    max-width: min(42%, 340px);
+  }
+}
+/* Halloween is a porch at night in both moods: warm cream words on the dark side of the porch. */
+.lp-banner.lp-banner-halloween {
+  color: #fbf3e4;
+  background: #120c08;
+}
+.lp-banner.lp-banner-halloween::before {
+  background: linear-gradient(90deg, rgba(14, 9, 6, 0.82), rgba(14, 9, 6, 0.55) 36%, rgba(14, 9, 6, 0.1) 58%, transparent 70%);
+}
+.lp-banner.lp-banner-halloween p {
+  color: #eadfca;
+}
+.lp-banner.lp-banner-halloween .lp-pill-light {
+  background: #fbf3e4;
+  border-color: #fbf3e4;
+  color: #2a1a0e;
 }
 .lp-banner-copy {
   display: grid;
@@ -2320,6 +2339,12 @@
   .lp-dread .lp-banner::before {
     background: linear-gradient(180deg, rgba(4, 6, 10, 0.8), rgba(4, 6, 10, 0.35) 45%, transparent 65%);
   }
+  .lp-banner.lp-banner-halloween::before {
+    background: linear-gradient(180deg, rgba(14, 9, 6, 0.86), rgba(14, 9, 6, 0.45) 45%, transparent 65%);
+  }
+  .lp-dread .lp-banner.lp-banner-halloween::before {
+    background: linear-gradient(180deg, rgba(4, 6, 10, 0.8), rgba(4, 6, 10, 0.35) 45%, transparent 65%);
+  }
   .lp-banner-copy,
   .lp-banner-0 .lp-banner-copy {
     max-width: none;
@@ -2392,6 +2417,12 @@
   .lp-foot-inner {
     flex-direction: column;
     align-items: flex-start;
+  }
+  /* Small phones: the How it works webs would cover the first step and the Plan the scare button. */
+  @media (max-width: 479px) {
+    .lp-how > .lp-sweb {
+      display: none;
+    }
   }
   /* Keep the corner webs clear of the words on narrow banners and in the footer. */
   .lp-banner > .lp-sweb,

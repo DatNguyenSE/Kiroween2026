@@ -147,6 +147,18 @@ a {
 .brand span {
   color: var(--blood-bright);
 }
+/* The plain wordmark of the Wish landing (TopBar brand="wish"), for pages seen before Open Letter. */
+.brand-wish {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: clamp(22px, 5vw, 26px);
+  letter-spacing: -0.01em;
+  color: var(--bone);
+  text-decoration: none;
+}
 
 /* ---------- landing ---------- */
 .hero {
@@ -415,6 +427,23 @@ a {
   filter: blur(0.4px);
   transform: translate(-50%, -46%);
 }
+/* The Ghost_Text over a dark video (Player, Dread fake-out and scare): brighter blood (GHOST_RED_VIDEO in
+   AnimatedCard.tsx) with a dark outline, so large text keeps at least 3:1 against any frame. */
+.ghost-on-video > .stage-text,
+.mood-dread .ghost-on-video > .stage-text {
+  /* Above the ritual layer (z-index 20), whose fake-out shade would otherwise dim it; never takes a tap. */
+  z-index: 21;
+  pointer-events: none;
+  color: #e3242b !important;
+  filter: none;
+  text-shadow:
+    -1px -1px 0 #120203,
+    1px -1px 0 #120203,
+    -1px 1px 0 #120203,
+    1px 1px 0 #120203,
+    0 0 3px #120203,
+    0 2px 10px rgba(0, 0, 0, 0.85);
+}
 .stage-text.draggable {
   cursor: grab;
   outline: 2px dashed rgba(255, 247, 230, 0.75);
@@ -458,6 +487,29 @@ a {
 }
 .final-card .stage-text {
   text-shadow: none;
+}
+/* The Wish ending (32.3, 32.6): a light, warm page and a navy button, with no horror chrome. The creator has
+   its own white Wish page (creator.css), so its preview is left alone. Dread keeps the night page. */
+body:has(.player[data-mood="wish"][data-scene="final"]):not(:has(.cr)) {
+  color: #1f2a44;
+  background:
+    radial-gradient(ellipse at top, rgba(255, 214, 160, 0.45), transparent 60%),
+    #fbf6ee;
+}
+.player[data-mood="wish"] .final-wrap .btn-primary {
+  background: #1f2a44;
+  color: #ffffff;
+  border-color: #1f2a44;
+  box-shadow: 0 4px 0 #0e1526;
+}
+.player[data-mood="wish"] .final-wrap .btn-primary:hover:not(:disabled) {
+  background: #2d3c60;
+}
+.player[data-mood="wish"] .final-wrap :focus-visible {
+  outline-color: #1f2a44;
+}
+.player[data-mood="wish"] .final-wrap .hint {
+  color: #4a5468;
 }
 .final-card .signature {
   position: absolute;
@@ -547,6 +599,11 @@ a {
   color: #ffb4a8;
   font-weight: 700;
   font-size: 15px;
+}
+/* Dread creator: the creatures let out by typing (TypingCritters.tsx) live in the field they came from and
+   paint in document order, so the labels, inputs and help of the fields below stay on top of them (31.9). */
+.cr[data-mood="dread"] .field > :is(label, legend, input, textarea, select, .help, .error) {
+  position: relative;
 }
 input[type="text"],
 input[type="email"],
@@ -832,9 +889,6 @@ input[type="range"] {
     0 30px 70px rgba(0, 0, 0, 0.55);
   animation: fly-in 1.05s cubic-bezier(0.16, 0.84, 0.3, 1) both;
   transform-origin: 50% 80%;
-}
-.player[data-mood="dread"] .stage.fly-in {
-  border-color: #efe4cc;
 }
 @keyframes fly-in {
   0% {

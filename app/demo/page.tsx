@@ -23,7 +23,7 @@ export default async function DemoPage() {
   if (!isDemoEnabled()) {
     return (
       <div className="shell">
-        <TopBar minimal />
+        <TopBar minimal brand="wish" />
         <main id="main" className="center-page" data-testid="demo-off">
           <div>
             <h1>The demo is closed</h1>
@@ -36,7 +36,7 @@ export default async function DemoPage() {
   await recordDemoView();
   return (
     <div className="shell">
-      <TopBar minimal />
+      <TopBar minimal brand="wish" />
       <main id="main">
         <p className="hint" style={{ textAlign: "center", margin: "0 0 4px" }}>
           A thank-you letter for the Kiroween judges. Open it when you are ready.

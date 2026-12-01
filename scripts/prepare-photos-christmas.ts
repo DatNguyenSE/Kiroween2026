@@ -11,8 +11,9 @@
  *   letter-wish.webp  the card on the table, among cones and stars (the Christmas letter, 9:16)
  *   letter-dread.webp the same, after the fire: ash and sepia, the paper charred along a ragged edge
  *   gift.webp         the wrapped gift by the tree (the ritual's wait step, both moods, 9:16)
- *   box-wish.webp     the open wooden box under the paper (Wish reward, 9:16)
- *   box-dread.webp    the same box with the lights drained (Dread fake-out, 9:16)
+ *   box-wish.webp     the same gift opened under the paper: lid with the twine bow lifted off, open box
+ *                     (Wish reward, 9:16). The red lid is recolored to the gift's teal-green paper
+ *   box-dread.webp    the same opened gift, pitch dark (Dread fake-out, 9:16)
  *   scare.webp        the Santa statue in black and red (the Card_Jumpscare, 100:130)
  *
  * Motion, snow, light and the eyes are drawn in code over these pictures.
@@ -43,6 +44,84 @@ interface Job {
   grade: Grade;
   /** Center of the light pool kept in the vignette, in fractions of the output. */
   focus?: [number, number];
+  /** "gift": turn the red lid into the gift's teal-green paper and the pink lining into warm cream. */
+  recolor?: "gift";
+}
+
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Make the opened box the same gift as the wrapped one in gift.webp: the red lid takes the teal-green of the
+ * wrapping paper (sampled from gift.webp, about rgb(64, 104, 98)) and keeps its own light and weave; the pink
+ * lining turns to warm cream. The twine and the dark wood are left alone (their hue is orange-brown).
+ */
+async function recolorGift(input: Sharp): Promise<Sharp> {
+  const { data, info } = await input.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const out = Buffer.alloc(info.width * info.height * 3);
+  // The open box as a quad in output fractions (measured on box-wish.webp). Inside it, above the lid's top
+  // edge, everything is lining, even the red reflection of the lid on the inner wall.
+  const quad: [number, number][] = [
+    [0.182, 0.353],
+    [0.667, 0.246],
+    [0.851, 0.515],
+    [0.366, 0.622],
+  ];
+  const inQuad = (x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = quad.length - 1; i < quad.length; j = i++) {
+      const [xi, yi] = quad[i];
+      const [xj, yj] = quad[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  for (let p = 0, q = 0; p < data.length; p += info.channels, q += 3) {
+    const px = (q / 3) % info.width;
+    const fx = px / info.width;
+    const fy = Math.floor(q / 3 / info.width) / info.height;
+    const inBox = inQuad(fx, fy) && (fx > 0.5 || fy < 0.392 + 0.164 * fx);
+    const r = data[p] / 255;
+    const g = data[p + 1] / 255;
+    const b = data[p + 2] / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const sat = max === 0 ? 0 : (max - min) / max;
+    // Hue distance from pure red in degrees (red sits at 0 and 360).
+    let h = 0;
+    if (max - min > 0) {
+      if (max === r) h = ((g - b) / (max - min)) % 6;
+      else if (max === g) h = (b - r) / (max - min) + 2;
+      else h = (r - g) / (max - min) + 4;
+      h *= 60;
+      if (h < 0) h += 360;
+    }
+    const dist = Math.min(h, 360 - h);
+    const redness = (1 - smooth(9, 17, dist)) * (h > 180 || h < 17 ? 1 : 0);
+    // The lid: saturated red. The lining: pale, weakly saturated pink.
+    const lid = inBox ? 0 : redness * smooth(0.42, 0.6, sat) * smooth(0.06, 0.16, max);
+    const lining = inBox ? (1 - smooth(30, 45, dist)) * smooth(0.04, 0.12, sat) : redness * (1 - smooth(0.42, 0.6, sat)) * smooth(0.06, 0.16, sat) * smooth(0.45, 0.7, max);
+    const v = max;
+    // Teal-green paper with the lid's own brightness: its light, shadow and weave stay.
+    const tr = v * 0.43;
+    const tg = v * 0.7;
+    const tb = v * 0.64;
+    // Warm cream lining: brightness kept, the pink cast removed.
+    const l = 0.3 * r + 0.59 * g + 0.11 * b;
+    const cr = Math.min(1, l * 1.04 + 0.02);
+    const cg = Math.min(1, l * 0.97 + 0.01);
+    const cb = l * 0.84;
+    const k = Math.min(1, lid + lining);
+    const mr = lid * tr + lining * cr;
+    const mg = lid * tg + lining * cg;
+    const mb = lid * tb + lining * cb;
+    out[q] = Math.round(255 * (r * (1 - k) + mr));
+    out[q + 1] = Math.round(255 * (g * (1 - k) + mg));
+    out[q + 2] = Math.round(255 * (b * (1 - k) + mb));
+  }
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 3 } });
 }
 
 // Crops: the letter card sits centered with its top near 20 % of the stage, so the opening text (y 0.36)
@@ -52,15 +131,17 @@ const LETTER: Crop = { x: 0.1795, y: 0.161, w: 0.5909, h: 0.7003 };
 /** Where the paper lands in the letter output, in fractions (measured on letter-wish.webp). */
 const PAPER = { x0: 0.091, y0: 0.167, x1: 0.916, y1: 0.765 };
 const GIFT: Crop = { x: 0.03, y: 0, w: 0.84375, h: 1 };
-const BOX: Crop = { x: 0.04, y: 0, w: 0.703, h: 1 };
+// The opened gift (pexels-1303084, 5616 x 3744): the open box sits at about (0.52, 0.42) of the stage, under
+// the light and the dark hole drawn by Unwrap.tsx; its twine-tied lid lies lower left, where the gift stood.
+const BOX: Crop = { x: 0.3586, y: 0.0686, w: 0.3405, h: 0.9081 };
 const SCARE: Crop = { x: 0.12, y: 0.12, w: 0.85, h: 0.7323 };
 
 const JOBS: Job[] = [
   { out: "letter-wish.webp", source: "pexels-18709223.jpg", crop: LETTER, size: [900, 1600], grade: "warm", focus: [0.5, 0.42] },
   { out: "letter-dread.webp", source: "pexels-18709223.jpg", crop: LETTER, size: [900, 1600], grade: "char", focus: [0.5, 0.38] },
   { out: "gift.webp", source: "pexels-1681147.jpg", crop: GIFT, size: [900, 1600], grade: "warm", focus: [0.5, 0.62] },
-  { out: "box-wish.webp", source: "pexels-10397813.jpg", crop: BOX, size: [900, 1600], grade: "warm", focus: [0.4, 0.42] },
-  { out: "box-dread.webp", source: "pexels-10397813.jpg", crop: BOX, size: [900, 1600], grade: "drained", focus: [0.4, 0.42] },
+  { out: "box-wish.webp", source: "pexels-1303084.jpg", crop: BOX, size: [900, 1600], grade: "warm", focus: [0.5, 0.45], recolor: "gift" },
+  { out: "box-dread.webp", source: "pexels-1303084.jpg", crop: BOX, size: [900, 1600], grade: "drained", focus: [0.5, 0.42], recolor: "gift" },
   { out: "scare.webp", source: "pexels-10558445.jpg", crop: SCARE, size: [1000, 1300], grade: "blood", focus: [0.46, 0.5] },
 ];
 
@@ -221,7 +302,7 @@ async function graded(input: Sharp, grade: Grade, w: number, h: number, focus: [
     case "drained": {
       // The open box with the lights drained: almost black, the fairy lights reduced to cold dim beads.
       const base = await input
-        .modulate({ saturation: 0.14, brightness: 0.5 })
+        .modulate({ saturation: 0.14, brightness: 0.36 })
         .recomb([
           [0.78, 0.08, 0.06],
           [0.05, 0.86, 0.1],
@@ -263,7 +344,8 @@ async function run(job: Job): Promise<void> {
     width: Math.min(W - Math.round(job.crop.x * W), Math.round(job.crop.w * W)),
     height: Math.min(H - Math.round(job.crop.y * H), Math.round(job.crop.h * H)),
   };
-  const cropped = await sharp(src).rotate().extract(region).resize(w, h, { fit: "cover" }).toBuffer();
+  let cropped = await sharp(src).rotate().extract(region).resize(w, h, { fit: "cover" }).toBuffer();
+  if (job.recolor === "gift") cropped = await (await recolorGift(sharp(cropped))).png().toBuffer();
   const img = await graded(sharp(cropped), job.grade, w, h, job.focus ?? [0.5, 0.5]);
   const file = path.join(OUT, job.out);
   let quality = 80;
@@ -280,7 +362,9 @@ async function run(job: Job): Promise<void> {
 
 async function main(): Promise<void> {
   fs.mkdirSync(OUT, { recursive: true });
-  for (const job of JOBS) await run(job);
+  // Optional filter: `npx tsx scripts/prepare-photos-christmas.ts box` builds only the files whose name starts with "box".
+  const only = process.argv[2];
+  for (const job of JOBS) if (!only || job.out.startsWith(only)) await run(job);
 }
 
 main().catch((e: unknown) => {

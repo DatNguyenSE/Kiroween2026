@@ -68,7 +68,8 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass 
   await waitScene(r, "greeting", 5_000);
   const text = r.getByTestId("overlay-text");
   await expect(text).toHaveText("Congratulations, Jordan! You did it!");
-  await expect(text).toHaveCSS("font-family", /Creepster/);
+  // The Dread greeting wears the Wish overlay style, so nothing gives the mood away before the ritual (32.4, 41.3).
+  await expect(text).toHaveCSS("font-family", /Playfair Display/);
   // Placement survives a different stage size (relative to the frame). Measure after the Card_Fly_In settles.
   await r.getByTestId("stage").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const rStage = (await r.getByTestId("stage").boundingBox())!;

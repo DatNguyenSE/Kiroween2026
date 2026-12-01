@@ -8,7 +8,7 @@ import { LIMITS } from "@/lib/config";
 import type { PlayableCard } from "@/lib/cards/types";
 import { ritualFor } from "@/lib/rituals";
 import { Drips } from "../decor";
-import { AnimatedCard, GHOST_RED } from "./AnimatedCard";
+import { AnimatedCard, GHOST_RED_VIDEO } from "./AnimatedCard";
 import { createSfx, type Sfx } from "./sfx";
 import { FinalCard } from "./FinalCard";
 import { playerReducer, playerStateFor, type Scene } from "./player-machine";
@@ -274,7 +274,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // spill down into the ritual drawing; never below 70% of the Sender's size.
   const ghostStyle = useMemo(() => {
     const ratio = ghost ? Math.sqrt(Math.max(1, card.openingText.length) / Math.max(1, ghost.length)) : 1;
-    return { ...card.overlayStyle, color: GHOST_RED, size: card.overlayStyle.size * Math.min(1, Math.max(0.7, ratio)) };
+    return { ...card.overlayStyle, color: GHOST_RED_VIDEO, size: card.overlayStyle.size * Math.min(1, Math.max(0.7, ratio)) };
   }, [ghost, card.openingText, card.overlayStyle]);
   const ritual =
     scene === "ritual" && state.ritual ? (
@@ -380,7 +380,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
             </div>
           )}
           {showGhost && (
-            <div className={scene === "jumpscare" ? "ghost-faint" : "ghost-in"}>
+            <div className={`ghost-on-video ${scene === "jumpscare" ? "ghost-faint" : "ghost-in"}`}>
               <StageText text={ghost ?? ""} style={ghostStyle} frame={frame} testId="ghost-text" />
             </div>
           )}

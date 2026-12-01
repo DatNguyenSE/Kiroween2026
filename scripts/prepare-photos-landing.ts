@@ -4,10 +4,10 @@
  *   npx tsx scripts/prepare-photos-landing.ts
  *
  * Reads the originals from `.local-shots/photo-src/` (ignored by Git; download steps and licenses are in
- * docs/attributions/landing.md), crops each to 2:1 with the props on the right and room for words on the
- * left, and writes a Wish picture and its Dread twin per occasion to `public/photo/landing/`:
+ * docs/attributions/landing.md), crops or extends each to 2:1 with the props on the right and room for words
+ * on the left, and writes a Wish picture and its Dread twin per occasion to `public/photo/landing/`:
  *
- * - Wish: the photo with a light, warm grade.
+ * - Wish: one warm grade for the whole set, so the photos sit next to the painted garden.
  * - Dread: the SAME crop graded to the night palette of the landing hero (`public/mood/scene/garden-dread.webp`):
  *   deep navy, desaturated, vignette, low fog, warm amber glows where there is a light source, and one red
  *   accent (a real moon photo tinted red, or the balloon turned red).
@@ -17,7 +17,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 
 const SRC = ".local-shots/photo-src";
 const OUT = "public/photo/landing";
@@ -159,22 +159,61 @@ function addGlows(img: Img, glows: Glow[]) {
   }
 }
 
-/** The light Wish grade: a touch warmer, a touch more contrast, a soft warm light in one corner. */
-function wish(img: Img, opts: { warmth: number; light?: { x: number; y: number; r: number } }) {
+interface WishOpts {
+  /** Brightness multiplier before the curve (night photos get a small lift). */
+  exposure?: number;
+  /** Saturation multiplier, so a loud studio photo and a soft snow photo end up at the same strength. */
+  sat?: number;
+  /** Strength of the warm highlights and the warm vignette, 0..1.5. */
+  warmth: number;
+  /** A soft warm light, screen-blended, usually in the corner behind the words. */
+  light?: { x: number; y: number; r: number };
+}
+
+/**
+ * The Wish grade, one palette for the whole banner set so the photos sit next to the painted garden
+ * (`public/mood/scene/garden-wish.webp`): warm golden highlights, deeper and slightly warm shadows, a filmic
+ * S curve, saturation evened out per photo, and a gentle warm-brown vignette.
+ */
+function wish(img: Img, opts: WishOpts) {
+  const exposure = opts.exposure ?? 1;
+  const satK = opts.sat ?? 1;
   for (let i = 0; i < img.length; i += 3) {
     const p = i / 3;
     const x = p % W;
     const y = (p / W) | 0;
-    let r = img[i];
-    let g = img[i + 1];
-    let b = img[i + 2];
-    // Gentle S curve.
-    r = r + 0.08 * Math.sin(Math.PI * (r - 0.5)) * 0.5;
-    g = g + 0.08 * Math.sin(Math.PI * (g - 0.5)) * 0.5;
-    b = b + 0.08 * Math.sin(Math.PI * (b - 0.5)) * 0.5;
-    r *= 1 + 0.06 * opts.warmth;
-    g *= 1 + 0.02 * opts.warmth;
-    b *= 1 - 0.06 * opts.warmth;
+    let r = img[i] * exposure;
+    let g = img[i + 1] * exposure;
+    let b = img[i + 2] * exposure;
+    // Saturation, around the pixel's own luminance.
+    const l0 = lum(r, g, b);
+    r = l0 + (r - l0) * satK;
+    g = l0 + (g - l0) * satK;
+    b = l0 + (b - l0) * satK;
+    // Filmic S curve with the darks pushed a little deeper.
+    const curve = (v: number) => {
+      const c = clamp(v);
+      const s = c + 0.11 * Math.sin(Math.PI * (c - 0.5)) * 0.5;
+      return Math.pow(clamp(s), 1.07);
+    };
+    r = curve(r);
+    g = curve(g);
+    b = curve(b);
+    // Split tone: golden highlights, faintly warm shadows.
+    const l = lum(r, g, b);
+    const hi = smooth(0.4, 1, l) * opts.warmth;
+    const lo = (1 - smooth(0, 0.35, l)) * opts.warmth;
+    r += 0.055 * hi + 0.014 * lo;
+    g += 0.022 * hi + 0.006 * lo;
+    b -= 0.05 * hi + 0.004 * lo;
+    // Gentle vignette toward warm brown, centered a little right where the props are.
+    const dx = (x / W - 0.58) * 1.5;
+    const dy = (y / H - 0.5) * 1.8;
+    const d = Math.min(1, dx * dx + dy * dy);
+    const vig = 1 - 0.26 * Math.pow(d, 1.3);
+    r *= vig;
+    g *= vig * (1 - 0.02 * d * opts.warmth);
+    b *= vig * (1 - 0.07 * d * opts.warmth);
     if (opts.light) {
       const d = Math.hypot(x - opts.light.x, y - opts.light.y) / opts.light.r;
       const k = Math.max(0, 1 - d) ** 2 * 0.35;
@@ -298,7 +337,7 @@ async function christmas() {
 
   // Wish: soft daylight, a warm light low in the sky top-left, the windows lit from inside, fairy lights on the eave.
   const w = Float32Array.from(base);
-  wish(w, { warmth: 1, light: { x: 260, y: 120, r: 900 } });
+  wish(w, { warmth: 1.1, sat: 1.1, light: { x: 260, y: 120, r: 900 } });
   addGlows(
     w,
     windows.flatMap((p, i) => [
@@ -338,103 +377,214 @@ function fairyLights(x0: number, x1: number, y: number, strength: number): Glow[
   return out;
 }
 
-/* ---------------------------------------------------------------- Halloween: jack-o'-lanterns on a doorstep */
+/* ---------------------------------------------------------------- Placing a photo on the 2:1 canvas */
+
+type Raw = { data: Buffer; width: number; height: number };
+
+async function raw(pipe: Sharp): Promise<Raw> {
+  const { data, info } = await pipe.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+}
+
+/** Float image from a W x H raw RGB buffer. */
+function toImg(r: Raw): Img {
+  const img = new Float32Array(W * H * 3);
+  for (let i = 0; i < img.length; i++) img[i] = r.data[i] / 255;
+  return img;
+}
+
+/**
+ * Halloween photo: flipped so the lanterns stand on the right, scaled to the full height (1500 x 1000), and the
+ * 500 px on the left continued from the photo's own dark edge (its last columns stretched and softened, then
+ * sinking further into shadow), so the words sit on a quiet dark porch.
+ */
+async function halloweenBase(): Promise<Img> {
+  // The flipped photo is 1500 x 1000; its right 200 px (most of the red door) fall off the canvas, so the
+  // lanterns sit past the middle and the words get 700 px of dark porch.
+  const pw = W - 700;
+  const ext = 700;
+  const full = await sharp(path.join(SRC, "pexels-10210525.jpg")).rotate().flop().resize(1500, H, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+  const photo = await sharp(full).extract({ left: 0, top: 0, width: pw, height: H }).png().toBuffer();
+  const edge = await sharp(photo).extract({ left: 0, top: 0, width: 2, height: H }).resize(ext, H, { fit: "fill" }).blur(8).png().toBuffer();
+  const shade = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${ext}" height="${H}"><defs><linearGradient id="g" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#4a3e36"/></linearGradient></defs>
+      <rect width="100%" height="100%" fill="url(#g)"/></svg>`,
+  );
+  const left = await sharp(edge).composite([{ input: shade, blend: "multiply" }]).png().toBuffer();
+  const canvas = sharp({ create: { width: W, height: H, channels: 3, background: "#000" } }).composite([
+    { input: left, left: 0, top: 0 },
+    { input: photo, left: ext, top: 0 },
+  ]);
+  return toImg(await raw(sharp(await canvas.png().toBuffer())));
+}
+
+/**
+ * Congrats photo: a studio shot of balloons on confetti. Scaled to 1300 px wide at the bottom right; the plain
+ * wall above is continued from its top rows, and the 700 px on the left are tiled from the photo's own clean
+ * left strip (wall and confetti, mirrored at every seam so the edges meet), leaving open space for the words.
+ */
+async function congratsBase(): Promise<Img> {
+  const pw = 1300;
+  const ph = 839;
+  const top = H - ph;
+  const ext = W - pw;
+  const photo = await sharp(path.join(SRC, "pexels-796606.jpg")).rotate().resize(pw, ph, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+  const sky = await sharp(photo).extract({ left: 0, top: 0, width: pw, height: 6 }).resize(pw, top, { fit: "fill" }).blur(4).png().toBuffer();
+  const full = await sharp({ create: { width: pw, height: H, channels: 3, background: "#fff" } })
+    .composite([
+      { input: sky, left: 0, top: 0 },
+      { input: photo, left: 0, top },
+    ])
+    .png()
+    .toBuffer();
+  // Each row's bare tone (the wall above, the table below) continues to the left, and the confetti in the
+  // photo's clean left strip thins out into it, so the words sit on open space and no pattern repeats.
+  const src = await raw(sharp(full));
+  const sw = 300;
+  const fadeW = 340;
+  const rowTone: number[][] = [];
+  for (let y = 0; y < H; y++) {
+    // The brightest third of the strip is the bare surface, without confetti.
+    const vals: number[][] = [];
+    for (let x = 0; x < sw; x++) vals.push([0, 1, 2].map((c) => src.data[(y * pw + x) * 3 + c]));
+    vals.sort((a, b) => b[0] + b[1] + b[2] - (a[0] + a[1] + a[2]));
+    rowTone.push([0, 1, 2].map((c) => vals.slice(0, sw / 3).reduce((s, v) => s + v[c], 0) / (sw / 3)));
+  }
+  // Smooth the tones down the frame, so no row stands out as a stripe.
+  const tone = rowTone.map((_, y) => {
+    const out = [0, 0, 0];
+    let n = 0;
+    for (let k = Math.max(0, y - 24); k <= Math.min(H - 1, y + 24); k++, n++) for (let c = 0; c < 3; c++) out[c] += rowTone[k][c];
+    return out.map((v) => v / n);
+  });
+  const img = new Float32Array(W * H * 3);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 3;
+      const px = x - ext;
+      const keep = px < 0 ? 0 : smooth(0, fadeW, px);
+      for (let c = 0; c < 3; c++) {
+        const photoV = px < 0 ? tone[y][c] : src.data[(y * pw + px) * 3 + c];
+        img[i + c] = (photoV * keep + tone[y][c] * (1 - keep)) / 255;
+      }
+    }
+  return img;
+}
+
+/** Darken the image toward the left edge: full brightness from `x1` rightwards, `floor` at x = 0. */
+function shadeLeft(img: Img, x1: number, floor: number) {
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < x1; x++) {
+      const k = floor + (1 - floor) * smooth(0, x1, x);
+      const i = (y * W + x) * 3;
+      img[i] *= k;
+      img[i + 1] *= k;
+      img[i + 2] *= k;
+    }
+}
+
+/* ---------------------------------------------------------------- Halloween: lanterns on a porch at night */
 
 async function halloween() {
-  // 3840 x 1774 original. A centered 2:1 crop keeps every lantern.
-  const crop = { left: 146, top: 0, width: 3548, height: 1774 };
-  const base = await load("halloween-bergem.jpg", crop, 0.9);
-  const s = W / crop.width;
-  const at = (X: number, Y: number) => ({ x: (X - crop.left) * s, y: Y * s });
-  // Lantern faces, measured on the original.
-  const faces = [
-    { ...at(350, 1080), r: 210 },
-    { ...at(1740, 300), r: 170 },
-    { ...at(2010, 420), r: 210 },
-    { ...at(2490, 340), r: 190 },
-    { ...at(2480, 1440), r: 260 },
-    { ...at(3120, 1160), r: 220 },
-  ];
+  const base = await halloweenBase();
+  // Measured on the flipped photo placed at x 500, then moved 200 px right with it: the painted pumpkins and
+  // the lantern above them.
+  const pumpkins = [
+    { x: 1437, y: 562, r: 100 },
+    { x: 1191, y: 562, r: 110 },
+    { x: 1367, y: 628, r: 80 },
+    { x: 1215, y: 674, r: 45 },
+    { x: 1203, y: 351, r: 40 },
+    { x: 863, y: 543, r: 40 },
+  ].map((p) => ({ ...p, x: p.x + 200 }));
+  const lantern = { x: 1497, y: 205 };
 
+  // Wish: the same porch, lifted a little and warmed, the lantern glowing gold.
   const w = Float32Array.from(base);
-  wish(w, { warmth: 0.6, light: { x: 200, y: 80, r: 1000 } });
-  await save(w, "ex-halloween-wish.webp");
+  wish(w, { warmth: 1.1, exposure: 1.12, sat: 1.02 });
+  // The light falls off toward the words: the crate on the left sinks into shadow, the lanterns stay lit.
+  shadeLeft(w, 1450, 0.25);
+  addGlows(w, [
+    { x: lantern.x, y: lantern.y + 10, r: 90, color: [1, 0.72, 0.36], strength: 0.4 },
+    { x: 1500, y: 520, r: 520, color: [1, 0.62, 0.28], strength: 0.12, squash: 0.7 },
+  ]);
+  await save(w, "ex-halloween-wish.webp", 0.006);
 
-  // Dread: the doorstep after dark, lit only by the lanterns.
+  // Dread: the porch at deep night, navy and fog, lit only by the lantern; the pumpkins keep a dim amber.
   const d = dread(base, {
-    exposure: 0.34,
-    gamma: 1.5,
-    fog: { strength: 0.38, top: 0.62, bottom: 0.95 },
-    sky: 0.4,
+    exposure: 0.62,
+    gamma: 1.3,
+    fog: { strength: 0.34, top: 0.62, bottom: 0.96 },
+    sky: 0.3,
     keep: (r, g, b, x, y) => {
       const [h, sat, val] = hsv(r, g, b);
-      // Distance to the nearest lantern: the pumpkin keeps its color near a candle and fades away from it.
       let near = 0;
-      for (const f of faces) near = Math.max(near, 1 - Math.hypot(x - f.x, y - f.y) / (f.r * 1.15));
+      for (const f of pumpkins) near = Math.max(near, 1 - Math.hypot(x - f.x, y - f.y) / (f.r * 1.2));
       if (near <= 0) return null;
-      // One soft mask for the whole pumpkin, rind and carved flesh alike (wide, smooth thresholds, so JPEG
-      // noise never breaks it into patches), and the color always follows the photo's own brightness, so
-      // every ridge and cut keeps its shading.
-      const warm = smooth(0.12, 0.42, sat) * smooth(0.18, 0.45, val) * smooth(2, 10, h) * (1 - smooth(44, 60, h));
+      const warm = smooth(0.25, 0.5, sat) * smooth(0.12, 0.35, val) * smooth(8, 16, h) * (1 - smooth(42, 56, h));
       if (warm < 0.02) return null;
-      const l = lum(r, g, b);
-      // Pale carved flesh reads as candle-lit from inside; deep orange rind stays darker.
-      const lit = Math.pow(l, 1.1);
-      return { color: [clamp(lit * 0.95 + 0.04), clamp(lit * 0.52), clamp(lit * 0.16)], amount: clamp(warm * Math.pow(near, 0.8) * 0.9) };
+      const lit = Math.pow(lum(r, g, b), 1.05);
+      return { color: [clamp(lit * 1.3 + 0.04), clamp(lit * 0.6), clamp(lit * 0.16)], amount: clamp(warm * Math.pow(near, 0.6)) };
     },
   });
-  // Candle light inside each lantern, spilling onto the brick and the paving.
-  addGlows(
-    d,
-    faces.flatMap((f) => [
-      { x: f.x, y: f.y, r: f.r * 0.55, color: [1, 0.62, 0.2] as RGB, strength: 0.55 },
-      { x: f.x, y: f.y + f.r * 0.2, r: f.r * 1.9, color: [0.85, 0.38, 0.12] as RGB, strength: 0.22 },
-    ]),
-  );
+  addGlows(d, [
+    { x: lantern.x, y: lantern.y + 10, r: 70, color: [1, 0.6, 0.2], strength: 0.6 },
+    { x: lantern.x, y: lantern.y + 60, r: 300, color: [0.9, 0.42, 0.14], strength: 0.2 },
+    ...pumpkins.slice(0, 3).map((f) => ({ x: f.x, y: f.y + f.r * 0.6, r: f.r * 2.2, color: [0.85, 0.36, 0.1] as RGB, strength: 0.1, squash: 0.4 })),
+  ]);
+  // No moon here: this is a covered porch, and the banner crop would cut a moon on the left in half. The red
+  // accent of the set is the moon over the cabin and the balloon at the party.
   await save(d, "ex-halloween-dread.webp", 0.012);
 }
 
-/* ---------------------------------------------------------------- Congrats: party poppers by a balloon */
+/* ---------------------------------------------------------------- Congrats: balloons on confetti */
 
 async function congrats() {
-  // 3264 x 2448 original. The table, the four poppers and the balloon, with the white cloth on the left.
-  const crop = { left: 272, top: 952, width: 2992, height: 1496 };
-  const base = await load("congrats-poppers.jpg", crop);
-  const s = W / crop.width;
-  const at = (X: number, Y: number) => ({ x: (X - crop.left) * s, y: (Y - crop.top) * s });
-  const balloon = { ...at(2715, 1060), r: 430 * s };
+  const base = await congratsBase();
+  // Measured on the output (photo at x 700..2000, y 161..1000).
+  const pink = { x: 1665, y: 618, r: 330 };
+  const yellow = { x: 1198, y: 638, r: 160 };
+  const teal = { x: 1533, y: 486, r: 160 };
 
+  // Wish: the studio white turns to warm cream, the balloons stay bright but no louder than the garden.
   const w = Float32Array.from(base);
-  wish(w, { warmth: 0.8, light: { x: 240, y: 100, r: 900 } });
+  wish(w, { warmth: 1.15, sat: 0.86, light: { x: 260, y: 120, r: 900 } });
   await save(w, "ex-congrats-wish.webp");
 
-  // Dread: the party is over. The room goes dark, one cold light on the table, and the balloon turns blood red.
+  // Dread: the party is over. The room goes navy, the balloons fade into the dark, the big one turns blood red.
   const d = dread(base, {
-    exposure: 0.5,
-    gamma: 1.6,
-    fog: { strength: 0.26, top: 0.6, bottom: 0.98 },
-    sky: 0.6,
+    exposure: 0.42,
+    gamma: 1.55,
+    fog: { strength: 0.3, top: 0.62, bottom: 0.98 },
+    sky: 0.75,
     keep: (r, g, b, x, y) => {
       const [h, sat, val] = hsv(r, g, b);
-      // A soft edge around the balloon, so its outline never cuts hard into the night.
-      const inBalloon = smooth(0, 0.12, 1 - Math.hypot(x - balloon.x, (y - balloon.y) * 1.05) / (balloon.r * 1.1));
-      if (inBalloon <= 0) return null;
-      const orange = smooth(0.25, 0.55, sat) * smooth(0.15, 0.4, val) * smooth(4, 12, h) * (1 - smooth(44, 58, h));
-      if (orange < 0.02) return null;
-      // Blood red that follows the rubber's own light: dark at the rim, a glossy highlight where the room light hit it.
-      const l = Math.pow(lum(r, g, b), 1.35);
-      const shine = smooth(0.82, 0.98, val) * (1 - smooth(0.2, 0.5, sat)) * 0.5;
-      return { color: [clamp(l * 0.78 + shine), clamp(l * 0.06 + shine * 0.7), clamp(l * 0.07 + shine * 0.65)], amount: clamp(orange * inBalloon) };
+      // The yellow balloon would glow like a lamp in the night grade: sink it into the navy.
+      const inYellow = smooth(0, 0.2, 1 - Math.hypot(x - yellow.x, y - yellow.y) / (yellow.r * 1.1));
+      if (inYellow > 0 && h > 35 && h < 75 && sat > 0.25) {
+        const l = lum(r, g, b) * 0.2;
+        return { color: [l * 0.5, l * 0.62, l * 0.95], amount: clamp(inYellow * smooth(0.2, 0.45, sat)) };
+      }
+      const inside = smooth(0, 0.15, 1 - Math.hypot(x - pink.x, (y - pink.y) * 1.55) / (pink.r * 1.08));
+      if (inside <= 0) return null;
+      const dist = Math.min(h, 360 - h);
+      const pinkish = smooth(0.2, 0.45, sat) * smooth(0.2, 0.45, val) * (1 - smooth(22, 34, dist));
+      if (pinkish < 0.02) return null;
+      const l = Math.pow(lum(r, g, b), 1.25);
+      const shine = smooth(0.85, 0.98, val) * (1 - smooth(0.15, 0.4, sat)) * 0.45;
+      return { color: [clamp(l * 0.95 + shine), clamp(l * 0.07 + shine * 0.6), clamp(l * 0.08 + shine * 0.55)], amount: clamp(pinkish * inside) };
     },
   });
-  // One cold light over the table, and the last warm glow of the party far behind it.
-  addGlows(d, [{ x: at(1700, 1950).x, y: at(1700, 1950).y, r: 760, color: [0.55, 0.62, 0.8], strength: 0.22, squash: 0.45 }]);
-  addGlows(d, [{ x: 330, y: 110, r: 380, color: [0.95, 0.55, 0.22], strength: 0.12, squash: 0.5 }]);
+  // A cold light from above on the empty table, and the last amber of the party far behind the words.
+  addGlows(d, [{ x: 1500, y: 860, r: 760, color: [0.55, 0.62, 0.8], strength: 0.18, squash: 0.4 }]);
+  addGlows(d, [{ x: yellow.x, y: yellow.y, r: yellow.r * 1.4, color: [0.85, 0.5, 0.2], strength: 0.1 }]);
+  addGlows(d, [{ x: teal.x, y: teal.y, r: teal.r, color: [0.3, 0.45, 0.6], strength: 0.06 }]);
   await save(d, "ex-congrats-dread.webp", 0.012);
 }
 
 async function main() {
-  for (const f of ["christmas-cabin.jpg", "halloween-bergem.jpg", "congrats-poppers.jpg", "moon-perigee.jpg"]) {
+  for (const f of ["christmas-cabin.jpg", "pexels-10210525.jpg", "pexels-796606.jpg", "moon-perigee.jpg"]) {
     if (!fs.existsSync(path.join(SRC, f)))
       throw new Error(`Missing ${path.join(SRC, f)}. Download the originals listed in docs/attributions/landing.md first.`);
   }
