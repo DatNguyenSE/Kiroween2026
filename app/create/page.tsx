@@ -27,7 +27,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
       {!wish && <CornerWeb />}
       <div className="shell">
         <header className="cr-top">
-          <Link href="/" className="cr-logo" aria-label={wish ? "Wish, home" : "Wish and Dread, home"}>
+          <Link href="/" className="cr-logo" aria-label={wish ? "Wish, home" : "Wish & Dread, home"}>
             {wish ? (
               "Wish"
             ) : (
