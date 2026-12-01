@@ -2,18 +2,26 @@
 
 /**
  * Short sound effects for the Player (Requirement 39.2): the envelope opening, the card flying in, the
- * burn and the card jumpscare. Files come from `npm run sfx:generate` and are measured there against the
- * Peak_Cap and the Short_Term_Limit.
+ * burn and the card jumpscare. The Ritual sounds (Requirement 41.16): the gift paper tearing, one knock
+ * on the door (played once per knock), the door creaking open, the party popper, the reward chime and the
+ * popper fizzling. Files come from `npm run sfx:generate` and are measured there against the Peak_Cap and
+ * the Short_Term_Limit; every Ritual sound is under 3 s.
  *
  * One AudioContext is created and resumed inside the Open Letter tap, so later effects can play without
  * another gesture (iOS). Mute silences every effect through one master gain.
  */
-export type SfxName = "open" | "whoosh" | "burn" | "sting";
+export type SfxName = "open" | "whoosh" | "burn" | "sting" | "tear" | "knock" | "creak" | "pop" | "chime" | "fizzle";
 const FILES: Record<SfxName, string> = {
   open: "/sfx/open.m4a",
   whoosh: "/sfx/whoosh.m4a",
   burn: "/sfx/burn.m4a",
   sting: "/sfx/sting.m4a",
+  tear: "/sfx/tear.m4a",
+  knock: "/sfx/knock.m4a",
+  creak: "/sfx/creak.m4a",
+  pop: "/sfx/pop.m4a",
+  chime: "/sfx/chime.m4a",
+  fizzle: "/sfx/fizzle.m4a",
 };
 
 export interface Sfx {

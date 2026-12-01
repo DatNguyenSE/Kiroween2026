@@ -20,8 +20,8 @@ async function main() {
   const before = await measureLoudness(input);
   const res = await processClip(input, out, "scare");
   const after = res.hasAudio ? await measureLoudness(out) : null;
-  const ref = templateFor("anniversary", "wish");
-  if (ref.kind !== "video") throw new Error("The anniversary Wish template must be a video.");
+  const ref = templateFor("congrats", "wish");
+  if (ref.kind !== "video") throw new Error("The congrats Wish template must be a video.");
   const greeting = ref.greeting;
   const pairGain = scareGainDb(greeting, { hasAudio: res.hasAudio, integratedLufs: after?.integratedLufs ?? null });
   const broken = after ? violations(after, targetsFor("scare")) : [];

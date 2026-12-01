@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { fillBasics, goToStep, openLetter, openAsRecipient, publish, videoState, waitScene } from "./helpers";
 
-// Scenario 1 (Req 27.3): anniversary card with the bundled clips.
-test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fresh", async ({ page, browser }, info) => {
-  await fillBasics(page, { recipient: "Jordan", sender: "Riley" });
-  await page.getByTestId("opening-text").fill("Happy anniversary, Jordan! Five years!");
-  await page.getByTestId("final-text").fill("Five years of you. Sorry for the scare. I love you more every day.");
+// Scenario 1 (Req 27.3): the story scenario, a Congrats Dread card with the bundled clip pair.
+test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, reopen fresh", async ({ page, browser }, info) => {
+  await fillBasics(page, { recipient: "Jordan", occasion: "congrats", sender: "Riley" });
+  await page.getByTestId("opening-text").fill("Congratulations, Jordan! You did it!");
+  await page.getByTestId("final-text").fill("You did it, Jordan. Sorry for the scare. I am so proud of you.");
 
   // Drag the overlay down and to the left, then nudge with the keyboard.
   await goToStep(page, "style");
@@ -64,9 +64,10 @@ test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fre
   await openLetter(r);
   await waitScene(r, "greeting", 5_000);
   const text = r.getByTestId("overlay-text");
-  await expect(text).toHaveText("Happy anniversary, Jordan! Five years!");
+  await expect(text).toHaveText("Congratulations, Jordan! You did it!");
   await expect(text).toHaveCSS("font-family", /Creepster/);
-  // Placement survives a different stage size (relative to the frame).
+  // Placement survives a different stage size (relative to the frame). Measure after the Card_Fly_In settles.
+  await r.getByTestId("stage").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))));
   const rStage = (await r.getByTestId("stage").boundingBox())!;
   const tBox = (await text.boundingBox())!;
   expect(Math.abs((tBox.y + tBox.height / 2 - rStage.y) / rStage.height - relY)).toBeLessThan(0.04);
@@ -76,7 +77,7 @@ test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fre
 
   await waitScene(r, "jumpscare", 20_000);
   await waitScene(r, "final", 20_000);
-  await expect(r.getByTestId("final-message")).toContainText("Five years of you");
+  await expect(r.getByTestId("final-message")).toContainText("You did it, Jordan");
   await expect(r.getByTestId("final-card")).toContainText("With love, Riley");
   const cta = r.getByTestId("prank-cta");
   await expect(cta).toHaveText("Prank someone else");

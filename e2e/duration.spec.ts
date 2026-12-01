@@ -30,7 +30,7 @@ test("a 26 s greeting with the 4 s built-in scare is rejected in the UI and the 
       openingText: "Hi",
       finalMessage: "Bye",
       timedDurationMs: 1000,
-      greeting: { kind: "template", templateId: "anniversary-dread" },
+      greeting: { kind: "template", templateId: "congrats-dread" },
       scare: { kind: "upload", mediaAssetId: "00000000-0000-0000-0000-000000000000", secret: "x" },
     },
   });

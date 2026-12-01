@@ -886,29 +886,6 @@ input[type="range"] {
   opacity: 0.5;
   pointer-events: none;
 }
-.envelope.env-anniversary {
-  --paper: #f8e3e2;
-  --paper-2: #efc9c8;
-  --flap: #f2d2d1;
-  --flap-2: #e2adad;
-  --ink-env: #5a2430;
-}
-.envelope.env-anniversary .env-pattern {
-  background: radial-gradient(circle, rgba(184, 120, 90, 0.35) 1px, transparent 1.5px) 0 0 / 18px 18px;
-}
-.envelope.env-birthday {
-  --paper: #dcecf7;
-  --paper-2: #bcd9ec;
-  --flap: #cfe4f3;
-  --flap-2: #a6c8e0;
-  --ink-env: #1f2a44;
-}
-.envelope.env-birthday .env-pattern {
-  background:
-    radial-gradient(circle, #f2a7b5 1.6px, transparent 2px) 0 0 / 34px 30px,
-    radial-gradient(circle, #f6d06b 1.4px, transparent 2px) 14px 12px / 34px 30px,
-    radial-gradient(circle, #8fd1b0 1.4px, transparent 2px) 24px 22px / 34px 30px;
-}
 .envelope.env-christmas {
   --paper: #2f6b3a;
   --paper-2: #1f4a2c;

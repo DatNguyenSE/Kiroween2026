@@ -254,7 +254,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
                 style={card.overlayStyle}
                 letterMs={card.greeting.durationMs}
                 transitionMs={card.scare?.durationMs ?? 0}
-                startAt={state.cardFrom}
+                startAt={state.cardFrom === "scare" ? "scare" : "start"}
                 onEnd={() => dispatch({ type: "CARD_ENDED" })}
                 sfx={(n) => sfx.current?.play(n)}
               />

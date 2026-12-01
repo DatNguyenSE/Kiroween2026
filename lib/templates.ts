@@ -17,9 +17,14 @@ export interface TemplateClip {
 }
 
 /** The occasion look a Template belongs to (Requirement 35). `custom` cards use `congrats`. */
-export type OccasionTheme = "anniversary" | "birthday" | "christmas" | "halloween" | "congrats";
-export const OCCASION_THEMES: readonly OccasionTheme[] = ["anniversary", "birthday", "christmas", "halloween", "congrats"];
-export const themeOf = (occasion: OccasionId): OccasionTheme => (occasion === "custom" ? "congrats" : occasion);
+export type OccasionTheme = "christmas" | "halloween" | "congrats";
+export const OCCASION_THEMES: readonly OccasionTheme[] = ["christmas", "halloween", "congrats"];
+/**
+ * The look of an occasion. `custom` and any unknown value (an old card row or a stale client that still
+ * sends a removed occasion) fall back to `congrats`, so `templateFor` never throws for an occasion.
+ */
+export const themeOf = (occasion: string): OccasionTheme =>
+  (OCCASION_THEMES as readonly string[]).includes(occasion) ? (occasion as OccasionTheme) : "congrats";
 
 /** Animated cards are drawn by the Player (components/player/AnimatedCard.tsx); they have no video file. */
 export type CardTheme = "christmas" | "halloween";

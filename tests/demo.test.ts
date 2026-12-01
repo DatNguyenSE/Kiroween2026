@@ -27,7 +27,7 @@ describe("judge demo (Req 18)", () => {
     const db = await getDb();
     const before = (await db.select().from(cards)).length;
     const d = demoCard();
-    const t = templateFor("anniversary", "dread");
+    const t = templateFor("congrats", "dread");
     if (t.kind !== "video") throw new Error("expected a video template");
     expect(d.greeting.src).toBe(t.greeting.src);
     expect(d.scare!.src).toBe(t.scare!.src);

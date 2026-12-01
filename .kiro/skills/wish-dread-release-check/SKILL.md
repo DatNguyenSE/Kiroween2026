@@ -33,7 +33,7 @@ Confirms: expiry at exactly publish + 7 days, media refused after expiry, cleanu
 
 ## 3. Deployed app (needs the live URL)
 
-1. Open `<live>/demo`, Open Letter, play through to the final card.
+1. Open `<live>/demo` (the Christmas letter to the judges), Open Letter, unwrap the gift, choose "Look inside", and play through to the final card.
 2. Create a card at `<live>/create`, publish, open the link in a private window.
 3. Send by Email to the team's authorized test inbox. Real email is verified only when that message arrives. Record the date in `docs/TEST_REPORT.md`.
 4. Supabase dashboard: the project is active, not paused.

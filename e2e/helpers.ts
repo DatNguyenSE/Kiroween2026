@@ -31,7 +31,7 @@ export async function fillBasics(page: Page, opts: { recipient: string; occasion
   await page.goto((opts.mood ?? "dread") === "dread" ? "/create?mood=dread" : "/create");
   // Typing before React hydrates would be wiped by hydration.
   await expect(page.getByTestId("creator")).toHaveAttribute("data-hydrated", "true", { timeout: 60_000 });
-  await page.getByTestId(`occasion-${opts.occasion ?? "anniversary"}`).check({ force: true });
+  await page.getByTestId(`occasion-${opts.occasion ?? "congrats"}`).check({ force: true });
   await page.getByTestId("recipient-name").fill(opts.recipient);
   await goToStep(page, "words");
   if (opts.anonymous) await page.getByTestId("anonymous").check();

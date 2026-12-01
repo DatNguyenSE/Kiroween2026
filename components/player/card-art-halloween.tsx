@@ -89,3 +89,47 @@ export function HalloweenLetter() {
     </svg>
   );
 }
+
+/**
+ * Placeholder: the same letter after the fire, for the Halloween Dread card. Charred paper with a dead
+ * pumpkin. Same 90 x 160 viewBox as ChristmasDarkLetter. The art task replaces this drawing.
+ */
+export function HalloweenDarkLetter() {
+  return (
+    <svg className="ac-art" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <radialGradient id="hd-paper" cx="0.5" cy="0.4" r="0.75">
+          <stop offset="0" stopColor="#24140f" />
+          <stop offset="0.7" stopColor="#120807" />
+          <stop offset="1" stopColor="#060302" />
+        </radialGradient>
+      </defs>
+      <rect x="9" y="16" width="72" height="128" rx="2.4" fill="url(#hd-paper)" />
+      <rect x="13" y="20" width="64" height="120" rx="1.6" fill="none" stroke="#5a1414" strokeWidth="0.5" strokeDasharray="5 2 1 2" opacity="0.8" />
+      <ellipse cx="45" cy="130" rx="9" ry="7" fill="#2a1408" />
+      <path d="M41 128l2-2 2 2M47 128l2-2 2 2M40 133q5 3 10 0" stroke="#7a0d12" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+      <circle cx="28" cy="112" r="1.2" fill="#7a0d12" />
+      <circle cx="62" cy="108" r="0.9" fill="#7a0d12" />
+    </svg>
+  );
+}
+
+/**
+ * Placeholder: the figure that lunges from the burned Halloween letter, a pumpkin-headed ghost.
+ * Stylized, no wounds. Same 100 x 130 viewBox as ChristmasScare. The art task replaces this drawing.
+ */
+export function HalloweenScare() {
+  return (
+    <svg className="ac-scare-art" viewBox="0 0 100 130" aria-hidden="true">
+      {/* the sheet */}
+      <path d="M18 70c0-20 14-30 32-30s32 10 32 30v52l-8-6-8 7-8-7-8 7-8-7-8 7-8-7-8 6Z" fill="#d8d2c2" opacity="0.92" />
+      {/* the pumpkin head */}
+      <ellipse cx="50" cy="40" rx="26" ry="22" fill="#a8461a" />
+      <path d="M50 18c0-6 3-9 7-10" stroke="#3a4a1a" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <path d="M34 34l8 6-9 3ZM66 34l-8 6 9 3Z" fill="#120404" />
+      <path d="M34 50c6 8 26 8 32 0l-4 6-4-4-4 5-4-5-4 5-4-5-4 4Z" fill="#120404" />
+      <circle cx="38" cy="39" r="1.4" fill="#ff2a1a" />
+      <circle cx="62" cy="39" r="1.4" fill="#ff2a1a" />
+    </svg>
+  );
+}

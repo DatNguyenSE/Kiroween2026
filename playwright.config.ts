@@ -33,6 +33,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     env: {
       E2E_TEST_HOOKS: "1",
+      NEXT_DIST_DIR: ".next-e2e",
       CRON_SECRET: "e2e-cron-secret",
       PGLITE_DATA_DIR: ".local-db/e2e-pglite",
       LOCAL_STORAGE_DIR: ".local-storage/e2e",

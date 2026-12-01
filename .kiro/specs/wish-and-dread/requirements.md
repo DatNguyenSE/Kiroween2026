@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Wish & Dread ("A little wish. A little terror.") is an accountless web app for the Kiroween 2026 hackathon, Costume Contest category. A sender turns a celebration (birthday, anniversary, graduation, ceremony, job offer, or any custom occasion) into a short personalized horror greeting. The recipient opens a sealed letter, watches a normal greeting clip, is cut into a moderate jumpscare clip, and then reads a sincere final message. Horror comes from timing and atmosphere, with no strobes and no graphic gore.
+Wish & Dread ("A little wish. A little terror.") is an accountless web app for the Kiroween 2026 hackathon, Costume Contest category. A sender turns a celebration (Christmas, Halloween, a congratulation, or any custom occasion; see 35.1) into a short personalized horror greeting. The recipient opens a sealed letter, watches a normal greeting, performs a small Ritual (Requirement 41), is cut into a moderate jumpscare, and then reads a sincere final message. Horror comes from timing and atmosphere, with no strobes and no graphic gore.
 
 This document is derived only from the authoritative project brief. It replaces an earlier version that contained guessed details. Requirement IDs are stable: criterion `N.M` belongs to Requirement N. Tasks in `tasks.md` and checks in `docs/TEST_REPORT.md` link to these IDs. Numeric limits appear as named configuration values defined in the Glossary, with defaults and verification duties listed in the Assumptions and Reversible Decisions section.
 
@@ -26,7 +26,7 @@ This document is derived only from the authoritative project brief. It replaces 
 - **Upload**: A Sender-supplied media file for one Slot.
 - **Media_Pipeline**: The server-side process that probes, validates, and normalizes audio of an Upload.
 - **Safe_Media**: Media that passed validation and audio-limit enforcement, or media made silent under the documented fallback.
-- **Timed_Duration**: The sum of Greeting_Clip duration, Scare_Clip duration, and any transition time that adds playback time. The Final_Card is excluded.
+- **Timed_Duration**: The fixed playback time of a Card (redefined 2026-12-01, Requirement 41). Wish: the greeting duration (Greeting_Clip or Animated_Card letter) plus `RITUAL.rewardMs`. Dread: the greeting duration plus `RITUAL.fakeoutMs` plus the scare, where the scare is the Scare_Clip duration plus `LIMITS.transitionAddedMs` for a video Template, or `card.transitionMs` for an Animated_Card. The time the Recipient takes to perform the Ritual is user-paced and is not counted, because nothing plays while the Player waits. The Final_Card is excluded.
 - **Max_Timed_Duration**: 30 seconds.
 - **Final_Card**: The untimed last screen showing the sincere final message, the sender name if shared, and the onward action.
 - **Overlay_Text**: The opening text drawn over the Greeting_Clip.
@@ -56,7 +56,7 @@ This document is derived only from the authoritative project brief. It replaces 
 #### Acceptance Criteria
 
 1. THE Creator SHALL provide a recipient name field, an occasion selector, an opening text field, and a final message field.
-2. THE Creator SHALL offer built-in occasions for birthday, anniversary, graduation, ceremony, and job offer, and a custom occasion text field.
+2. THE Creator SHALL offer the built-in occasions listed in 35.1 (Christmas, Halloween and Congrats) and a custom occasion text field ("Something else"). (Changed 2026-12-01. The original list was birthday, anniversary, graduation, ceremony and job offer.)
 3. WHEN the Sender selects an occasion or changes the recipient name, THE Creator SHALL fill the opening text and final message fields with editable default text that includes the recipient name and the occasion.
 4. WHEN the Sender has edited a text field, THE Creator SHALL keep the edited value when the occasion or recipient name later changes.
 5. IF the recipient name, opening text, or final message is empty, THEN THE Creator SHALL show an English error beside the empty field and block publishing.
@@ -299,7 +299,7 @@ This document is derived only from the authoritative project brief. It replaces 
 #### Acceptance Criteria
 
 1. THE App SHALL provide Judge_Demo at a route separate from normal Card creation.
-2. THE Judge_Demo SHALL use Template assets and a sample greeting and SHALL follow the same Recipient flow as Recipient_View.
+2. THE Judge_Demo SHALL play the Christmas Dread Animated_Card with the judges' letter (Requirement 44) and SHALL follow the same Recipient flow as Recipient_View, including the Ritual. (Changed 2026-12-01. The original text was "SHALL use Template assets and a sample greeting".)
 3. THE Judge_Demo SHALL create no persistent Card_Link and SHALL accept no Upload.
 4. THE Judge_Demo SHALL not be subject to the Expiry_Time rule.
 5. WHILE the Demo_Switch is on, THE App SHALL serve Judge_Demo.
@@ -421,7 +421,7 @@ This document is derived only from the authoritative project brief. It replaces 
 2. THE `LICENSE` file SHALL contain the MIT license unless the team records a different choice.
 3. THE `docs/TEST_REPORT.md` file SHALL list, for each check, the requirement IDs, the command or scenario, the expected result, the actual result, and an evidence link, and SHALL mark every unverified item as unverified.
 4. THE `docs/DEVPOST.md` file SHALL provide a Costume Contest draft with fields for the live app URL, the public GitHub repository URL, and the public YouTube video URL, and SHALL label each missing URL.
-5. THE `docs/DEMO_SCRIPT.md` file SHALL provide a timed shot list under 3 minutes that shows the working product within the first 15 seconds, tells one anniversary greeting story, shows the Kiro spec and Hook on screen, uses licensed audio and visuals, and includes an English subtitles plan.
+5. THE `docs/DEMO_SCRIPT.md` file SHALL provide a timed shot list under 3 minutes that shows the working product within the first 15 seconds, tells one Christmas greeting story (changed 2026-12-01; was an anniversary story), shows the Kiro spec and Hook on screen, uses licensed audio and visuals, and includes an English subtitles plan.
 6. THE project SHALL treat public posting, domain purchase, YouTube upload, and final Devpost submission as actions that require team authorization, and SHALL prepare materials only.
 7. THE documentation SHALL use short English Markdown, Mermaid diagrams, tables, and real commands, and SHALL link each fact to its source of truth.
 
@@ -433,7 +433,7 @@ This document is derived only from the authoritative project brief. It replaces 
 
 1. THE project SHALL pass build, lint, and type checks, and focused automated tests for duration enforcement, expiration, audio limits, and email idempotency.
 2. THE project SHALL record manual or automated browser runs at a Mobile_Viewport and at a desktop viewport, and in WebKit where available, naming what was and was not tested.
-3. THE project SHALL verify the anniversary scenario: bundled clips, personal text, dragged Overlay_Text, Jumpscare preview, publish, opening in a separate browser session, mobile typography and placement, scene order, untimed final message, "Prank someone else", and fresh playback on reopen.
+3. THE project SHALL verify the story scenario in `e2e/story.spec.ts` with the Congrats Dread video Template: bundled clips, personal text, dragged Overlay_Text, Jumpscare preview, publish, opening in a separate browser session, mobile typography and placement, scene order including the Ritual, untimed final message, "Prank someone else", and fresh playback on reopen. (Changed 2026-12-01. This was the anniversary scenario in `e2e/anniversary.spec.ts`.)
 4. THE project SHALL verify publishing with each of the four Template and Upload Slot combinations.
 5. THE project SHALL verify rejection of a Card whose Timed_Duration exceeds the Max_Timed_Duration.
 6. THE project SHALL verify that the Loud_Fixture is attenuated or made silent according to requirement 13, end to end through Preview and Recipient_View.
@@ -533,6 +533,9 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 5. WHEN the Mood is `wish`, THE App SHALL compute the Timed_Duration from the Greeting_Clip alone.
 6. WHEN a Card is published, THE App SHALL store its Mood and SHALL reject publishing with an English error if a Wish Card has a Scare_Clip Slot, a Dread Card lacks one, or a Slot names a Template of the other Mood.
 7. THE Creator SHALL fill default opening text and final message in the voice of the Mood: sincere for `wish`, teasing for `dread`.
+8. WHILE the Mood is `dread`, THE Creator SHALL drop one small creature (spider, skull, bat and ghost in turn) from just below each typed letter in a text field, with nothing for spaces, at most 4 per input event and at most 18 on screen.
+9. THE creatures SHALL be decorative: hidden from assistive technology, taking no pointer input, covering no field text, and causing no horizontal scrolling on a Mobile_Viewport.
+10. WHERE Reduced_Motion is active, THE Creator SHALL drop no creatures.
 
 ### Requirement 32: Recipient flow in each mood
 
@@ -542,8 +545,8 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 
 1. THE Recipient_View SHALL show the same Envelope, wording, page title and social preview metadata for both Moods, so that nothing reveals the Mood before Open Letter.
 2. THE Recipient_View SHALL not ask the Recipient to choose a Mood.
-3. WHEN the Recipient opens a Wish Card, THE Player SHALL play the Greeting_Clip with Overlay_Text in the Wish_Look and then show the Final_Card in the Wish_Look, with no transition and no Scare_Clip.
-4. WHEN the Recipient opens a Dread Card, THE Player SHALL play the Greeting_Clip in the Wish_Look, run the Unmasking during the transition, play the Scare_Clip, and show the Final_Card in the Dread_Look.
+3. WHEN the Recipient opens a Wish Card, THE Player SHALL play the greeting with Overlay_Text in the Wish_Look, then the Ritual and its Reward (41.4), and then show the Final_Card in the Wish_Look, with no scare transition and no Scare_Clip. (Changed 2026-12-01: the Ritual sits between the greeting and the ending.)
+4. WHEN the Recipient opens a Dread Card, THE Player SHALL play the greeting in the Wish_Look, then the Ritual with its Fake_Out and second control (41.5), then start the scare inside the second gesture (41.6), and show the Final_Card in the Dread_Look. (Changed 2026-12-01. The original text ran the Unmasking during the transition at the end of the greeting. With a Ritual, the mood change happens inside the cut at the second gesture, so the Ritual screen looks the same in both Moods, 41.3.)
 5. THE Player SHALL count the Unmasking as transition time in the Timed_Duration of a Dread Card.
 6. THE Final_Card of a Wish Card SHALL have exactly one onward action labeled "Make your own card", linking to `/`.
 7. THE Final_Card of a Dread Card SHALL have exactly one onward action labeled "Prank someone else", linking to the Creator in the Dread mood.
@@ -588,15 +591,17 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 
 ### Requirements 35 to 40: Occasion themes, animated cards and the card fly-in (added 2026-12-01)
 
-Each occasion now has its own look in both moods. There are five occasions. Each has one Wish Template and one Dread Template. A Template is either a video pair or an animated card drawn in the browser. These requirements replace Requirement 34 and change the sound and gore rules (Requirement 39). Christmas and Halloween are built first so the team can test both Template kinds.
+Each occasion now has its own look in both moods. There are three occasions (Christmas, Halloween, Congrats) plus Something else, which uses the Congrats theme. Each occasion has one Wish Template and one Dread Template. A Template is either a video pair or an animated card drawn in the browser. These requirements replace Requirement 34 and change the sound and gore rules (Requirement 39). Christmas and Halloween are animated cards in both moods and Congrats is a video pair in both moods, so both Template kinds stay covered.
+
+Anniversary and Birthday were removed on 2026-12-01 so the team can polish fewer occasions (team decision). Their criteria below are kept for traceability and marked.
 
 #### Glossary additions
 
-- **Occasion_Theme**: One of `anniversary`, `birthday`, `christmas`, `halloween`, `congrats`. `custom` uses the `congrats` theme. Congrats celebrates any new achievement in a cheerful way, not only a graduation.
+- **Occasion_Theme**: One of `christmas`, `halloween`, `congrats`. `custom` ("Something else") uses the `congrats` theme. Congrats celebrates any new achievement in a cheerful way, not only a graduation. (Changed 2026-12-01: `anniversary` and `birthday` were removed.)
 - **Template_Kind**: `video` (a Greeting_Clip, plus a Scare_Clip in Dread) or `card` (an Animated_Card).
 - **Animated_Card**: A letter on cream or white paper with occasion decoration, animated in the browser with the Sender's opening text. It has no video file.
-- **Burn_Transform**: In a Dread Animated_Card, the opening text bleeds, then the paper burns in spreading patches with glowing edges until it is black, then a dark version of the letter appears.
-- **Card_Jumpscare**: A stylized face or ghost that lunges toward the screen with a sound, about 1 second long, inside the Burn_Transform.
+- **Burn_Transform**: In a Dread Animated_Card, after the Ritual: the opening text bleeds into the Ghost_Text, the Card_Jumpscare lunges, the paper burns in spreading patches with glowing edges until it is black, and then the dark letter shows the Ghost_Text in blood (order changed 2026-12-01, 36.3).
+- **Card_Jumpscare**: A stylized face or ghost that lunges toward the screen with a sound, about 1 second long, inside the Burn_Transform. The Halloween Dread card uses a pumpkin-headed ghost.
 - **Card_Fly_In**: For a video Template, the card rises out of the opened envelope and flies toward the screen until it fills the view, then the video plays inside the card frame.
 - **Theme_Envelope**: The sealed envelope drawn for one Occasion_Theme. The Wish and Dread Templates of an occasion share it.
 - **Envelope_Hint**: A subtle invitation to open: the envelope wiggles once, the seal glints once, and a short line reads "Break the seal to open".
@@ -607,18 +612,18 @@ Each occasion now has its own look in both moods. There are five occasions. Each
 
 #### Acceptance Criteria
 
-1. THE Creator SHALL offer the occasions Anniversary, Birthday, Christmas, Halloween, Congrats and Something else (custom), and SHALL no longer offer Graduation, Ceremony or Job offer.
-2. THE App SHALL ship, for every Occasion_Theme, one Wish Template and one Dread Template, ten Templates in total.
+1. THE Creator SHALL offer the occasions Christmas, Halloween, Congrats and Something else (custom, which uses the Congrats theme), and SHALL no longer offer Anniversary, Birthday, Graduation, Ceremony or Job offer. (Changed 2026-12-01: Anniversary and Birthday were removed to polish fewer occasions, team decision.)
+2. THE App SHALL ship, for every Occasion_Theme, one Wish Template and one Dread Template, six Templates in total. (Changed 2026-12-01: was ten.)
 3. WHEN the Sender selects an occasion, THE Creator SHALL select that occasion's Template for the current Mood. For a video Template the Sender MAY replace each clip with an Upload, as in 2.2. For an Animated_Card Template the card is one piece: the Sender keeps the card or replaces it with uploaded clips (the greeting in Wish, both clips in Dread).
 4. THE App SHALL use these Template_Kinds:
 
 | Occasion | Wish | Dread |
 |---|---|---|
-| Anniversary | video | video |
-| Birthday | video | video |
 | Christmas | card | card |
-| Halloween | card (cute: smiling pumpkins, small friendly ghosts) | video (dark, gloomy, shadows) |
+| Halloween | card (cute: smiling pumpkins, small friendly ghosts) | card (dark: a pumpkin-headed ghost as the Card_Jumpscare, then a dark letter) |
 | Congrats | video (confetti, cheerful) | video |
+
+(Changed 2026-12-01: the Anniversary and Birthday rows were removed, and the Halloween Dread Template changed from a video to an Animated_Card.)
 
 5. THE Creator SHALL fill default opening text and final message for each occasion in the voice of the Mood.
 6. THE Template_Manifest SHALL record, for every Template, the occasion, Mood, Template_Kind, label, durations, license and source.
@@ -630,10 +635,10 @@ Each occasion now has its own look in both moods. There are five occasions. Each
 #### Acceptance Criteria
 
 1. WHEN an Animated_Card plays, THE Player SHALL draw the letter on cream or white paper with the occasion decoration (for example falling snow and a fir tree for Christmas, cute pumpkins and ghosts for Halloween Wish) and the Overlay_Text in the Sender's style.
-2. THE Template_Manifest SHALL give each Animated_Card a fixed duration, and THE App SHALL count it as the Greeting_Clip duration in the Timed_Duration.
-3. WHEN a Dread Animated_Card plays, THE Player SHALL start with the same letter as the Wish card of that occasion, then run the Burn_Transform, the Card_Jumpscare and the dark letter, and then show the Final_Card.
-4. THE Burn_Transform SHALL make the text bleed, then spread the burn across the paper in irregular patches with glowing edges, until the whole letter is black, and THE Player SHALL keep the mood dark and ominous afterward.
-5. THE Player SHALL count the Burn_Transform, the Card_Jumpscare and the dark letter as transition time in the Timed_Duration.
+2. THE Template_Manifest SHALL give each Animated_Card letter a fixed duration of 6 s (`card.durationMs = 6000` for all four card Templates), and THE App SHALL count it as the greeting duration in the Timed_Duration. (Changed 2026-12-01: one fixed length for every letter.)
+3. WHEN a Dread Animated_Card plays, THE Player SHALL start with the same letter as the Wish card of that occasion, then run the Ritual (Requirement 41), and after the second ritual gesture SHALL run, in this order: the bleed (the words turn into the Ghost_Text, Requirement 42), the Card_Jumpscare within 1.5 s of the second gesture, the burn to black, and the dark letter showing the Ghost_Text; then it SHALL show the Final_Card. (Changed 2026-12-01: the original order was bleed, burn, Card_Jumpscare, dark letter, with no Ritual.)
+4. THE Burn_Transform SHALL make the text bleed, then, after the Card_Jumpscare, spread the burn across the paper in irregular patches with glowing edges until the whole letter is black, and THE Player SHALL keep the mood dark and ominous afterward.
+5. THE Player SHALL count the bleed, the Card_Jumpscare, the burn and the dark letter together as `card.transitionMs` in the Timed_Duration; the new order does not change that total.
 6. WHERE Reduced_Motion is active, THE Player SHALL replace the burn spread and the lunge with opacity-only changes and a static image of the Card_Jumpscare.
 7. THE Player SHALL render Animated_Cards with the same Player in Preview, Recipient_View and Judge_Demo (4.2).
 
@@ -678,10 +683,10 @@ Each occasion now has its own look in both moods. There are five occasions. Each
 
 #### Acceptance Criteria
 
-1. THE landing page SHALL show five occasion banners: Anniversary as one wide banner, then Birthday, Christmas, Halloween and Congrats in two rows of two.
-2. THE Anniversary and Birthday banners SHALL keep their current Wish and Dread pictures and their nightfall transform.
+1. THE landing page SHALL show three occasion banners: Christmas as one wide banner, then Halloween and Congrats in one row of two. (Changed 2026-12-01: was five banners led by Anniversary.)
+2. (Retired 2026-12-01: the Anniversary and Birthday banners are removed with their occasions.) THE Anniversary and Birthday banners SHALL keep their current Wish and Dread pictures and their nightfall transform.
 3. THE Christmas, Halloween and Congrats banners SHALL each have a new Wish picture and a Dread twin with the same composition, and SHALL use the same nightfall transform.
-4. THE occasion chips SHALL list the five occasions and Something else.
+4. THE occasion chips SHALL list the three occasions (Christmas, Halloween, Congrats) and Something else. (Changed 2026-12-01: was five occasions.)
 
 #### Criteria changed by Requirements 35 to 40
 
@@ -698,6 +703,115 @@ Each occasion now has its own look in both moods. There are five occasions. Each
 | Product rule "no gore" | Replaced by 39.3 |
 
 Existing Cards with removed occasions are deleted; the App is in development (team decision 2026-12-01).
+
+### Requirements 41 to 44: Rituals, ghost text, the haunted creator and the judges' letter (added 2026-12-01)
+
+Every card now asks the Recipient to do one small thing between the greeting and the ending: unwrap a gift, knock on a door, or pull a party popper. In a Wish card the gesture earns a warm Reward. In a Dread card the gesture seems to do nothing, the Recipient tries again, and the scare starts on that second try. Until the first gesture, both moods look exactly the same. Dread cards also carry a Ghost_Text, a dark twin of the opening text that appears only during the scare. The Dread Creator wears its own haunted costume, and the judge demo becomes a letter to the judges.
+
+#### Glossary additions
+
+- **Ritual**: The short interactive step between the greeting and the ending. The Player waits for the Recipient and plays no media while it waits.
+- **Ritual_Kind**: `unwrap` (Christmas: drag to tear the gift paper, or tap), `knock` (Halloween: knock on a door `RITUAL.knocks` times) or `popper` (Congrats and Something else: drag the popper string down, or tap). `ritualFor(theme)` in `lib/rituals.ts` maps the Occasion_Theme to it.
+- **Reward**: In a Wish card, the warm moment after the gesture, lasting `RITUAL.rewardMs`: golden light from the open gift (Christmas), a friendly ghost with a candy basket saying "Trick or treat!" (Halloween), or confetti (Congrats).
+- **Fake_Out**: In a Dread card, the letdown after the first gesture, lasting `RITUAL.fakeoutMs`: the box lid opens on darkness (Christmas), the door creaks open on an empty hallway (Halloween), or the popper fizzles "pfft" and one streamer droops (Congrats). A second control follows.
+- **Ghost_Text**: The dark twin of the opening text, built by fixed rules from the opening text, the Occasion_Theme and the recipient name (`ghostTwin` in `lib/cards/ghost.ts`).
+- **Hold_To_Seal**: The Dread Creator's publish control. The Sender presses and holds it for `CREATOR.holdToSealMs` to seal and publish the card.
+
+### Requirement 41: Rituals
+
+**User Story:** As a Recipient, I want to do something small to finish the card, so that the ending feels like it happened because of me.
+
+#### Acceptance Criteria
+
+1. WHEN the greeting (Greeting_Clip or Animated_Card letter) ends, THE Player SHALL show the Ritual of the Card's Occasion_Theme inside the stage, above the frozen video or the resting letter and below the Player controls, and SHALL play no media while it waits for the Recipient.
+2. THE App SHALL choose the Ritual_Kind from the Occasion_Theme: `unwrap` for Christmas, `knock` for Halloween, and `popper` for Congrats and Something else.
+3. WHILE the Recipient has not made the first gesture, THE Ritual SHALL render the same markup and the same text for the Wish and Dread Cards of an occasion, with no mood attribute and no mood-dependent text.
+4. WHEN the Recipient completes the gesture of a Wish Card, THE Player SHALL show the Reward for `RITUAL.rewardMs` and then show the Final_Card.
+5. WHEN the Recipient completes the first gesture of a Dread Card, THE Player SHALL show the Fake_Out for `RITUAL.fakeoutMs`, then show a second control labeled "Look inside" (Christmas), "Close the door" (Halloween) or "Pull it again" (Congrats), and SHALL move focus to it.
+6. WHEN the Recipient activates the second control, THE Player SHALL start the scare inside that control's event handler (the Scare_Clip for a video Template, the bleed for an Animated_Card), so that mobile browsers allow playback with sound.
+7. WHEN the Ritual appears, THE Player SHALL move focus to the main ritual control, which SHALL be at least 44 px tall and have an English accessible name ("Unwrap the gift", "Knock on the door" or "Pull the popper").
+8. THE Ritual SHALL count a click, a tap, Enter or Space on its main control as one gesture, so that every drag has a click and keyboard alternative (22.3). For `knock`, each activation is one knock.
+9. WHEN the Recipient drags a ritual control, THE Ritual SHALL complete the gesture only when the pointer is released past `RITUAL.dragThresholdPx`, SHALL spring back after a shorter drag, and SHALL not count a completed drag a second time through the click that follows it.
+10. WHEN the Recipient has not acted for `RITUAL.hintAfterMs` at the first gesture or at the second control, THE Ritual SHALL show a short English hint.
+11. THE Ritual SHALL announce progress in an English live region, for example "Knock 2 of 3." and "The gift is open.".
+12. WHILE the Ritual is shown, THE Player SHALL keep Mute and Skip to Message visible and usable, and Skip to Message SHALL go straight to the Final_Card (9.5).
+13. WHERE Reduced_Motion is active, THE Ritual SHALL keep the same steps and SHALL use opacity-only changes.
+14. THE Ritual SHALL follow the Card's occasion, also when the Sender replaced the Template clips with Uploads.
+15. WHEN the Sender runs the Jumpscare preview, THE Player SHALL skip the Ritual and start at the scare. The Full preview SHALL include the Ritual (32.9).
+16. THE Ritual, the Reward and the Fake_Out SHALL contain no flashing that exceeds three flashes in any one-second period (5.7), and their sound effects SHALL each be under 3 s and stay within the Peak_Cap and the Short_Term_Limit (39.2).
+17. THE App SHALL add `RITUAL.rewardMs` (Wish) or `RITUAL.fakeoutMs` (Dread) to the Timed_Duration and SHALL not count the time the Recipient takes to act (Glossary: Timed_Duration).
+18. THE server, the Creator duration display and the manifest check script SHALL compute the same Timed_Duration for the same Template and Slots.
+
+### Requirement 42: Ghost_Text
+
+**User Story:** As a Sender of a Dread card, I want my sweet words to turn sinister during the scare, so that the twist feels personal.
+
+#### Acceptance Criteria
+
+1. THE App SHALL build the Ghost_Text with `ghostTwin(text, theme, recipientName)` in `lib/cards/ghost.ts`, a pure rule-based function that uses no AI service and no network call (28.2).
+2. THE `ghostTwin` function SHALL be deterministic: the same opening text, Occasion_Theme and recipient name SHALL always give the same Ghost_Text.
+3. THE Ghost_Text SHALL keep the recipient name, SHALL never be empty, and SHALL be no longer than the opening text limit (`TEXT_LIMITS.openingText`).
+4. THE Ghost_Text SHALL be in English and SHALL stay within the gore rule in 39.3.
+5. WHILE the Mood is `dread`, THE Creator SHALL show the Ghost_Text under the opening text field and SHALL update it when the opening text, the occasion or the recipient name changes.
+6. WHEN a Dread Animated_Card plays after the second ritual gesture, THE Player SHALL turn the opening text into the Ghost_Text in the bleed and SHALL show the Ghost_Text in blood on the dark letter.
+7. THE App SHALL show the Ghost_Text nowhere else: never before Open Letter, never in the Envelope, the email, the page title or the Link_Preview_Image, and never in a Wish Card.
+8. THE App SHALL derive the Ghost_Text from the stored Card fields when it is needed and SHALL add no database column for it.
+
+### Requirement 43: Haunted Dread Creator
+
+**User Story:** As a Sender planning a scare, I want the Creator itself to feel haunted, so that making the card is part of the fun.
+
+#### Acceptance Criteria
+
+1. WHILE the Mood is `dread`, THE Creator SHALL publish through Hold_To_Seal: the Sender presses and holds the publish control for `CREATOR.holdToSealMs`, and a progress ring around it fills from wax color to blood red.
+2. IF the Sender releases the publish control before `CREATOR.holdToSealMs`, THEN THE Creator SHALL empty the ring, SHALL not publish, and SHALL show "Keep holding to seal".
+3. WHEN the Sender clicks the publish control again within 3 s of "Keep holding to seal", THE Creator SHALL publish, so that holding is never required (22.3).
+4. WHEN the Sender activates the publish control with Enter or Space, THE Creator SHALL publish at once.
+5. THE publish control SHALL keep the accessible name "Seal & publish" in every state.
+6. WHILE the Mood is `dread`, THE Creator SHALL show a spider cursor, and the Overlay_Text drag handle SHALL keep its grab cursor.
+7. WHILE a text field has focus in the Dread Creator, THE Creator SHALL show ink bleeding from that field as a decorative effect hidden from assistive technology.
+8. THE Dread Creator SHALL frame the Preview in a decorative cracked-phone frame that is hidden from assistive technology and does not change the Video_Frame (3.5).
+9. WHILE the Mood is `dread`, THE Creator SHALL word its errors in the Dread voice, and each error SHALL still name the cause and the next step in English (22.5).
+10. THE Dread Creator SHALL render without horizontal scrolling at 360 px (22.1).
+11. WHERE Reduced_Motion is active, THE Dread Creator SHALL keep the cursor, the ink and the frame static. The Hold_To_Seal ring still shows progress.
+12. WHILE the Mood is `wish`, THE Creator SHALL keep its current publish button, cursor and error wording, with no Hold_To_Seal.
+
+### Requirement 44: The judges' letter
+
+**User Story:** As a judge, I want the demo to be a letter written to me, so that I see the whole costume in about a minute.
+
+#### Acceptance Criteria
+
+1. WHILE the Demo_Switch is on, THE Judge_Demo at `/demo` SHALL play the Christmas Dread Animated_Card addressed "For the Kiroween judges" from "the Wish & Dread team".
+2. THE Judge_Demo opening text SHALL be "Merry Kiroween, judges!", and its final message SHALL be a sincere thank-you to the judges.
+3. THE Judge_Demo SHALL follow the Envelope rules of every Card: the Christmas Theme_Envelope with twist-free wording, page title and metadata (8.2, 8.11, 38.1).
+4. THE Judge_Demo SHALL include the unwrap Ritual with its Fake_Out and second control, followed by the bleed into the Ghost_Text, the Card_Jumpscare, the burn and the dark letter (36.3, 42.6).
+5. THE Judge_Demo SHALL create no Card row, SHALL accept no Upload (18.3), and SHALL ignore the Expiry_Time (18.4).
+6. THE Judge_Demo SHALL be controlled only by `DEMO_ENABLED` (18.5, 18.6).
+
+#### Criteria changed by Requirements 41 to 44
+
+| Criterion | Change |
+|---|---|
+| Glossary: Timed_Duration | Adds the fixed ritual time; the Recipient's own time is not counted (41.17) |
+| 1.2, 35.1, 40.4 | Occasions are Christmas, Halloween, Congrats and Something else; Anniversary and Birthday are removed |
+| 4.2, 32.9 | The Full preview includes the Ritual; the Jumpscare preview skips it (41.15) |
+| 5.1, 8.4 | The scare no longer starts when the greeting ends; it starts inside the second ritual gesture (41.6) |
+| 5.2 | The atmosphere change happens inside the cut at the second gesture; the overlay on the greeting tail does not run when a Ritual is set (41.3) |
+| 6.1, 31.5, 32.5 | The Timed_Duration follows the Glossary formula (41.17, 41.18) |
+| 9.2 | Mute and Skip to Message also stay visible during the Ritual (41.12) |
+| 18.2 | Judge_Demo plays the judges' letter, a Christmas Dread Animated_Card (44) |
+| 22.3 | Every ritual drag has a click and keyboard alternative (41.8); Hold_To_Seal has click and keyboard alternatives (43.3, 43.4) |
+| 24.3, 34.3 | The manifest check computes the Timed_Duration the same way as the server (41.18) |
+| 26.5 | The demo video tells one Christmas greeting story |
+| 27.3 | The story scenario uses the Congrats Dread video Template, in `e2e/story.spec.ts` |
+| 32.3, 32.4 | A Ritual sits between the greeting and the ending |
+| 35.2, 35.4 | Six Templates; the Halloween Dread Template is an Animated_Card with a pumpkin-headed ghost |
+| 36.2 | Every Animated_Card letter lasts 6 s |
+| 36.3, 36.4, 36.5 | The Dread card runs after the Ritual in the order bleed, Card_Jumpscare, burn, dark letter; the bleed and the dark letter show the Ghost_Text (42.6); the total stays `card.transitionMs` |
+| 40.1, 40.2 | Three banners: Christmas wide, then Halloween and Congrats; 40.2 is retired |
+| 10.4, 10.5, 32.6, 32.7 | Unchanged: exactly one onward action per Mood |
+
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |
@@ -723,6 +837,8 @@ Existing Cards with removed occasions are deleted; the App is in development (te
 | A19 | Mood in the URL | `/create?mood=dread`; a missing or unknown value means `wish`. The query holds no personal data (15.2) | Low | None |
 | A20 | Template clip sources | Pexels, Pixabay or Mixkit clips, or FFmpeg-generated originals, each re-encoded to MP4 H.264 + AAC | Low | License page of each source at download time, recorded in `docs/ATTRIBUTIONS.md` |
 | A21 | Wish fonts | Playfair Display and Dancing Script (OFL-1.1), self-hosted | Low | License text |
+| A22 | Ritual timings | `RITUAL` in `lib/config.ts`: hint after 4 s, Wish Reward 2.5 s, Dread Fake_Out 1.5 s, 3 knocks, 90 px drag threshold | Low | Playtest on a phone; every Template stays within the Max_Timed_Duration |
+| A23 | Ghost_Text source | Rule-based `ghostTwin`, derived on demand, not stored and not editable | Low | Team review of the generated lines for each occasion |
 
 Limit values in A1 to A3, A5, and A10 are placeholders until verified against current official documentation, with date and URL recorded in `docs/DEPLOYMENT.md` as required by criterion 14.3.
 
@@ -741,3 +857,4 @@ Limit values in A1 to A3, A5, and A10 are placeholders until verified against cu
 | Cinematic backdrop (retired) | 29 | `e2e/backdrop.spec.ts`, `tests/backdrop-machine.test.ts` |
 | Wish and Dread moods | 30, 31, 32, 33, 34 | Task 15 checks in `tasks.md` |
 | Occasion themes, animated cards, card fly-in | 35 to 40 | Task 16 checks |
+| Rituals, Ghost_Text, haunted creator, judges' letter | 41 to 44 | Task 17 checks |

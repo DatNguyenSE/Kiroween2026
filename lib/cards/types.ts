@@ -1,3 +1,6 @@
+// Type-only: erased at build time, so no runtime cycle with lib/templates.ts and no manifest in client bundles.
+import type { OccasionTheme } from "../templates";
+
 export type Slot = "greeting" | "scare";
 
 /** The Sender's mood (Requirements 30 to 34). Wish cards have no jumpscare. */
@@ -40,8 +43,6 @@ export interface TextStyle {
 
 /** The occasions (Requirement 35.1). Each has its own Templates; `custom` uses the Congrats look. */
 export const OCCASIONS = [
-  { id: "anniversary", label: "Anniversary" },
-  { id: "birthday", label: "Birthday" },
   { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
   { id: "congrats", label: "Congrats" },
@@ -50,7 +51,7 @@ export const OCCASIONS = [
 
 export type OccasionId = (typeof OCCASIONS)[number]["id"];
 
-/** An occasion from a link such as `/create?occasion=birthday`; anything unknown means none. */
+/** An occasion from a link such as `/create?occasion=christmas`; anything unknown means none. */
 export const occasionFromQuery = (v: unknown): OccasionId | undefined => OCCASIONS.find((o) => o.id === v)?.id;
 
 /** Everything the shared Player needs. Identical for preview, recipient and demo. */
@@ -65,7 +66,7 @@ export interface PlayableClip {
 export interface PlayableCard {
   mood: Mood;
   /** The occasion look: picks the envelope (38.1). */
-  theme: "anniversary" | "birthday" | "christmas" | "halloween" | "congrats";
+  theme: OccasionTheme;
   /**
    * `card`: an Animated_Card drawn by the Player; `greeting` and `scare` carry only durations (36.2, 36.5).
    * `video`: the greeting (and scare) clips play inside the flown-in card frame (37.1).

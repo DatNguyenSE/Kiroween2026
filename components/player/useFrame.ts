@@ -13,8 +13,9 @@ export function useFrame(ref: RefObject<HTMLElement | null>, aspect: number): Re
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
-      const next = videoFrameRect({ width: r.width, height: r.height }, aspect);
+      // Layout size, not getBoundingClientRect: the Card_Fly_In scales the stage with a transform,
+      // and a ResizeObserver never fires when a transform ends, so a transformed size would stick.
+      const next = videoFrameRect({ width: el.offsetWidth, height: el.offsetHeight }, aspect);
       setFrame((prev) =>
         prev && Math.abs(prev.x - next.x) < 0.5 && Math.abs(prev.y - next.y) < 0.5 && Math.abs(prev.width - next.width) < 0.5 && Math.abs(prev.height - next.height) < 0.5
           ? prev

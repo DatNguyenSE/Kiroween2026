@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The e2e server uses its own build folder so it can run next to a local `npm run dev`.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // Native binaries and the WASM database must stay outside the bundle.
   serverExternalPackages: ["@electric-sql/pglite", "ffmpeg-static", "ffprobe-static"],
   // Keep the deployed function under the Vercel bundle limit: only the Linux

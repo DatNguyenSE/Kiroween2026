@@ -84,7 +84,7 @@ export function Creator({ mood, initialOccasion }: Props) {
   const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
   const copy = COPY[mood];
   const [recipientName, setRecipientName] = useState("");
-  const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "birthday");
+  const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "congrats");
   // Each occasion brings its own Template in this mood (35.3).
   const template: TemplateEntry = templateFor(occasion, mood);
   const isCard = template.kind === "card";

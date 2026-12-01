@@ -11,7 +11,7 @@ const combos = [
 
 for (const c of combos) {
   test(`combo greeting=${c.g ?? "built-in"} scare=${c.s ?? "built-in"}`, async ({ page, browser }) => {
-    await fillBasics(page, { recipient: "Casey", occasion: "birthday", sender: "Morgan" });
+    await fillBasics(page, { recipient: "Casey", occasion: "congrats", sender: "Morgan" });
     if (c.g) await uploadSlot(page, "greeting", c.g);
     if (c.s) await uploadSlot(page, "scare", c.s);
     if (c.g) await waitReady(page, "greeting");

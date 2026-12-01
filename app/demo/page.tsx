@@ -33,7 +33,7 @@ export default async function DemoPage() {
       <TopBar minimal />
       <main id="main">
         <p className="hint" style={{ textAlign: "center", margin: "0 0 4px" }}>
-          Judge demo: a sample anniversary letter from Alex to Sam, made with the built-in clips.
+          Judge demo: a sample congrats letter from Alex to Sam, made with the built-in clips.
         </p>
         <RecipientPlayer card={demoCard()} mode="demo" />
       </main>

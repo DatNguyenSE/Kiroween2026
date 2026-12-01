@@ -37,7 +37,7 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
     if (l.state !== "ok") throw new Error("card not found");
     expect(l.card.mood).toBe("wish");
     expect(l.card.scareSlot).toBeNull();
-    const wt = templateFor("anniversary", "wish");
+    const wt = templateFor("congrats", "wish");
     expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs : -1);
     const p = await toPlayable(l.card);
     expect(p.mood).toBe("wish");
@@ -133,8 +133,8 @@ describe("publishing (Req 6, 7)", () => {
       const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4") : null;
       const r = await publishCard(
         cardBody({
-          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "anniversary-dread" },
-          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "anniversary-dread" },
+          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "congrats-dread" },
+          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "congrats-dread" },
         }),
         "combo",
       );

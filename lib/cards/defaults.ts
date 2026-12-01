@@ -9,20 +9,6 @@ export function suggestText(occasion: OccasionId, recipientName: string, customO
   const custom = customOccasion.trim();
   const wish = mood === "wish";
   switch (occasion) {
-    case "birthday":
-      return {
-        opening: `Happy birthday, ${name}!`,
-        final: wish
-          ? `Happy birthday, ${name}. I hope this year is full of small joys and big laughs. You deserve all of them.`
-          : `Happy birthday, ${name}. Sorry for the scare. I hope this year brings you nothing but good surprises.`,
-      };
-    case "anniversary":
-      return {
-        opening: `Happy anniversary, ${name}!`,
-        final: wish
-          ? `Happy anniversary, ${name}. Every year with you is my favorite chapter. I love you.`
-          : `Happy anniversary, ${name}. Every year with you is my favorite kind of surprise. I love you.`,
-      };
     case "christmas":
       return {
         opening: `Merry Christmas, ${name}!`,
@@ -36,7 +22,8 @@ export function suggestText(occasion: OccasionId, recipientName: string, customO
         final: wish
           ? `Congratulations, ${name}! You worked so hard for this. I am so proud of you.`
           : `Congratulations, ${name}. Sorry for the scare. You earned every bit of this.`,
-      };    case "halloween":
+      };
+    case "halloween":
       return {
         opening: `Happy Halloween, ${name}!`,
         final: wish ? `Happy Halloween, ${name}. Here is to sweet treats and good company.` : `Happy Halloween, ${name}. Thanks for being a good sport. Treats are on me.`,

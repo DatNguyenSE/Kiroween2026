@@ -4,7 +4,7 @@ import { fillBasics, openAsRecipient, publish } from "./helpers";
 // Scenario 6 (Req 27.8): email through the LOCAL MOCK MAILBOX (no live provider credentials).
 test("named email: subject names the sender and the link opens the card", async ({ page, browser }) => {
   const addr = `named-${Date.now()}@example.com`;
-  await fillBasics(page, { recipient: "Robin", occasion: "birthday", sender: "Quinn" });
+  await fillBasics(page, { recipient: "Robin", occasion: "congrats", sender: "Quinn" });
   await publish(page);
   await page.getByTestId("recipient-email").fill(addr);
   await page.getByTestId("send-email").click();

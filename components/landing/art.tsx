@@ -125,17 +125,15 @@ export function Sparks({ mood }: { mood: Mood }) {
 
 /** Line icons for the occasion chips. Same outline in both moods. */
 export function OccasionIcon({ id }: { id: OccasionId }) {
-  const p = {
-    birthday: "M5 21h14M6 21v-7h12v7M8 14v-3h8v3M12 11V8M12 8c-1.2-1-1.2-2.6 0-4 1.2 1.4 1.2 3 0 4Z",
-    anniversary: "M9 14a4.5 4.5 0 1 0 0.01 0M15 14a4.5 4.5 0 1 0 0.01 0M10 5l2-2 2 2-2 2Z",
+  const paths: Record<OccasionId, string> = {
     christmas: "M12 3l4 6h-2.5l3.5 5h-3l3 5H7l3-5H7l3.5-5H8Z M12 19v2",
     congrats: "M4 20l5-13 8 8Z M14 4v2M18 6l-1.5 1.5M20 10h-2M11 9c1-2 3-3 5-3",
     halloween: "M12 7c-5 0-8 3-8 7s3 6 8 6 8-2 8-6-3-7-8-7Z M12 7V4l2-1M9 12l1 1M15 12l-1 1M9 16c2 1 4 1 6 0",
     custom: "M12 3l2.2 5.6L20 9l-4.4 3.8L17 19l-5-3.2L7 19l1.4-6.2L4 9l5.8-.4Z",
-  }[id];
+  };
   return (
     <svg className="oc-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={p} />
+      <path d={paths[id]} />
     </svg>
   );
 }
@@ -153,7 +151,7 @@ export function StepArt({ mood, index }: { mood: Mood; index: number }) {
           </div>
           <div className="sa-field sa-field-tall">
             <span className="sa-label">Your message</span>
-            <span className="sa-value sa-typing">{dread ? "Happy birthday, Mia! Nothing to fear here." : "Happy birthday, Mia! Thirty looks good on you."}</span>
+            <span className="sa-value sa-typing">{dread ? "Merry Christmas, Mia! Nothing to fear here." : "Merry Christmas, Mia! May your days be bright."}</span>
           </div>
         </div>
       )}
@@ -177,7 +175,7 @@ export function StepArt({ mood, index }: { mood: Mood; index: number }) {
         <div className="sa-preview">
           <div className="sa-phone sa-phone-wide">
             <span className="sa-phone-glow" />
-            <span className="sa-caption">{dread ? "Happy birthday, Mia!" : "Happy birthday, Mia!"}</span>
+            <span className="sa-caption">Merry Christmas, Mia!</span>
             <span className="sa-progress">
               <i />
             </span>

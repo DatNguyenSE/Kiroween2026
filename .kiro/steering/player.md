@@ -11,3 +11,5 @@ fileMatchPattern: ["components/player/**", "components/creator/**", "lib/layout.
 - Keep controls at least 44 px tall, keyboard reachable, with visible focus. No horizontal scroll at 360 px.
 - Respect `prefers-reduced-motion`: drips and text transitions become static.
 - iOS: call `play()` inside the Open Letter tap and unlock the second clip in the same tap.
+- The Ritual renders inside the stage; Mute and Skip stay visible.
+- iOS: start the scare video synchronously inside the second ritual gesture; a drag completes on pointerup, never on pointermove.

@@ -29,7 +29,7 @@ test("starts muted, Sound On and Mute work, Skip stops playback", async ({ page 
  * WebKit does not let Playwright intercept media requests).
  */
 async function cardWithBrokenClip(page: Page, slot: "greeting" | "scare") {
-  await fillBasics(page, { recipient: "Noor", occasion: "birthday", sender: "Ira" });
+  await fillBasics(page, { recipient: "Noor", occasion: "congrats", sender: "Ira" });
   const done = page.waitForResponse((r) => r.url().endsWith("/api/uploads/complete") && r.status() === 200, { timeout: 90_000 });
   await uploadSlot(page, slot, slot === "greeting" ? "silent-greeting.mp4" : "landscape-scare.mp4");
   const body = await (await done).json();

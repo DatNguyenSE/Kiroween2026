@@ -42,12 +42,8 @@ const ASSETS: Asset[] = [
   // Canva AI by the team, the Dread one from the Wish one as a reference, then scaled to the same 2:1 size.
   { source: "canva-garden-wish.png", out: "scene/garden-wish.webp", cut: "keep", crop: "scale=2000:1000", max: 2000 },
   { source: "canva-garden-dread.png", out: "scene/garden-dread.webp", cut: "keep", crop: "scale=2000:1000", max: 2000 },
-  // The three example banners, each a Wish scene and its Dread twin (Canva AI, the hero garden as the style
-  // reference, then the Wish banner as the reference for its Dread twin). Props on the right, room for words left.
-  { source: "canva-ex-anniv-wish.png", out: "scene/ex-anniv-wish.webp", cut: "keep", crop: "scale=1600:800", max: 1600 },
-  { source: "canva-ex-anniv-dread.png", out: "scene/ex-anniv-dread.webp", cut: "keep", crop: "scale=1600:800", max: 1600 },
-  { source: "canva-ex-bday-wish.png", out: "scene/ex-bday-wish.webp", cut: "keep", crop: "scale=1200:675", max: 1200 },
-  { source: "canva-ex-bday-dread.png", out: "scene/ex-bday-dread.webp", cut: "keep", crop: "scale=1200:675", max: 1200 },
+  // The example banner, a Wish scene and its Dread twin (Canva AI, the hero garden as the style reference, then
+  // the Wish banner as the reference for its Dread twin). Props on the right, room for words left.
   { source: "canva-ex-grad-wish.png", out: "scene/ex-grad-wish.webp", cut: "keep", crop: "scale=1200:675", max: 1200 },
   { source: "canva-ex-grad-dread.png", out: "scene/ex-grad-dread.webp", cut: "keep", crop: "scale=1200:675", max: 1200 },
   // The sealed-letter envelope of each occasion, shared by its Wish and Dread cards (Requirement 38.1). Canva AI,

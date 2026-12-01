@@ -12,7 +12,7 @@ export interface Banner {
   key: string;
   occasion: OccasionId;
   /** Background picture: `public/mood/scene/ex-<scene>-<mood>.webp`. */
-  scene: "anniv" | "bday" | "grad";
+  scene: "grad";
   title: string;
   body: string;
   action: string;
@@ -34,8 +34,6 @@ export interface SiteCopy {
 }
 
 export const OCCASION_CHIPS: { id: OccasionId; label: string }[] = [
-  { id: "anniversary", label: "Anniversary" },
-  { id: "birthday", label: "Birthday" },
   { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
   { id: "congrats", label: "Congrats" },
@@ -48,7 +46,7 @@ export const COPY: Record<Mood, SiteCopy> = {
     sub: "Write a few words, add a short clip, and seal it in an envelope. Free, no account, and it disappears after seven days.",
     primary: "Create a card",
     secondary: "See how it works",
-    card: { lead: "Five years of us", title: "Happy Anniversary", lines: ["Still my favourite person", "to do nothing with."] },
+    card: { lead: "For Mia", title: "Merry Christmas", lines: ["May your days be merry", "and your nights be bright."] },
     chipsLabel: "Browse by occasion",
     howLabel: "How it works",
     steps: [
@@ -60,22 +58,6 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesLabel: "Examples",
     examplesTitle: "Something for every kind of celebration.",
     banners: [
-      {
-        key: "b1",
-        occasion: "anniversary",
-        scene: "anniv",
-        title: "Anniversaries",
-        body: "A clip of the two of you, then the words you mean most.",
-        action: "Start an anniversary card",
-      },
-      {
-        key: "b2",
-        occasion: "birthday",
-        scene: "bday",
-        title: "Birthdays",
-        body: "Confetti first, kind words last.",
-        action: "Start a birthday card",
-      },
       {
         key: "b3",
         occasion: "congrats",
@@ -92,7 +74,7 @@ export const COPY: Record<Mood, SiteCopy> = {
     sub: "It opens like a kind greeting. Then the lights go out. It ends with what you really meant.",
     primary: "Plan the scare",
     secondary: "See how it works",
-    card: { lead: "Five years of us", title: "Happy Anniversary", lines: ["Till death do us part.", "Soon, perhaps."] },
+    card: { lead: "For Mia", title: "Merry Christmas", lines: ["He sees you when you're sleeping.", "Leave the door unlocked."] },
     chipsLabel: "Pick your occasion",
     howLabel: "How it works",
     steps: [
@@ -104,22 +86,6 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesLabel: "Examples",
     examplesTitle: "Something for every kind of victim.",
     banners: [
-      {
-        key: "b1",
-        occasion: "anniversary",
-        scene: "anniv",
-        title: "Anniversaries",
-        body: "Five years together. One tiny heart attack.",
-        action: "Scare your sweetheart",
-      },
-      {
-        key: "b2",
-        occasion: "birthday",
-        scene: "bday",
-        title: "Birthdays",
-        body: "Blow out the candles. Then the lights.",
-        action: "Scare the birthday girl",
-      },
       {
         key: "b3",
         occasion: "congrats",

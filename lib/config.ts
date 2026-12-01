@@ -90,6 +90,20 @@ export const SPIDER = {
   sound: "/sfx/unmask.m4a",
 } as const;
 
+/** The Ritual between the greeting and the ending (Requirement 41). */
+export const RITUAL = {
+  /** Show the hint when the recipient has not acted for this long. */
+  hintAfterMs: 4000,
+  /** Wish: the reward after the gesture. Counted in the Timed_Duration. */
+  rewardMs: 2500,
+  /** Dread: the fake-out after the first gesture. Counted in the Timed_Duration. */
+  fakeoutMs: 1500,
+  /** Halloween: knocks needed to open the door. */
+  knocks: 3,
+  /** Drag distance in px that completes a tear or a pull when the pointer is released. */
+  dragThresholdPx: 90,
+} as const;
+
 export function isDemoEnabled(): boolean {
   return (process.env.DEMO_ENABLED ?? "true").trim().toLowerCase() !== "false";
 }

@@ -17,7 +17,7 @@ test("no horizontal scroll at 360 px and no serious axe violations", async ({ pa
 });
 
 test("the recipient flow works with the keyboard only", async ({ page }) => {
-  await fillBasics(page, { recipient: "Kai", occasion: "birthday" });
+  await fillBasics(page, { recipient: "Kai", occasion: "congrats" });
   const link = await publish(page);
   await page.goto(link);
   await expect(page.getByTestId("open-letter")).toBeFocused();

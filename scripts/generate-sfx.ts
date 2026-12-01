@@ -1,25 +1,49 @@
 /**
  * npm run sfx:generate
  * Synthesizes the short sound effects the Player plays (Requirement 39.2): the envelope opening, the card
- * flying in, the burn and the card jumpscare. Everything is generated from noise and sine waves, so the
- * files are original. Each file is limited, normalized and measured against the Peak_Cap and the
- * Short_Term_Limit, and the script exits nonzero if one breaks a limit.
+ * flying in, the burn and the card jumpscare, plus the Ritual sounds (Requirement 41.16): the gift paper
+ * tearing, a knock on the door, the door creaking open, the party popper, the reward chime and the popper
+ * fizzling. Everything is generated from noise and sine waves, so the files are original. Each file is
+ * limited, normalized and measured against the Peak_Cap and the Short_Term_Limit, and the script exits
+ * nonzero if one breaks a limit. Each Ritual sound is trimmed to under 3 s; the printed duration is read
+ * back from the written file.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { AUDIO } from "../lib/config";
-import { ffmpeg } from "../lib/media/ffmpeg";
+import { ffmpeg, ffprobe } from "../lib/media/ffmpeg";
 import { measureLoudness } from "../lib/media/measure";
 
 const OUT = path.join(process.cwd(), "public", "sfx");
 
 interface Sfx {
   name: string;
+  /** Output length; the file is trimmed to it. Ritual sounds stay under 3 s (Requirement 41.16). */
   seconds: number;
   /** An ffmpeg filtergraph that ends in [out]. */
   graph: string;
   /** Integrated loudness target before limiting. */
   lufs: number;
+}
+
+/**
+ * Ends a Ritual graph. Sounds shorter than 1 s are padded with silence to 1 s, so loudnorm measures them
+ * over full 400 ms blocks instead of guessing (the output is trimmed back to `seconds`). The mono source
+ * is copied to two equal channels before loudnorm, so the later `-ac 2` upmix does not take 3 dB off the
+ * peak headroom of a percussive sound.
+ */
+const RITUAL_TAIL = "apad=whole_dur=1,pan=stereo|c0=c0|c1=c0[out]";
+
+/** One soft bell note starting at t0: the fundamental, a slightly detuned twin, an octave and a faint inharmonic partial. */
+function bell(freq: number, t0: number, amp: number): string {
+  const u = `(t-${t0})`;
+  const twin = (freq * 1.004).toFixed(2);
+  const octave = (freq * 2).toFixed(2);
+  const partial = (freq * 2.76).toFixed(1);
+  return (
+    `${amp}*gte(t,${t0})*(1-exp(-400*${u}))*exp(-3.4*${u})*(sin(2*PI*${freq}*${u})+0.5*sin(2*PI*${twin}*${u})` +
+    `+0.3*sin(2*PI*${octave}*${u})*exp(-3*${u})+0.1*sin(2*PI*${partial}*${u})*exp(-8*${u}))`
+  );
 }
 
 const SFX: Sfx[] = [
@@ -61,7 +85,93 @@ const SFX: Sfx[] = [
     graph:
       "aevalsrc='0.7*sin(2*PI*(52-18*t)*t)*exp(-2.6*t)+0.22*(sin(2*PI*(760+90*t)*t)+sin(2*PI*(803+70*t)*t+2.5*sin(2*PI*7*t)))*exp(-1.9*t)*(1-exp(-40*t))':d=1.5:s=48000,afade=t=out:st=1.1:d=0.4[out]",
   },
+
+  // Ritual sounds (Requirement 41). In the aevalsrc expressions, random(n) is a per-sample noise source
+  // that keeps its seed in variable n, and st(n)/ld(n) keep state between samples, so each expression
+  // uses a different index for every random() and st().
+  {
+    // Christmas: wrapping paper ripping in two pulls. Grainy band-passed noise whose level jumps every few
+    // milliseconds (faster as the rip speeds up), with sparse fiber cracks on top.
+    name: "tear",
+    seconds: 0.6,
+    lufs: -24,
+    graph: [
+      "aevalsrc='if(lt(random(4),0.004+0.03*t),st(6,pow(random(5),2)),0);(0.8*(2*random(3)-1)*(0.12+0.88*ld(6))+1.2*gt(random(0),0.992)*(2*random(1)-1)*(0.5+0.5*random(2)))*(min(1,t/0.02)*if(lt(t,0.3),1,exp(-(t-0.3)*40))+0.75*gte(t,0.34)*min(1,(t-0.34)/0.015)*if(lt(t,0.5),1,exp(-(t-0.5)*30)))':d=0.6:s=48000",
+      "highpass=f=900,lowpass=f=8000,equalizer=f=3500:t=q:w=1.2:g=4",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // Halloween: one knuckle on a wooden door, played once per knock. A noise click, a short falling thump
+    // and damped wooden modes at 260, 560 and 1150 Hz, so the knock still reads on a phone speaker.
+    name: "knock",
+    seconds: 0.35,
+    lufs: -22,
+    graph: [
+      "aevalsrc='(0.45*sin(2*PI*(160*t+1.4*(1-exp(-50*t))))*exp(-30*t)+0.6*sin(2*PI*260*t)*exp(-32*t)+0.5*sin(2*PI*560*t)*exp(-50*t)+0.25*sin(2*PI*1150*t)*exp(-85*t))*(1-exp(-1500*t))+0.5*(2*random(0)-1)*exp(-1200*t)':d=0.35:s=48000",
+      "lowpass=f=5000,afade=t=out:st=0.27:d=0.08",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // Halloween Dread fake-out: the door creaks open on an empty hallway. A stick-slip pulse train whose
+    // rate rises and falls (about 40 to 95 Hz) with a slow wobble, rung through wooden resonances. Quiet.
+    name: "creak",
+    seconds: 1.3,
+    lufs: -27,
+    graph: [
+      // st(1) is the integrated pulse phase of 40 + 55*sin(PI*t/1.3) + 10*sin(2*PI*1.7*t) + 5*sin(2*PI*4.1*t) Hz.
+      "aevalsrc='st(1,40*t-22.759*cos(PI*t/1.3)-0.93621*cos(2*PI*1.7*t)-0.19409*cos(2*PI*4.1*t));(0.7+0.3*sin(2*PI*3.1*t))*exp(-14*(ld(1)-floor(ld(1))))':d=1.3:s=48000",
+      "highpass=f=280,lowpass=f=3400,equalizer=f=820:t=q:w=5:g=14,equalizer=f=1650:t=q:w=6:g=9,equalizer=f=2450:t=q:w=7:g=5",
+      "afade=t=in:d=0.18,afade=t=out:st=0.95:d=0.35",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // Congrats Wish: a party popper. A sharp band-passed crack with a little confetti hiss over a short
+    // falling thump.
+    name: "pop",
+    seconds: 0.4,
+    lufs: -21,
+    graph: [
+      "aevalsrc='(2*random(0)-1)*exp(-55*t)*(1-exp(-3000*t))+0.14*(2*random(1)-1)*gte(t,0.03)*exp(-7*t)':d=0.4:s=48000,highpass=f=400,lowpass=f=7000,equalizer=f=1200:t=q:w=1:g=4[crack]",
+      "aevalsrc='(0.45*sin(2*PI*(140*t+1.6*(1-exp(-50*t))))+0.3*sin(2*PI*(280*t+3.2*(1-exp(-50*t)))))*exp(-25*t)*(1-exp(-2000*t))':d=0.4:s=48000[thump]",
+      `[crack][thump]amix=inputs=2:normalize=0,afade=t=out:st=0.3:d=0.1,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // Wish reward: a warm, happy chime. A rising C major arpeggio (C5, E5, G5) of soft bells in a short room.
+    name: "chime",
+    seconds: 1.4,
+    lufs: -23,
+    graph: [
+      `aevalsrc='${bell(523.25, 0, 0.5)}+${bell(659.25, 0.11, 0.45)}+${bell(783.99, 0.22, 0.45)}':d=1.4:s=48000`,
+      "aecho=0.8:0.75:55|97:0.22|0.13",
+      "lowpass=f=6000,afade=t=out:st=1.05:d=0.35",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // Congrats Dread fake-out: the popper fizzles, a sad "pfft". A soft puff, then hissing air through a
+    // two-pole low-pass whose cutoff falls from about 3.8 kHz to 250 Hz (st(5) is the coefficient,
+    // st(1) and st(2) the filter state), over a faint sinking tone.
+    name: "fizzle",
+    seconds: 0.7,
+    lufs: -25,
+    graph: [
+      "aevalsrc='st(5,1-exp(-2*PI*(250+3600*exp(-4.5*t))/48000));st(1,ld(1)+ld(5)*((2*random(0)-1)-ld(1)));st(2,ld(2)+ld(5)*(ld(1)-ld(2)));3*ld(2)*(1-exp(-120*t))*exp(-2.6*t)+0.5*sin(2*PI*150*t)*exp(-60*t)+0.08*sin(2*PI*(520*t-90*t*t))*exp(-3*t)':d=0.7:s=48000",
+      "highpass=f=70,afade=t=out:st=0.5:d=0.2",
+      RITUAL_TAIL,
+    ].join(","),
+  },
 ];
+
+/** Duration of the written file in seconds, read back with ffprobe. */
+async function fileSeconds(file: string): Promise<number | null> {
+  const res = await ffprobe(["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+  const s = Number(res.stdout.trim());
+  return res.code === 0 && Number.isFinite(s) ? s : null;
+}
 
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
@@ -91,7 +201,8 @@ async function main() {
       fails.push(`${s.name}: loudness could not be measured`);
       continue;
     }
-    const line = `${s.name}.m4a  integrated ${m.integratedLufs} LUFS, true peak ${m.truePeakDbtp} dBTP, short-term max ${m.shortTermMaxLufs} LUFS, momentary max ${m.momentaryMaxLufs} LUFS`;
+    const secs = await fileSeconds(file);
+    const line = `${s.name}.m4a  ${secs === null ? "duration unknown" : `${secs.toFixed(3)} s`}, integrated ${m.integratedLufs} LUFS, true peak ${m.truePeakDbtp} dBTP, short-term max ${m.shortTermMaxLufs} LUFS, momentary max ${m.momentaryMaxLufs} LUFS`;
     console.log(line);
     if (m.truePeakDbtp > AUDIO.peakCapDbtp) fails.push(`${s.name}: true peak ${m.truePeakDbtp} dBTP is over ${AUDIO.peakCapDbtp}`);
     if (m.shortTermMaxLufs > AUDIO.shortTermLimitLufs) fails.push(`${s.name}: short-term ${m.shortTermMaxLufs} LUFS is over ${AUDIO.shortTermLimitLufs}`);

@@ -403,6 +403,8 @@ stateDiagram-v2
 
 This single `usePlayerMachine` hook (implemented with a small reducer, no external state library needed) drives the `<Player>` component, used identically by Preview (Requirement 4.2), Recipient_View, and Judge_Demo (18.2). `Reduced_Motion` swaps the `transition` state's blood-drip/animated visuals for static or opacity-only equivalents (8.6) without changing the state graph.
 
+Requirement 41 adds a `ritual` scene between the greeting and the ending. The diagram above is the original graph; the current transitions are in "Rituals (Requirements 41 to 44)" at the end of this document.
+
 ## Wish and Dread Moods (Requirements 30 to 34)
 
 This section replaces the Cinematic Backdrop below (Requirement 29, retired). It also replaces the recipient-side Wish/Dread picker that the `thai` branch added in commit `c8e6542` (`MoodPicker`, the `choose` scene): the Sender picks the Mood, the Recipient never does (32.2). The pure `mood-machine.ts` reducer from that commit is kept and reused for the Unmasking.
@@ -712,7 +714,7 @@ All error states surface in English with a cause and a next step (22.5), via a s
 
 - **Unit tests (Vitest)**: pure-logic coverage for duration computation (6.1–6.3), text-layout clamping (3.5–3.7), loudness attenuation math (13.2–13.4), idempotency-key derivation (20.6), rate-limit bucket logic (20.7, 21.2–21.4), and the `Clock` abstraction (16.4). Media-pipeline unit tests run `ffprobe`/`ffmpeg` against small fixture files, including the `Loud_Fixture`.
 - **Integration tests**: `/api/cards` publish flow against the four Template/Upload Slot combinations (27.4); expiry enforcement with an overridden clock advanced past 7 days (27.9); `Cleanup_Job` deletion correctness; Brevo adapter against a sandboxed send (documented, not assumed) and the mock adapter path (27.8).
-- **End-to-end (Playwright)**: full anniversary scenario — bundled clips, personal text, dragged Overlay_Text, Jumpscare preview, publish, opening in a separate browser context, mobile viewport (375×812-class) typography/placement, scene order, untimed Final_Card, "Prank someone else", fresh playback on reopen (27.3). Runs on **Chromium and WebKit** at both a `Mobile_Viewport` (≥360 px wide) and a desktop viewport, per 27.2. Autoplay-block and media-load-failure paths are simulated by denying media load in the test harness (27.7).
+- **End-to-end (Playwright)**: full story scenario in `e2e/story.spec.ts` with the Congrats Dread video Template (was the anniversary scenario until 2026-12-01) — bundled clips, personal text, dragged Overlay_Text, Jumpscare preview, publish, opening in a separate browser context, mobile viewport (375×812-class) typography/placement, scene order including the Ritual, untimed Final_Card, "Prank someone else", fresh playback on reopen (27.3). Runs on **Chromium and WebKit** at both a `Mobile_Viewport` (≥360 px wide) and a desktop viewport, per 27.2. Autoplay-block and media-load-failure paths are simulated by denying media load in the test harness (27.7).
 - **Property-based tests are optional** (fast-check via Vitest). The Correctness Properties section below defines the properties; `tasks.md` implements them as optional sub-tasks marked `*`. The example-based unit, integration, and e2e tests above are the required baseline.
 
 ## Key Tradeoffs
@@ -844,14 +846,19 @@ flowchart TD
 
 - `templates/manifest.json` version 3: one entry per occasion and Mood with `kind: "video" | "card"`. Video entries keep `greeting` and `scare` clips. Card entries carry `card: { theme, durationMs, transitionMs }` and no file. `lib/templates.ts` stays the only reader and adds `templateFor(occasion, mood)`.
 - `cards` keeps the Slot columns. A card greeting stores `{ kind: "template", templateId }`, and the server takes its duration from the manifest (6.1).
-- Occasion IDs become `anniversary | birthday | christmas | halloween | congrats | custom`. The local and Supabase card rows are cleared in development.
+- Occasion IDs become `christmas | halloween | congrats | custom`. `anniversary` and `birthday` were removed on 2026-12-01 (35.1). The local and Supabase card rows are cleared in development.
+- Six Templates: `christmas-wish`, `christmas-dread`, `halloween-wish` and `halloween-dread` are `card`; `congrats-wish` and `congrats-dread` are `video`. Every card letter has `durationMs: 6000` (36.2).
 
 ### Player
 
 - The Player state machine gains the scenes `envelope`, `flyIn`, `card`, `burn`, `cardScare` and `darkLetter` next to `greeting`, `transition`, `jumpscare` and `final`. It stays one pure reducer shared by Preview, Recipient_View and Judge_Demo.
-- `AnimatedCard` renders a theme (`christmas`, `halloween`) from layered SVG and CSS: paper, decoration, falling particles and Overlay_Text. The Burn_Transform uses an SVG turbulence mask whose threshold grows over time, so the burn spreads in irregular patches with a glowing edge.
+- `AnimatedCard` renders a theme (`christmas`, `halloween`) from layered SVG and CSS: paper, decoration, falling particles and Overlay_Text. Each theme has Wish art and Dread art; the Halloween Dread card has its own Card_Jumpscare (a pumpkin-headed ghost) and dark letter. The Burn_Transform uses an SVG turbulence mask whose threshold grows over time, so the burn spreads in irregular patches with a glowing edge. Since Requirement 41 the Dread phases run after the Ritual in the order bleed, Card_Jumpscare, burn, dark letter (see "Rituals" below).
 - `CardFrame` wraps the video for the Card_Fly_In: a scale and translate from the envelope to the screen, with no tilt input.
 - Sound effects are short original files in `public/sfx/`, measured by the loud-fixture tooling and kept within the Peak_Cap and the Short_Term_Limit.
+
+### Dread Creator decoration (31.8 to 31.10)
+
+- `TypingCritters` measures the caret with a mirror element and drops one creature from just below the typed letter. The layer is `aria-hidden`, ignores the pointer and is not rendered under Reduced_Motion.
 
 ### Assets
 
@@ -861,8 +868,8 @@ flowchart TD
 
 ### Delivery order
 
-1. Christmas (card in both Moods) and Halloween (card in Wish, video in Dread), so both Template_Kinds and the fly-in can be tested.
-2. Anniversary, Birthday and Congrats video Templates.
+1. Christmas and Halloween (card in both Moods; Halloween Dread changed from video to card on 2026-12-01).
+2. Congrats video Templates in both Moods, which also cover the fly-in. (Anniversary and Birthday were dropped on 2026-12-01.)
 3. Landing banners for Christmas, Halloween and Congrats.
 
 ### Tradeoffs
@@ -872,3 +879,127 @@ flowchart TD
 | Animated card | Browser-drawn SVG and CSS | Pre-rendered video | Sharp at any size, small, the Sender's text burns with the paper |
 | Fly-in | Scale and translate, no tilt | Gyroscope or camera AR | No permission prompt, works on every device (team decision) |
 | Sound | On with the Open Letter tap | Start muted | Team decision 2026-12-01; mute stays visible |
+
+## Rituals (Requirements 41 to 44)
+
+Every Card gets one Ritual between the greeting and the ending. The Player stops, shows a small task for the occasion, and waits. Nothing plays while it waits. Wish turns the gesture into a warm Reward. Dread turns it into a Fake_Out, asks for a second gesture, and starts the scare inside that second gesture.
+
+### Flow
+
+```mermaid
+flowchart LR
+  S[Envelope] -->|Open Letter| G[Greeting: video or letter]
+  G --> R[Ritual: waits for the recipient]
+  R -->|Wish: gesture| W[Reward] --> F[Final card]
+  R -->|Dread: gesture 1| D[Fake-out]
+  D -->|gesture 2, scare starts inside it| X[Scare] --> F
+  G & R & D & X -.Skip.-> F
+```
+
+### Rituals per occasion
+
+`ritualFor(theme)` in `lib/rituals.ts` picks the Ritual_Kind. `custom` uses the `congrats` theme, so it gets the popper. The Ritual follows the occasion even when the Sender uploaded the clips (41.14).
+
+| Occasion | Ritual_Kind | Gesture (main control name) | Wish Reward (`RITUAL.rewardMs`) | Dread Fake_Out (`RITUAL.fakeoutMs`) | Dread second control, then the scare |
+|---|---|---|---|---|---|
+| Christmas | `unwrap` | Drag across the paper to tear it, or click, tap, Enter or Space ("Unwrap the gift") | Golden light spills out of the open gift | The box lid opens on darkness | "Look inside": the words bleed into the Ghost_Text, the Card_Jumpscare lunges, the paper burns black, the dark letter |
+| Halloween | `knock` | Knock `RITUAL.knocks` (3) times; each click, tap, Enter or Space is one knock ("Knock on the door") | A friendly ghost with a candy basket says "Trick or treat!" | The door creaks open on an empty hallway | "Close the door": the bleed, the pumpkin-headed ghost lunges, the burn, the dark letter |
+| Congrats, Something else | `popper` | Drag the string down, or click, tap, Enter or Space ("Pull the popper") | Confetti | The popper fizzles "pfft" and one streamer droops | "Pull it again": the Scare_Clip starts |
+
+Sound effects for the Ritual are `tear`, `knock`, `creak`, `pop`, `chime` and `fizzle`, next to the existing `open`, `whoosh`, `burn` and `sting`. Each is under 3 s and within the Peak_Cap and the Short_Term_Limit (41.16, 39.2), generated by `scripts/generate-sfx.ts` (`npm run sfx:generate`).
+
+### Timed_Duration
+
+```
+Wish:  greeting + RITUAL.rewardMs
+Dread: greeting + RITUAL.fakeoutMs + scare
+       scare = Scare_Clip + LIMITS.transitionAddedMs   (video Template or Upload)
+       scare = card.transitionMs                        (Animated_Card)
+```
+
+The time the Recipient takes to act is not counted. It is user-paced, and the Player shows a frozen frame or the resting letter with no media playing. Every Animated_Card letter is 6 s (`card.durationMs = 6000`), so the Christmas Dread card totals 6000 + 1500 + 6000 = 13.5 s.
+
+One helper, `lib/cards/duration.ts`, computes this sum. It is pure and has no `server-only` import, so the client can use it. It reads `LIMITS` from `lib/config.ts` and `ritualAddedMs(mood, ritual)` from `lib/rituals.ts`. Three callers use it, so their numbers always agree (41.18):
+
+| Caller | Use |
+|---|---|
+| `POST /api/cards` (`lib/cards/service.ts`) | Computes the total from manifest and `media_assets.durationMs` values and rejects anything over 30 s (6.1 to 6.3) |
+| Creator duration meter | Shows the same total while the Sender edits (4.6, 6.4) |
+| `npm run check:templates` (`lib/templates-check.ts`) | Fails a Template whose total is over 30 s (24.3) |
+
+### State machine changes
+
+`components/player/player-machine.ts` stays one pure reducer.
+
+- `Scene` gains `"ritual"`. `PlayerState` gains `ritual: RitualKind | null`, set by `playerStateFor(hasScare, kind = "video", ritual = null)`. With `ritual = null`, every existing transition and test is unchanged.
+- `cardFrom` becomes `"start" | "scare" | "afterRitual"`.
+- New event `LETTER_ENDED`: in scene `card` with `cardFrom: "start"` and a Ritual set, go to `ritual`. Otherwise it is ignored, and the card keeps running to `CARD_ENDED` as before.
+- New event `RITUAL_DONE` (scene `ritual` only): Wish goes to `final`; Dread video goes to `jumpscare`; Dread card goes to `card` with `cardFrom: "afterRitual"`, which runs the bleed, the Card_Jumpscare, the burn and the dark letter, then `CARD_ENDED`.
+- `GREETING_ENDED` with a Ritual set goes to `ritual` with `transitioning: false`.
+- `TRANSITION_START` is ignored when a Ritual is set, so the end of the greeting and the Ritual wait look the same in both Moods (41.3).
+- `SKIP` works from `ritual`. `CONTINUE` after a broken greeting goes to `ritual` when one is set.
+- `OPEN_AT_SCARE` (the Jumpscare preview) bypasses the Ritual, as before (41.15).
+- `RESET` keeps the Ritual. `scenePlaysMedia("ritual")` returns `null`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> sealed
+    sealed --> greeting: OPEN (video)
+    sealed --> card: OPEN (letter, cardFrom start)
+    greeting --> ritual: GREETING_ENDED
+    card --> ritual: LETTER_ENDED
+    ritual --> final: RITUAL_DONE (Wish)
+    ritual --> jumpscare: RITUAL_DONE (Dread video)
+    ritual --> card: RITUAL_DONE (Dread card, cardFrom afterRitual)
+    jumpscare --> final: SCARE_ENDED
+    card --> final: CARD_ENDED
+    ritual --> final: SKIP
+    sealed --> jumpscare: OPEN_AT_SCARE (video preview)
+    sealed --> card: OPEN_AT_SCARE (card preview, cardFrom scare)
+```
+
+### DOM contract
+
+Ritual components live in `components/player/rituals/`: one shell plus one component per Ritual_Kind. Props: `mood`, `reduced`, an optional `sfx(name)` and `onDone()`. Wish calls `onDone` from a timer after the Reward. Dread calls it synchronously inside the second control's click handler. Steps are `wait`, `reward`, `dud` and `again`. Tests rely on these hooks:
+
+| Hook | Element and rule |
+|---|---|
+| `data-testid="ritual"` | Root `<div class="ritual ritual-{kind}" data-ritual="{kind}" data-step="{step}">`. No mood attribute and no mood-dependent text before the first gesture (41.3) |
+| `data-testid="ritual-action"` | Main `<button type="button">`, focused on mount, at least 44 px, English name. A click, tap, Enter or Space counts once (41.7, 41.8) |
+| `data-testid="ritual-again"` | Dread second `<button type="button">` at step `again`, which takes focus (41.5) |
+| `data-testid="ritual-hint"` | `<p>` shown after `RITUAL.hintAfterMs` with no action, at steps `wait` and `again` (41.10) |
+| `role="status"` | Live region announcing progress, for example "Knock 2 of 3." (41.11) |
+
+The Ritual renders inside the Player stage, above the frozen video or the resting letter, and below the Player controls, so Mute and Skip to Message stay visible (41.12). Reduced motion keeps the same steps with opacity-only changes (41.13).
+
+### iOS and gestures
+
+- iOS Safari allows playback with sound only inside a user activation. The scare video was already unlocked in the Open Letter tap, and the Dread second control calls `onDone` synchronously, so the Player dispatches `RITUAL_DONE` and calls `play()` on the scare video inside the same click handler. No timer sits between the gesture and `play()`.
+- Drags use pointer events with `setPointerCapture` and `touch-action: none`. A drag completes on `pointerup` past `RITUAL.dragThresholdPx`, never on `pointermove`, because a move is not a user activation. A shorter drag springs back. A completed drag sets a flag so that the `click` the browser fires next is ignored and the gesture counts once (41.9).
+
+### Ghost_Text
+
+- `ghostTwin(text, theme, recipientName)` in `lib/cards/ghost.ts`, with `GhostTheme = "christmas" | "halloween" | "congrats"`.
+- Rule-based and pure: no AI, no network and no randomness, so the same input always gives the same line. It keeps the recipient name, is never empty, and is at most `TEXT_LIMITS.openingText` characters (42.1 to 42.4).
+- It is derived when needed from the stored opening text, theme and recipient name. There is no column and no migration (42.8).
+- Shown only in the Dread Creator, under the opening text, and in Dread Animated_Card playback, in the bleed and on the dark letter. The Envelope, the email, the page title and the Link_Preview_Image never receive it, and Wish cards never compute it (42.5 to 42.7).
+
+### Hold_To_Seal and the haunted Dread Creator
+
+- Pointer down on "Seal & publish" starts a `CREATOR.holdToSealMs` hold. A ring around the button fills from wax color to blood red. Releasing early empties the ring and shows "Keep holding to seal". A second click within 3 s of that message publishes. Enter or Space publishes at once. The accessible name stays "Seal & publish" in every state (43.1 to 43.5).
+- The rest of the costume is decorative: a spider cursor (the Overlay_Text drag handle keeps its grab cursor), ink that bleeds from the focused field, and a cracked-phone frame around the Preview. All are hidden from assistive technology and none changes the Video_Frame. Errors use the Dread voice and still name the cause and the next step. No horizontal scroll at 360 px. Under reduced motion the cursor, ink and frame stay static, and the ring still shows progress (43.6 to 43.11).
+- The Wish Creator does not change (43.12).
+
+### The judges' letter (`/demo`)
+
+`/demo` plays the Christmas Dread Animated_Card addressed "For the Kiroween judges" from "the Wish & Dread team". The opening text is "Merry Kiroween, judges!" and the final message is a sincere thank-you. It uses the Christmas Theme_Envelope with twist-free wording, runs the unwrap Ritual, creates no Card row, ignores the Expiry_Time and is controlled only by `DEMO_ENABLED` (Requirement 44). It replaces the sample greeting in the Judge demo flow above (18.2).
+
+### Tradeoffs
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Where the Ritual sits | After the greeting, before the ending | Replace Open Letter with the Ritual | Open Letter stays the one identical, twist-free tap that turns sound on and unlocks both clips (8.3, 39.1). After the greeting, the Recipient already trusts the card, and the Dread second gesture gives the scare its own user activation |
+| When the scare starts | Inside the second gesture's handler | A timer after the Fake_Out | iOS blocks playback with sound outside a user activation; the Recipient also causes the scare, which is the joke |
+| Ritual time in the Timed_Duration | Only the fixed Reward or Fake_Out | An estimate of the Recipient's wait | The wait is user-paced and nothing plays, so the 30 s budget (6.2) still measures what the Recipient watches |
+| Halloween Dread | Animated_Card with a pumpkin-headed ghost and a dark letter | A new dark video pair | Matches the Halloween Wish letter, so the twin reads as the same letter turning; no new video to make, measure and license; the bleed can show the Ghost_Text |
+| Ghost_Text | Rule-based twin, derived on demand | An editable Ghost_Text column | No migration, no extra field for the Sender, deterministic tests, and no Sender text that could reach the Envelope or the email. Cost: the Sender cannot reword it |

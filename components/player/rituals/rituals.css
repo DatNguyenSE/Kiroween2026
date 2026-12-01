@@ -1,0 +1,341 @@
+/* Rituals (Requirement 41). The overlay sits inside the Player stage, above the frozen video or the resting
+   letter (stage text is z-index 5, the animated card stays inside its own isolated layer). The Player
+   controls live outside the stage, so Mute and Skip stay visible. No flashing; reduced motion keeps only
+   opacity changes. Nothing here depends on the mood. */
+
+.ritual {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px 16px 64px;
+  overflow: hidden;
+  color: var(--bone, #fff7e6);
+  /* A soft scrim so the controls read on any frame of video. */
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%);
+  animation: ritual-in 0.45s ease both;
+}
+@keyframes ritual-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ritual-visual {
+  position: relative;
+  width: min(72%, 260px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.ritual-controls {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+/* The same neutral look in both moods. */
+.ritual-btn {
+  min-height: 48px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  background: var(--bone, #fff7e6);
+  color: var(--ink, #2b1a14);
+  border-color: rgba(43, 26, 20, 0.35);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ritual-btn:hover:not([aria-disabled="true"]) {
+  background: #ffffff;
+}
+.ritual-btn:focus-visible {
+  outline: 3px solid var(--focus, #ffcf4a);
+  outline-offset: 3px;
+}
+.ritual-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Drag rituals: only the control blocks scrolling, and it follows the pointer along one axis. */
+.ritual-drag-down .ritual-action,
+.ritual-drag-right .ritual-action {
+  touch-action: none;
+  cursor: grab;
+}
+.ritual-drag-down .ritual-action {
+  transform: translate3d(0, var(--ritual-pull, 0px), 0);
+}
+.ritual-drag-right .ritual-action {
+  transform: translate3d(var(--ritual-pull, 0px), 0, 0);
+}
+.ritual-dragging .ritual-action {
+  cursor: grabbing;
+  transition: opacity 0.3s ease;
+}
+
+.ritual-hint {
+  margin: 0;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--bone, #fff7e6);
+  background: rgba(0, 0, 0, 0.62);
+  animation: ritual-in 0.6s ease both;
+}
+
+/* Reduced motion: same steps, opacity only. */
+.ritual-reduced .ritual-action,
+.ritual-reduced .ritual-visual * {
+  transform: none !important;
+  animation: none !important;
+}
+.ritual-reduced .ritual-btn {
+  transition: opacity 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ritual,
+  .ritual-hint {
+    animation: none;
+  }
+  .ritual-action,
+  .ritual-visual * {
+    transform: none !important;
+    animation: none !important;
+  }
+  .ritual[data-step="reward"] .rv-door,
+  .ritual[data-step="dud"] .rv-door,
+  .ritual[data-step="again"] .rv-door {
+    opacity: 0;
+  }
+}
+
+/* ---------- Stub visuals. Tasks 9 to 11 replace these; keep the hooks above. ---------- */
+
+.rv {
+  position: absolute;
+  inset: 0;
+  transition: opacity 0.5s ease;
+}
+
+/* Unwrap: a wrapped box. The paper slides off with the drag. */
+.rv-gift-box {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 38%;
+  bottom: 8%;
+  border-radius: 6px;
+  background: #6b3a1f;
+}
+.rv-gift-lid {
+  position: absolute;
+  left: 11%;
+  right: 11%;
+  top: 28%;
+  height: 14%;
+  border-radius: 6px;
+  background: #8a4a26;
+  transform-origin: 0 100%;
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s ease;
+}
+.rv-gift-paper {
+  position: absolute;
+  left: 11%;
+  right: 11%;
+  top: 28%;
+  bottom: 8%;
+  border-radius: 6px;
+  background: repeating-linear-gradient(45deg, #b8232f 0 14px, #d8434f 14px 28px);
+  box-shadow: inset 0 0 0 6px #f1c232;
+  transform: translate3d(calc(var(--ritual-drag, 0) * 30%), 0, 0) rotate(calc(var(--ritual-drag, 0) * 6deg));
+  transition:
+    opacity 0.5s ease,
+    transform 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ritual-dragging .rv-gift-paper {
+  transition: opacity 0.5s ease;
+}
+.ritual-reduced .rv-gift-paper {
+  opacity: calc(1 - var(--ritual-drag, 0) * 0.6);
+}
+.ritual[data-step="reward"] .rv-gift-paper,
+.ritual[data-step="dud"] .rv-gift-paper,
+.ritual[data-step="again"] .rv-gift-paper {
+  opacity: 0;
+}
+.ritual[data-step="dud"] .rv-gift-lid,
+.ritual[data-step="again"] .rv-gift-lid,
+.ritual[data-step="reward"] .rv-gift-lid {
+  transform: rotate(-24deg);
+}
+.rv-glow {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 214, 102, 0.95), rgba(255, 214, 102, 0) 65%);
+}
+.rv-dark {
+  left: 16%;
+  right: 16%;
+  top: 38%;
+  bottom: 8%;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 20%, #000 40%, #1a0c0a 100%);
+}
+
+/* Knock: a door in a frame. It opens at the end. */
+.rv-door-frame {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 4%;
+  bottom: 4%;
+  border-radius: 40% 40% 4px 4px / 18% 18% 4px 4px;
+  background: #0c0806;
+  box-shadow: 0 0 0 6px #3a2618;
+  overflow: hidden;
+}
+.rv-door {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #5a3a22, #6e4a2c 50%, #5a3a22);
+  transform-origin: 0 50%;
+  transition:
+    opacity 0.6s ease,
+    transform 0.8s ease;
+}
+.rv-door::after {
+  content: "";
+  position: absolute;
+  right: 14%;
+  top: 52%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #d9b45a;
+}
+.ritual[data-step="reward"] .rv-door,
+.ritual[data-step="dud"] .rv-door,
+.ritual[data-step="again"] .rv-door {
+  transform: perspective(400px) rotateY(-70deg);
+}
+.ritual-reduced[data-step="reward"] .rv-door,
+.ritual-reduced[data-step="dud"] .rv-door,
+.ritual-reduced[data-step="again"] .rv-door {
+  opacity: 0;
+}
+.rv-knocks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.rv-knocks i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 247, 230, 0.8);
+}
+.rv-knocks i.on {
+  background: rgba(255, 247, 230, 0.9);
+}
+.rv-ghost {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #2b1a14;
+  text-align: center;
+}
+.rv-ghost::before {
+  content: "";
+  width: 46%;
+  aspect-ratio: 3 / 4;
+  border-radius: 50% 50% 12% 12%;
+  background: #fffdf7;
+}
+.rv-ghost span {
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #ffd98a;
+}
+.rv-hall {
+  background: linear-gradient(180deg, #050303, #140b08 70%, #2a1810);
+}
+
+/* Popper: a cone with a string. The string stretches with the pull. */
+.rv-cone {
+  position: absolute;
+  left: 35%;
+  right: 35%;
+  top: 6%;
+  height: 46%;
+  background: linear-gradient(90deg, #2f6fb5, #4a8fd6 50%, #2f6fb5);
+  /* Wide mouth on top, the tip and its string below. */
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.rv-string {
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 52%;
+  width: 2px;
+  height: calc(20% + var(--ritual-drag, 0) * 20%);
+  background: rgba(255, 247, 230, 0.9);
+  transition: height 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ritual-dragging .rv-string {
+  transition: none;
+}
+.rv-confetti i {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: rv-fall 2.2s ease-in both;
+}
+@keyframes rv-fall {
+  from {
+    transform: translate3d(0, -40%, 0) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, 160%, 0) rotate(240deg);
+    opacity: 0.85;
+  }
+}
+/* One streamer droops over the rim of the cone. */
+.rv-streamer {
+  left: 33%;
+  top: 4%;
+  width: 6px;
+  height: 30%;
+  border-radius: 3px;
+  background: #f1c232;
+}
