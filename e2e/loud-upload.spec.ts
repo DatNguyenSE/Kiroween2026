@@ -6,7 +6,7 @@ import { fillBasics, openAsRecipient, publish, uploadSlot, waitReady } from "./h
 // Scenario 4 (Req 27.6): the deliberately loud upload is turned down, and
 // preview and recipient play the same processed file.
 test("loud upload is attenuated; preview and recipient use the same processed media", async ({ page, browser }, info) => {
-  await fillBasics(page, { recipient: "Lee", occasion: "job-offer", sender: "Kim" });
+  await fillBasics(page, { recipient: "Lee", occasion: "congrats", sender: "Kim" });
   const statusResponse = page.waitForResponse((r) => r.url().endsWith("/api/uploads/complete") && r.status() === 200, { timeout: 90_000 });
   await uploadSlot(page, "scare", "loud-scare.mp4");
   const body = await (await statusResponse).json();

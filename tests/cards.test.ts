@@ -5,7 +5,7 @@ import { cards, mediaAssets } from "@/db/schema";
 import { lookupCard, publishCard, toPlayable } from "@/lib/cards/service";
 import { isWellFormedToken, newCardToken } from "@/lib/cards/token";
 import { AppError } from "@/lib/errors";
-import { cardBody, setClock, uploadFixture, withTempStorage } from "./helpers";
+import { cardBody, setClock, uploadFixture, wishTemplateSlot, withTempStorage } from "./helpers";
 
 const store = withTempStorage();
 afterEach(() => setClock(null));
@@ -31,19 +31,20 @@ describe("tokens (Req 15.1)", () => {
 
 describe("moods (Req 31.5, 31.6, 32.3)", () => {
   it("a Wish card stores no jumpscare and times the greeting alone", async () => {
-    const { manifest } = await import("@/lib/templates");
-    const r = await publishCard(cardBody({ mood: "wish", scare: undefined }), "m1");
+    const { templateFor } = await import("@/lib/templates");
+    const r = await publishCard(cardBody({ mood: "wish", greeting: wishTemplateSlot, scare: undefined }), "m1");
     const l = await lookupCard(r.token);
     if (l.state !== "ok") throw new Error("card not found");
     expect(l.card.mood).toBe("wish");
     expect(l.card.scareSlot).toBeNull();
-    expect(l.card.timedDurationMs).toBe(manifest.templates[0].greeting.durationMs);
+    const wt = templateFor("anniversary", "wish");
+    expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs : -1);
     const p = await toPlayable(l.card);
     expect(p.mood).toBe("wish");
     expect(p.scare).toBeNull();
   });
   it("a Wish card that carries a jumpscare is refused", async () => {
-    const e = await expectAppError(publishCard(cardBody({ mood: "wish" }), "m1"), "invalid_input");
+    const e = await expectAppError(publishCard(cardBody({ mood: "wish", greeting: wishTemplateSlot }), "m1"), "invalid_input");
     expect((e.extra as { fields: Record<string, string> }).fields.scare).toMatch(/Wish card has no jumpscare/);
   });
   it("a Dread card still needs its jumpscare", async () => {
@@ -57,6 +58,31 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
   });
 });
 
+describe("occasion templates (Req 35, 36)", () => {
+  const card = { kind: "template", templateId: "christmas-dread" };
+  it("a Dread animated card times the letter plus the burn and scare, and plays as a card", async () => {
+    const r = await publishCard(cardBody({ occasion: "christmas", greeting: card, scare: card }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.timedDurationMs).toBe(8000 + 6000);
+    const p = await toPlayable(l.card);
+    expect(p).toMatchObject({ kind: "card", cardTheme: "christmas", theme: "christmas" });
+    expect(p.greeting.src).toBe("");
+  });
+  it("an animated card cannot be mixed with an uploaded clip", async () => {
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    await expectAppError(publishCard(cardBody({ occasion: "christmas", greeting: card, scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1"), "card_mix");
+  });
+  it("a Template of the other mood is refused", async () => {
+    await expectAppError(publishCard(cardBody({ greeting: { kind: "template", templateId: "christmas-wish" } }), "t1"), "wrong_mood");
+  });
+  it("a custom occasion plays in the Congrats look", async () => {
+    const r = await publishCard(cardBody({ occasion: "custom", customOccasion: "first marathon" }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect((await toPlayable(l.card)).theme).toBe("congrats");
+  });
+});
 describe("publishing (Req 6, 7)", () => {
   it("publishes a template card that expires exactly 7 days later", async () => {
     setClock("2026-11-01T10:00:00.000Z");
@@ -107,8 +133,8 @@ describe("publishing (Req 6, 7)", () => {
       const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4") : null;
       const r = await publishCard(
         cardBody({
-          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "classic" },
-          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "classic" },
+          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "anniversary-dread" },
+          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "anniversary-dread" },
         }),
         "combo",
       );

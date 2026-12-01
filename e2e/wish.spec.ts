@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openAsRecipient, openLetter, publish, waitScene } from "./helpers";
+import { fillBasics, goToStep, openAsRecipient, openLetter, publish, waitScene } from "./helpers";
 
 // Requirements 31 and 32: a Wish card has one clip, no jumpscare, and its own onward action.
 test("a Wish card has no jumpscare from creator to final card", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await fillBasics(page, { recipient: "Mia", occasion: "birthday", sender: "Leo", mood: "wish" });
   await expect(page.getByTestId("creator")).toHaveAttribute("data-mood", "wish");
+  await expect(page.getByTestId("final-text")).not.toHaveValue(/scare|fright/i);
+  await goToStep(page, "clips");
   await expect(page.getByTestId("slot-greeting")).toBeVisible();
   await expect(page.getByTestId("slot-scare")).toHaveCount(0);
+  await goToStep(page, "seal");
   await expect(page.getByTestId("preview-jumpscare")).toHaveCount(0);
-  await expect(page.getByTestId("final-text")).not.toHaveValue(/scare|fright/i);
   const link = await publish(page);
 
   const { ctx, r } = await openAsRecipient(browser, page, link);
@@ -34,8 +36,8 @@ test("the server refuses a Wish card that carries a jumpscare (31.6)", async ({ 
       occasion: "birthday",
       openingText: "Hi",
       finalMessage: "Hello",
-      greeting: { kind: "template", templateId: "classic" },
-      scare: { kind: "template", templateId: "classic" },
+      greeting: { kind: "template", templateId: "birthday-wish" },
+      scare: { kind: "template", templateId: "birthday-dread" },
     },
   });
   expect(res.status()).toBe(400);

@@ -16,7 +16,8 @@ export function setClock(iso: string | null) {
   else delete process.env.CLOCK_OVERRIDE_ISO;
 }
 
-export const templateSlot = { kind: "template", templateId: "classic" };
+export const templateSlot = { kind: "template", templateId: "anniversary-dread" };
+export const wishTemplateSlot = { kind: "template", templateId: "anniversary-wish" };
 
 let n = 0;
 export function cardBody(over: Record<string, unknown> = {}) {

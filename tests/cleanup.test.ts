@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { cards, mediaAssets } from "@/db/schema";
 import { lookupCard, publishCard } from "@/lib/cards/service";
 import { runCleanup } from "@/lib/cleanup";
-import { manifest } from "@/lib/templates";
+import { videoClips } from "@/lib/templates";
 import { cardBody, setClock, uploadFixture, withTempStorage } from "./helpers";
 
 const store = withTempStorage();
@@ -36,10 +36,7 @@ describe("expiry and cleanup (Req 16, 17)", () => {
     expect(purged.status).toBe("purged");
     expect([purged.recipientName, purged.finalMessage, purged.openingText, purged.senderDisplayName, purged.greetingSlot]).toEqual([null, null, null, null, null]);
     expect(purged.publishedAt).toBeInstanceOf(Date);
-    for (const t of manifest.templates) {
-      expect(fs.existsSync(path.join(process.cwd(), t.greeting.file))).toBe(true);
-      expect(fs.existsSync(path.join(process.cwd(), t.scare.file))).toBe(true);
-    }
+    for (const { clip } of videoClips()) expect(fs.existsSync(path.join(process.cwd(), clip.file))).toBe(true);
   });
 
   it("deletes abandoned uploads after 24 hours", async () => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openLetter, openAsRecipient, publish, videoState, waitScene } from "./helpers";
+import { fillBasics, goToStep, openLetter, openAsRecipient, publish, videoState, waitScene } from "./helpers";
 
 // Scenario 1 (Req 27.3): anniversary card with the bundled clips.
 test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fresh", async ({ page, browser }, info) => {
@@ -8,6 +8,7 @@ test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fre
   await page.getByTestId("final-text").fill("Five years of you. Sorry for the scare. I love you more every day.");
 
   // Drag the overlay down and to the left, then nudge with the keyboard.
+  await goToStep(page, "style");
   await page.getByTestId("style-custom").click();
   const overlay = page.getByTestId("editor-overlay");
   await overlay.scrollIntoViewIfNeeded();
@@ -42,6 +43,7 @@ test("anniversary card: edit, drag, preview, publish, open elsewhere, reopen fre
   page.on("request", (r) => {
     if (r.url().includes("/email")) emailCalls++;
   });
+  await goToStep(page, "seal");
   await page.getByTestId("preview-jumpscare").click();
   await page.getByTestId("open-letter").click();
   await waitScene(page, "jumpscare", 10_000);

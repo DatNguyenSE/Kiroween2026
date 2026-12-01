@@ -586,6 +586,118 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 | 18.2 | Judge_Demo plays a Dread Template |
 | 29 | Retired; no backdrop video |
 
+### Requirements 35 to 40: Occasion themes, animated cards and the card fly-in (added 2026-12-01)
+
+Each occasion now has its own look in both moods. There are five occasions. Each has one Wish Template and one Dread Template. A Template is either a video pair or an animated card drawn in the browser. These requirements replace Requirement 34 and change the sound and gore rules (Requirement 39). Christmas and Halloween are built first so the team can test both Template kinds.
+
+#### Glossary additions
+
+- **Occasion_Theme**: One of `anniversary`, `birthday`, `christmas`, `halloween`, `congrats`. `custom` uses the `congrats` theme. Congrats celebrates any new achievement in a cheerful way, not only a graduation.
+- **Template_Kind**: `video` (a Greeting_Clip, plus a Scare_Clip in Dread) or `card` (an Animated_Card).
+- **Animated_Card**: A letter on cream or white paper with occasion decoration, animated in the browser with the Sender's opening text. It has no video file.
+- **Burn_Transform**: In a Dread Animated_Card, the opening text bleeds, then the paper burns in spreading patches with glowing edges until it is black, then a dark version of the letter appears.
+- **Card_Jumpscare**: A stylized face or ghost that lunges toward the screen with a sound, about 1 second long, inside the Burn_Transform.
+- **Card_Fly_In**: For a video Template, the card rises out of the opened envelope and flies toward the screen until it fills the view, then the video plays inside the card frame.
+- **Theme_Envelope**: The sealed envelope drawn for one Occasion_Theme. The Wish and Dread Templates of an occasion share it.
+- **Envelope_Hint**: A subtle invitation to open: the envelope wiggles once, the seal glints once, and a short line reads "Break the seal to open".
+
+### Requirement 35: Occasion themes
+
+**User Story:** As a Sender, I want each occasion to look like itself in both moods, so that a Christmas card feels like Christmas and its dark side feels like a dark Christmas.
+
+#### Acceptance Criteria
+
+1. THE Creator SHALL offer the occasions Anniversary, Birthday, Christmas, Halloween, Congrats and Something else (custom), and SHALL no longer offer Graduation, Ceremony or Job offer.
+2. THE App SHALL ship, for every Occasion_Theme, one Wish Template and one Dread Template, ten Templates in total.
+3. WHEN the Sender selects an occasion, THE Creator SHALL select that occasion's Template for the current Mood. For a video Template the Sender MAY replace each clip with an Upload, as in 2.2. For an Animated_Card Template the card is one piece: the Sender keeps the card or replaces it with uploaded clips (the greeting in Wish, both clips in Dread).
+4. THE App SHALL use these Template_Kinds:
+
+| Occasion | Wish | Dread |
+|---|---|---|
+| Anniversary | video | video |
+| Birthday | video | video |
+| Christmas | card | card |
+| Halloween | card (cute: smiling pumpkins, small friendly ghosts) | video (dark, gloomy, shadows) |
+| Congrats | video (confetti, cheerful) | video |
+
+5. THE Creator SHALL fill default opening text and final message for each occasion in the voice of the Mood.
+6. THE Template_Manifest SHALL record, for every Template, the occasion, Mood, Template_Kind, label, durations, license and source.
+
+### Requirement 36: Animated card Templates
+
+**User Story:** As a Recipient, I want a card that comes alive on screen, so that it feels like a real letter even without a video.
+
+#### Acceptance Criteria
+
+1. WHEN an Animated_Card plays, THE Player SHALL draw the letter on cream or white paper with the occasion decoration (for example falling snow and a fir tree for Christmas, cute pumpkins and ghosts for Halloween Wish) and the Overlay_Text in the Sender's style.
+2. THE Template_Manifest SHALL give each Animated_Card a fixed duration, and THE App SHALL count it as the Greeting_Clip duration in the Timed_Duration.
+3. WHEN a Dread Animated_Card plays, THE Player SHALL start with the same letter as the Wish card of that occasion, then run the Burn_Transform, the Card_Jumpscare and the dark letter, and then show the Final_Card.
+4. THE Burn_Transform SHALL make the text bleed, then spread the burn across the paper in irregular patches with glowing edges, until the whole letter is black, and THE Player SHALL keep the mood dark and ominous afterward.
+5. THE Player SHALL count the Burn_Transform, the Card_Jumpscare and the dark letter as transition time in the Timed_Duration.
+6. WHERE Reduced_Motion is active, THE Player SHALL replace the burn spread and the lunge with opacity-only changes and a static image of the Card_Jumpscare.
+7. THE Player SHALL render Animated_Cards with the same Player in Preview, Recipient_View and Judge_Demo (4.2).
+
+### Requirement 37: Video Templates and the card fly-in
+
+**User Story:** As a Recipient, I want the video to arrive like a card coming out of the envelope, so that it feels like a gift and not a link.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient opens a Card whose greeting is a video (a video Template or an Upload), THE Player SHALL run the Card_Fly_In and then play the Greeting_Clip inside the card frame with Overlay_Text.
+2. THE Card_Fly_In SHALL not follow device tilt and SHALL not use the camera.
+3. THE Dread video Templates SHALL pair a bright Greeting_Clip and a dark Scare_Clip of the same scene, joined by a designed transition.
+4. THE video Templates SHALL be made by the team from original illustrations with layered motion (parallax, particles, light), with no visible artifacts typical of AI video, and SHALL be recorded in the asset attributions.
+5. THE Player SHALL keep Overlay_Text placement as fractions of the Video_Frame inside the card frame (3.5, 3.6).
+
+### Requirement 38: Theme envelope and opening
+
+**User Story:** As a Recipient, I want a lovely envelope that invites me to open it, so that I open it without guessing what is inside.
+
+#### Acceptance Criteria
+
+1. THE Recipient_View SHALL show the Theme_Envelope of the Card's occasion, identical for the Wish and Dread Templates of that occasion, with twist-free wording (8.2, 32.1).
+2. THE Recipient_View SHALL show the Envelope_Hint once after the envelope appears, with no flashing.
+3. WHEN the Recipient opens an Animated_Card, THE Recipient_View SHALL raise the letter out of the envelope, lay the envelope down behind it, and start the card.
+4. WHEN the Recipient opens a video Card, THE Recipient_View SHALL open the envelope and run the Card_Fly_In.
+5. THE Link_Preview_Image stays one Envelope for all Cards (Requirement 33).
+
+### Requirement 39: Sound and gore rules (changed 2026-12-01)
+
+**User Story:** As a team, we want the scare to have sound from the first tap and allow some blood, so that the costume lands.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient activates Open Letter, THE Player SHALL turn sound on as part of that gesture, and SHALL keep a mute control visible for the rest of playback.
+2. THE Player SHALL play short sound effects at the envelope opening, the Burn_Transform, the Card_Jumpscare and the video transition, within the Peak_Cap and the Short_Term_Limit.
+3. THE Dread Templates MAY show stylized blood (drips, splatter, writing in blood) and SHALL show no open wounds, organs or dismemberment.
+4. THE App SHALL keep the no-flashing rule: no more than three flashes in any one-second period (5.7).
+
+### Requirement 40: Landing page banners per occasion
+
+**User Story:** As a visitor, I want the examples to show every occasion, so that I see what each card looks like in both moods.
+
+#### Acceptance Criteria
+
+1. THE landing page SHALL show five occasion banners: Anniversary as one wide banner, then Birthday, Christmas, Halloween and Congrats in two rows of two.
+2. THE Anniversary and Birthday banners SHALL keep their current Wish and Dread pictures and their nightfall transform.
+3. THE Christmas, Halloween and Congrats banners SHALL each have a new Wish picture and a Dread twin with the same composition, and SHALL use the same nightfall transform.
+4. THE occasion chips SHALL list the five occasions and Something else.
+
+#### Criteria changed by Requirements 35 to 40
+
+| Criterion | Change |
+|---|---|
+| 1.2 | Occasions are those in 35.1 |
+| 2.4, 34.1 | One Template per Occasion_Theme and Mood (35.2); Requirement 34 is replaced |
+| 5.8, 34.5 | Stylized blood is allowed (39.3) |
+| 8.3 | Unchanged: no media before Open Letter |
+| 9.1, 32.8 | Sound turns on with the Open Letter tap (39.1); Sound On is no longer needed, mute stays |
+| 8.1, 32.1 | The sealed screen is the Theme_Envelope (38.1) |
+| 24.3 | The manifest check also verifies Template_Kind, Animated_Card durations and the occasion mapping |
+| Product rule "Sound starts off" | Replaced by 39.1 |
+| Product rule "no gore" | Replaced by 39.3 |
+
+Existing Cards with removed occasions are deleted; the App is in development (team decision 2026-12-01).
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |
@@ -628,3 +740,4 @@ Limit values in A1 to A3, A5, and A10 are placeholders until verified against cu
 | Platform and docs | 23, 25, 26, 28 | 27.1, 27.2 |
 | Cinematic backdrop (retired) | 29 | `e2e/backdrop.spec.ts`, `tests/backdrop-machine.test.ts` |
 | Wish and Dread moods | 30, 31, 32, 33, 34 | Task 15 checks in `tasks.md` |
+| Occasion themes, animated cards, card fly-in | 35 to 40 | Task 16 checks |

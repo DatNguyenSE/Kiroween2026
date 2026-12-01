@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { cards } from "@/db/schema";
 import { isDemoEnabled } from "@/lib/config";
 import { demoCard } from "@/lib/demo";
-import { manifest } from "@/lib/templates";
+import { templateFor } from "@/lib/templates";
 
 beforeEach(() => {
   delete process.env.DEMO_ENABLED;
@@ -27,8 +27,10 @@ describe("judge demo (Req 18)", () => {
     const db = await getDb();
     const before = (await db.select().from(cards)).length;
     const d = demoCard();
-    expect(d.greeting.src).toBe(manifest.templates[0].greeting.src);
-    expect(d.scare!.src).toBe(manifest.templates[0].scare.src);
+    const t = templateFor("anniversary", "dread");
+    if (t.kind !== "video") throw new Error("expected a video template");
+    expect(d.greeting.src).toBe(t.greeting.src);
+    expect(d.scare!.src).toBe(t.scare!.src);
     expect(d.finalMessage).toMatch(/love you/);
     expect((await db.select().from(cards)).length).toBe(before);
   });

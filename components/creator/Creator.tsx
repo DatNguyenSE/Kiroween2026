@@ -2,21 +2,24 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { scareGainDb } from "@/lib/audio-rules";
-import { AUTO_STYLES, suggestText } from "@/lib/cards/defaults";
+import { AUTO_STYLES, CARD_AUTO_OVERLAY, suggestText } from "@/lib/cards/defaults";
 import { OCCASIONS, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
 import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
-import type { TemplateEntry } from "@/lib/templates";
+import { templateFor, themeOf, type TemplateEntry } from "@/lib/templates";
+import { OccasionIcon } from "../landing/art";
+import { AnimatedCard } from "../player/AnimatedCard";
 import { FinalCard } from "../player/FinalCard";
 import { Player } from "../player/Player";
 import { StageText } from "../player/StageText";
 import { useFrame } from "../player/useFrame";
 import { SharePanel } from "./SharePanel";
+import { GhostCarrier } from "./GhostCarrier";
 import { emptySlot, SlotPicker, type SlotState } from "./SlotPicker";
 import { StyleControls } from "./StyleControls";
+import { TypingCritters } from "./TypingCritters";
 import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
 
 interface Props {
-  template: TemplateEntry;
   /** Wish: one greeting clip, no jumpscare. Dread: greeting and jumpscare (Requirement 31). */
   mood: Mood;
   /** Pre-selected from a home page occasion chip. */
@@ -37,16 +40,54 @@ const COPY: Record<Mood, { finalLabel: string; clipsHelp: string; greetingTitle:
   },
 };
 
-type FieldErrors = Partial<Record<"recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare", string>>;
+type FieldName = "recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare";
+type FieldErrors = Partial<Record<FieldName, string>>;
+
+/**
+ * The Creator runs as five steps, one decision per screen. They open in order: a step unlocks once every
+ * step before it is complete, and Back is always allowed. All state lives in the Creator, so moving between
+ * steps never loses text, styling or an upload in progress.
+ */
+type StepId = "who" | "words" | "clips" | "style" | "seal";
+const STEPS: StepId[] = ["who", "words", "clips", "style", "seal"];
+const STEP_COPY: Record<Mood, { label: string; title: string }[]> = {
+  wish: [
+    { label: "Who it's for", title: "Who is it for?" },
+    { label: "Your words", title: "What do you want to say?" },
+    { label: "The clip", title: "Pick your clip" },
+    { label: "Style", title: "Make it look right" },
+    { label: "Preview & seal", title: "Preview and seal" },
+  ],
+  dread: [
+    { label: "The victim", title: "Who is the victim?" },
+    { label: "Sweet words", title: "Say something sweet" },
+    { label: "The scare", title: "Hide the scare" },
+    { label: "Dress it up", title: "Dress it up" },
+    { label: "Rehearse & seal", title: "Rehearse and seal" },
+  ],
+};
+/** Where each field lives, so a failed publish can open the step that needs attention. */
+const FIELD_STEP: Record<FieldName, StepId> = {
+  recipientName: "who",
+  customOccasion: "who",
+  openingText: "words",
+  finalMessage: "words",
+  senderName: "words",
+  greeting: "clips",
+  scare: "clips",
+};
 
 const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, "");
 
-export function Creator({ template, mood, initialOccasion }: Props) {
+export function Creator({ mood, initialOccasion }: Props) {
   const auto = AUTO_STYLES[mood];
   const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
   const copy = COPY[mood];
   const [recipientName, setRecipientName] = useState("");
-  const [occasion, setOccasion] = useState<OccasionId>(initialOccasion ?? "birthday");
+  const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "birthday");
+  // Each occasion brings its own Template in this mood (35.3).
+  const template: TemplateEntry = templateFor(occasion, mood);
+  const isCard = template.kind === "card";
   const [customOccasion, setCustomOccasion] = useState("");
   const [openingDraft, setOpeningText] = useState("");
   const [finalDraft, setFinalMessage] = useState("");
@@ -56,12 +97,18 @@ export function Creator({ template, mood, initialOccasion }: Props) {
   const [slots, setSlots] = useState<Record<Slot, SlotState>>({ greeting: emptySlot(), scare: emptySlot() });
   const [styleMode, setStyleMode] = useState<"auto" | "custom">("auto");
   const [overlayStyle, setOverlayStyle] = useState<TextStyle>(auto.overlay);
+  const [overlayMoved, setOverlayMoved] = useState(false);
   const [finalStyle, setFinalStyle] = useState<TextStyle>(auto.final);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [preview, setPreview] = useState<null | "full" | "jumpscare">(null);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{ token: string; path: string; expiryAt: string; anonymous: boolean } | null>(null);
+  const [step, setStep] = useState<StepId>("who");
+  const [visited, setVisited] = useState<ReadonlySet<StepId>>(() => new Set<StepId>(["who"]));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const stepMoved = useRef(false);
 
   const requestId = useRef(newRequestId());
   const [hydrated, setHydrated] = useState(false);
@@ -154,16 +201,28 @@ export function Creator({ template, mood, initialOccasion }: Props) {
     else if (files.current[slot]) void runUpload(slot, files.current[slot]!);
   };
 
+  /** What the built-in choice of a slot is called and how long it runs. */
+  const builtIn = (slot: Slot): { label: string; durationMs: number } => {
+    if (template.kind === "card") {
+      return slot === "greeting"
+        ? { label: template.card.label, durationMs: template.card.durationMs }
+        : { label: "The burn and the scare (part of the card)", durationMs: template.card.transitionMs };
+    }
+    const c = slot === "greeting" ? template.greeting : template.scare;
+    return { label: c?.label ?? "", durationMs: c?.durationMs ?? 0 };
+  };
   const clipDuration = (slot: Slot): { ms: number | null; verified: boolean } => {
     const s = slots[slot];
-    if (s.kind === "template") return { ms: template[slot].durationMs, verified: true };
+    if (s.kind === "template") return { ms: builtIn(slot).durationMs, verified: true };
     if (s.phase === "safe" && s.server?.durationMs != null) return { ms: s.server.durationMs, verified: true };
     return { ms: s.localDurationMs ?? null, verified: false };
   };
   const g = clipDuration("greeting");
   const sc = mood === "dread" ? clipDuration("scare") : { ms: 0, verified: true };
   // A Wish card's timed playback is the greeting alone (31.5).
-  const totalMs = mood === "dread" ? (g.ms ?? 0) + (sc.ms ?? 0) + LIMITS.transitionAddedMs : (g.ms ?? 0);
+  // An Animated_Card already counts its burn and scare; uploaded clips add the cut (36.5).
+  const usesCard = isCard && slots.greeting.kind === "template";
+  const totalMs = mood === "dread" ? (g.ms ?? 0) + (sc.ms ?? 0) + (usesCard ? 0 : LIMITS.transitionAddedMs) : (g.ms ?? 0);
   const overBy = totalMs - LIMITS.maxTimedDurationMs;
   const slotReady = (slot: Slot) => slots[slot].kind === "template" || slots[slot].phase === "safe";
   const anyProcessing = slotList.some((s) => slots[s].kind === "upload" && ["checking", "uploading", "processing"].includes(slots[s].phase));
@@ -174,11 +233,39 @@ export function Creator({ template, mood, initialOccasion }: Props) {
     if (s.kind === "upload" && s.phase === "safe" && s.server?.previewSrc) {
       return { src: s.server.previewSrc, durationMs: s.server.durationMs ?? 0, hasAudio: s.server.hasAudio, integratedLufs: s.server.integratedLufs };
     }
-    const t = template[slot];
+    if (template.kind === "card") return { src: "", durationMs: builtIn(slot).durationMs, hasAudio: false, integratedLufs: null };
+    const t = slot === "greeting" ? template.greeting : template.scare!;
     return { src: t.src, durationMs: t.durationMs, hasAudio: t.hasAudio, integratedLufs: t.integratedLufs };
   };
 
-  const effectiveOverlay = styleMode === "auto" ? { ...auto.overlay, x: overlayStyle.x, y: overlayStyle.y } : overlayStyle;
+  /**
+   * An Animated_Card is one piece (35.3): uploading replaces every part of it, and choosing Built-in
+   * brings the whole card back. Video Templates keep each slot independent (2.6).
+   */
+  const setSlotKind = (slot: Slot, kind: "template" | "upload", cardTemplate = isCard) => {
+    if (kind === "template") {
+      setSlots((s) => (cardTemplate ? { greeting: emptySlot(), scare: emptySlot() } : { ...s, [slot]: emptySlot() }));
+      return;
+    }
+    setSlots((s) => {
+      if (!cardTemplate) return { ...s, [slot]: { ...s[slot], kind: "upload" } };
+      const next = { ...s };
+      for (const k of slotList) if (next[k].kind !== "upload") next[k] = { ...next[k], kind: "upload" };
+      return next;
+    });
+  };
+  const setOccasion = (o: OccasionId) => {
+    setOccasionState(o);
+    const nextCard = templateFor(o, mood).kind === "card";
+    // Moving onto a card with one clip uploaded: the card cannot mix, so the other part becomes an upload too.
+    if (nextCard && slotList.some((k) => slots[k].kind === "upload")) setSlotKind("greeting", "upload", true);
+  };
+
+  const cardTheme = usesCard && template.kind === "card" ? template.card.theme : null;
+  // Auto Style on a card: dark ink in the card's own place, until the Sender moves the words.
+  const autoOverlay = cardTheme ? CARD_AUTO_OVERLAY[cardTheme][mood] : auto.overlay;
+  const effectiveOverlay =
+    styleMode === "auto" ? (cardTheme && !overlayMoved ? autoOverlay : { ...autoOverlay, x: overlayStyle.x, y: overlayStyle.y }) : overlayStyle;
   const effectiveFinal = styleMode === "auto" ? { ...auto.final, x: finalStyle.x, y: finalStyle.y } : finalStyle;
 
   const playable: PlayableCard = useMemo(() => {
@@ -186,6 +273,9 @@ export function Creator({ template, mood, initialOccasion }: Props) {
     const scare = mood === "dread" ? clipFor("scare") : null;
     return {
       mood,
+      theme: themeOf(occasion),
+      kind: usesCard ? "card" : "video",
+      cardTheme: usesCard && template.kind === "card" ? template.card.theme : null,
       recipientName: recipientName.trim(),
       openingText: openingText.trim(),
       finalMessage: finalMessage.trim(),
@@ -197,7 +287,25 @@ export function Creator({ template, mood, initialOccasion }: Props) {
       scareGainDb: scare ? scareGainDb(greeting, scare) : 0,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);
+  }, [occasion, recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);
+
+  const goTo = (id: StepId) => {
+    stepMoved.current = true;
+    setFormError(null);
+    setStep(id);
+    setVisited((v) => new Set(v).add(id));
+  };
+  // After a step change, move focus to the new heading and bring the step into view (keyboard and phones).
+  useEffect(() => {
+    if (!stepMoved.current) return;
+    headingRef.current?.focus({ preventScroll: true });
+    const top = rootRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) rootRef.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+  const openFirstError = (e: FieldErrors) => {
+    const first = STEPS.find((s) => (Object.keys(e) as FieldName[]).some((k) => FIELD_STEP[k] === s));
+    if (first && first !== step) goTo(first);
+  };
 
   const validate = (): FieldErrors => {
     const e: FieldErrors = {};
@@ -214,6 +322,7 @@ export function Creator({ template, mood, initialOccasion }: Props) {
     setErrors(e);
     setFormError(null);
     if (Object.keys(e).length) {
+      openFirstError(e);
       setFormError("Some fields need attention before you can publish.");
       return;
     }
@@ -247,7 +356,10 @@ export function Creator({ template, mood, initialOccasion }: Props) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = body?.error ?? {};
-        if (err.fields) setErrors(err.fields as FieldErrors);
+        if (err.fields) {
+          setErrors(err.fields as FieldErrors);
+          openFirstError(err.fields as FieldErrors);
+        }
         setFormError(err.message ?? "Publishing failed. Try again.");
         return;
       }
@@ -270,241 +382,400 @@ export function Creator({ template, mood, initialOccasion }: Props) {
     setAnonymous(false);
     setErrors({});
     setFormError(null);
+    setStep("who");
+    setVisited(new Set<StepId>(["who"]));
+    stepMoved.current = false;
   };
 
   if (published) {
     return <SharePanel token={published.token} path={published.path} expiryAt={published.expiryAt} anonymous={published.anonymous} onAnother={reset} />;
   }
 
-  return (
-    <div className="creator" data-mood={mood} data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
-      <div style={{ display: "grid", gap: 20, minWidth: 0 }}>
-        <section className="panel" aria-labelledby="who">
-          <h2 id="who">Who is it for?</h2>
-          <div className="field">
-            <label htmlFor="recipientName">Recipient&apos;s name</label>
-            <input
-              id="recipientName"
-              type="text"
-              value={recipientName}
-              maxLength={TEXT_LIMITS.recipientName}
-              onChange={(e) => setRecipientName(e.target.value)}
-              aria-invalid={!!errors.recipientName}
-              aria-describedby={errors.recipientName ? "recipientName-err" : undefined}
-              autoComplete="off"
-              data-testid="recipient-name"
-            />
-            {errors.recipientName && (
-              <span className="error" id="recipientName-err">
-                {errors.recipientName}
-              </span>
-            )}
-          </div>
-          <fieldset className="field">
-            <legend>Occasion</legend>
-            <div className="chips">
-              {OCCASIONS.map((o) => (
-                <label key={o.id} className="chip">
-                  <input type="radio" name="occasion" value={o.id} checked={occasion === o.id} onChange={() => setOccasion(o.id)} data-testid={`occasion-${o.id}`} />
-                  <span>{o.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {occasion === "custom" && (
-            <div className="field">
-              <label htmlFor="customOccasion">Your occasion</label>
-              <input
-                id="customOccasion"
-                type="text"
-                value={customOccasion}
-                maxLength={TEXT_LIMITS.customOccasion}
-                placeholder="e.g. first marathon"
-                onChange={(e) => setCustomOccasion(e.target.value)}
-              />
-            </div>
-          )}
-        </section>
+  const steps = STEP_COPY[mood];
+  const index = STEPS.indexOf(step);
+  const current = steps[index];
+  const stepOk = (id: StepId): boolean => {
+    if (id === "who") return !!recipientName.trim();
+    if (id === "words") return !!openingText.trim() && !!finalMessage.trim();
+    if (id === "clips") return ready;
+    return true;
+  };
+  /** Steps run in order: a step opens once every step before it is complete (Back is always allowed). */
+  const canReach = (i: number) => STEPS.slice(0, i).every(stepOk);
+  const next = () => {
+    if (!stepOk(step)) {
+      const e = validate();
+      const mine = Object.fromEntries(Object.entries(e).filter(([k]) => FIELD_STEP[k as FieldName] === step)) as FieldErrors;
+      setErrors((x) => ({ ...x, ...mine }));
+      if (step === "clips" && overBy > 0 && !Object.keys(mine).length) {
+        setFormError(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.`);
+      } else if (step === "clips" && anyProcessing) {
+        setFormError("An upload is still processing. You can continue when it finishes.");
+      } else {
+        setFormError("Fill in the highlighted fields to continue.");
+      }
+      return;
+    }
+    goTo(STEPS[index + 1]);
+  };
 
-        <section className="panel" aria-labelledby="words">
-          <h2 id="words">Your words</h2>
-          <div className="field">
-            <label htmlFor="openingText">Opening text (shown over the greeting clip)</label>
-            <input
-              id="openingText"
-              type="text"
-              value={openingText}
-              maxLength={TEXT_LIMITS.openingText}
-              onChange={(e) => {
-                setOpeningText(e.target.value);
-                setEdited((x) => ({ ...x, opening: true }));
-              }}
-              aria-invalid={!!errors.openingText}
-              data-testid="opening-text"
-            />
-            {errors.openingText && <span className="error">{errors.openingText}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="finalMessage">{copy.finalLabel}</label>
-            <textarea
-              id="finalMessage"
-              value={finalMessage}
-              maxLength={TEXT_LIMITS.finalMessage}
-              onChange={(e) => {
-                setFinalMessage(e.target.value);
-                setEdited((x) => ({ ...x, final: true }));
-              }}
-              aria-invalid={!!errors.finalMessage}
-              data-testid="final-text"
-            />
-            <span className="help">
-              {finalMessage.length}/{TEXT_LIMITS.finalMessage} characters
-            </span>
-            {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
-          </div>
-          {(edited.opening || edited.final) && (
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
-              Use the suggested text again
-            </button>
-          )}
-          <h3>From</h3>
-          <div className="field">
-            <label htmlFor="senderName">Your name (optional)</label>
-            <input
-              id="senderName"
-              type="text"
-              value={anonymous ? "" : senderName}
-              disabled={anonymous}
-              maxLength={TEXT_LIMITS.senderName}
-              onChange={(e) => setSenderName(e.target.value)}
-              data-testid="sender-name"
-            />
-            <span className="help">Leave it blank or choose anonymous to keep your name out of the email and the card.</span>
-          </div>
-          <label className="checkbox">
-            <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} data-testid="anonymous" />
-            <span>Send anonymously</span>
-          </label>
-        </section>
-
-        <section className="panel" aria-labelledby="clips">
-          <h2 id="clips">Clips</h2>
-          <p className="help" style={{ marginTop: 0 }}>
-            {copy.clipsHelp}
-          </p>
-          <div className="slots">
-            {slotList.map((slot) => (
-              <SlotPicker
-                key={slot}
-                slot={slot}
-                title={slot === "greeting" ? copy.greetingTitle : "2. Jumpscare clip"}
-                template={template[slot]}
-                mood={mood}
-                state={slots[slot]}
-                onKind={(kind) => (kind === "template" ? setSlots((s) => ({ ...s, [slot]: emptySlot() })) : patchSlot(slot, { kind: "upload" }))}
-                onFile={(f) => void onFile(slot, f)}
-                onRetry={() => onRetry(slot)}
-              />
-            ))}
-          </div>
-          {(errors.greeting || errors.scare) && <p className="form-error">{errors.greeting ?? errors.scare}</p>}
-          <div className={`duration${overBy > 0 ? " over" : ""}`} data-testid="duration" aria-live="polite">
-            <span>
-              Timed playback:{" "}
-              <strong data-testid="duration-total">
-                {(totalMs / 1000).toFixed(1)} s / {LIMITS.maxTimedDurationMs / 1000} s
-              </strong>
-              {(!g.verified || !sc.verified) && " (estimate until processing finishes)"}. The final message has no time limit.
-            </span>
-            <div className="duration-bar" aria-hidden="true">
-              <div className="g" style={{ width: `${Math.min(100, ((g.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
-              {mood === "dread" && <div className="s" style={{ width: `${Math.min(100, ((sc.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />}
-            </div>
-            {overBy > 0 && (
-              <strong role="alert" data-testid="duration-error">
-                {(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.
-              </strong>
-            )}
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="style">
-          <h2 id="style">Style</h2>
-          <div className="tabs" role="tablist" aria-label="Text style mode">
-            <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "auto"} onClick={() => setStyleMode("auto")} data-testid="style-auto">
-              Auto Style
-            </button>
-            <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "custom"} onClick={() => setStyleMode("custom")} data-testid="style-custom">
-              Customize
-            </button>
-          </div>
-          <p className="help" style={{ marginTop: 0 }}>
-            Drag the text to place it, or focus it and use the arrow keys. {styleMode === "auto" ? "Auto Style picks the fonts and colors." : ""}
-          </p>
-          <div className="editor-stages">
-            <div style={{ width: "100%", display: "grid", justifyItems: "center", gap: 6 }}>
-              <span className="help">Over the greeting clip</span>
-              <EditorStage
-                src={clipFor("greeting").src}
-                text={openingText || " "}
-                style={effectiveOverlay}
-                onMove={(p) => setOverlayStyle((s) => ({ ...s, ...p }))}
-              />
-            </div>
-            <div style={{ width: "100%", display: "grid", justifyItems: "center", gap: 6 }}>
-              <span className="help">Final card</span>
-              <div style={{ width: "min(100%, 300px)" }}>
-                <FinalCard
-                  mood={mood}
-                  message={finalMessage || " "}
-                  style={effectiveFinal}
-                  senderName={anonymous ? null : senderName.trim() || null}
-                  onMove={(p) => setFinalStyle((s) => ({ ...s, ...p }))}
-                />
-              </div>
-            </div>
-          </div>
-          {styleMode === "custom" && (
-            <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
-              <StyleControls title="Opening text" mood={mood} style={overlayStyle} onChange={setOverlayStyle} testPrefix="overlay" />
-              <StyleControls title="Final message" mood={mood} style={finalStyle} onChange={setFinalStyle} testPrefix="final" />
-            </div>
-          )}
-        </section>
+  const durationMeter = (
+    <div className={`duration${overBy > 0 ? " over" : ""}`} data-testid="duration" aria-live="polite">
+      <span>
+        Timed playback:{" "}
+        <strong data-testid="duration-total">
+          {(totalMs / 1000).toFixed(1)} s / {LIMITS.maxTimedDurationMs / 1000} s
+        </strong>
+        {(!g.verified || !sc.verified) && " (estimate until processing finishes)"}. The final message has no time limit.
+      </span>
+      <div className="duration-bar" aria-hidden="true">
+        <div className="g" style={{ width: `${Math.min(100, ((g.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />
+        {mood === "dread" && <div className="s" style={{ width: `${Math.min(100, ((sc.ms ?? 0) / LIMITS.maxTimedDurationMs) * 100)}%` }} />}
       </div>
+      {overBy > 0 && (
+        <strong role="alert" data-testid="duration-error">
+          {(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.
+        </strong>
+      )}
+    </div>
+  );
+  const processingNotice = anyProcessing && (
+    <p className="notice info" data-testid="preview-processing">
+      An upload is still processing. Preview unlocks when it finishes, so it matches final playback.
+    </p>
+  );
+  const editable = step === "style";
+  const occasionLabel = occasion === "custom" ? customOccasion.trim() || "Something else" : OCCASIONS.find((o) => o.id === occasion)?.label;
+  const clipName = (slot: Slot) => (slots[slot].kind === "template" ? builtIn(slot).label : slots[slot].fileName ?? "Your upload");
 
-      <aside className="sticky" style={{ display: "grid", gap: 16, minWidth: 0 }}>
-        <section className="panel" aria-labelledby="preview-h">
-          <h2 id="preview-h">Preview &amp; publish</h2>
-          <p className="help" style={{ marginTop: 0 }}>
-            Previews are private and never send anything. They use the same player, timing, and sound rules as the real card.
+  return (
+    <div ref={rootRef} className="creator wizard" data-mood={mood} data-step={step} data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
+      {mood === "dread" && <TypingCritters />}
+      <nav className="wz-rail" aria-label="Steps">
+        <ol style={{ ["--progress" as string]: index / (STEPS.length - 1) }}>
+          {STEPS.map((id, i) => {
+            const state = step === id ? "current" : stepOk(id) && visited.has(id) ? "done" : "todo";
+            return (
+              <li key={id} data-state={state}>
+                <button type="button" className="wz-step" onClick={() => goTo(id)} disabled={!canReach(i)} aria-current={step === id ? "step" : undefined} data-testid={`step-${id}`}>
+                  <span className="wz-num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <span className="wz-label">{steps[i].label}</span>
+                  {state === "done" && <span className="visually-hidden"> (done)</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {/* Dread: the ghost carries the panel in and holds it (GhostCarrier, creator.css `.gh`). */}
+      <div className="wz-hold" data-testid="step-hold">
+      {mood === "dread" && <GhostCarrier step={step} />}
+      <section className="panel wz-panel" aria-labelledby="wz-h">
+        {/* Dread: a mourning-card frame with four corner ornaments (creator.css `.wz-frame`). */}
+        {mood === "dread" && (
+          <span className="wz-frame" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+        <div key={step} className={`wz-body wz-in-${step}`}>
+          <p className="wz-count">
+            Step {index + 1} of {STEPS.length}
           </p>
-          {anyProcessing && (
-            <p className="notice info" data-testid="preview-processing">
-              An upload is still processing. Preview unlocks when it finishes, so it matches final playback.
-            </p>
-          )}
-          <div className="cta-row" style={{ marginTop: 8 }}>
-            {mood === "dread" && (
-              <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
-                Preview jumpscare
-              </button>
-            )}
-            <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("full")} data-testid="preview-full">
-              Full preview
-            </button>
-          </div>
-          <hr className="cr-rule" />
-          <p className="help">Publishing seals the letter and gives you a private link that works for 7 days. You can copy it, email it, or both.</p>
+          <h2 id="wz-h" ref={headingRef} tabIndex={-1}>
+            {current.title}
+          </h2>
           {formError && (
             <p className="notice error" role="alert" data-testid="form-error">
               {formError}
             </p>
           )}
-          <button type="button" className="btn btn-primary" onClick={publish} disabled={publishing || anyProcessing} data-testid="publish" style={{ width: "100%" }}>
-            {publishing ? "Sealing…" : "Seal & publish"}
-          </button>
-        </section>
+
+          {step === "who" && (
+            <>
+              <div className="field">
+                <label htmlFor="recipientName">Recipient&apos;s name</label>
+                <input
+                  id="recipientName"
+                  type="text"
+                  value={recipientName}
+                  maxLength={TEXT_LIMITS.recipientName}
+                  onChange={(e) => setRecipientName(e.target.value)}
+                  aria-invalid={!!errors.recipientName}
+                  aria-describedby={errors.recipientName ? "recipientName-err" : undefined}
+                  autoComplete="off"
+                  data-testid="recipient-name"
+                />
+                {errors.recipientName && (
+                  <span className="error" id="recipientName-err">
+                    {errors.recipientName}
+                  </span>
+                )}
+              </div>
+              <fieldset className="field">
+                <legend>Occasion</legend>
+                <div className="chips">
+                  {OCCASIONS.map((o) => (
+                    <label key={o.id} className="chip">
+                      <input type="radio" name="occasion" value={o.id} checked={occasion === o.id} onChange={() => setOccasion(o.id)} data-testid={`occasion-${o.id}`} />
+                      <span>
+                        <OccasionIcon id={o.id} />
+                        {o.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {occasion === "custom" && (
+                <div className="field">
+                  <label htmlFor="customOccasion">Your occasion</label>
+                  <input
+                    id="customOccasion"
+                    type="text"
+                    value={customOccasion}
+                    maxLength={TEXT_LIMITS.customOccasion}
+                    placeholder="e.g. first marathon"
+                    onChange={(e) => setCustomOccasion(e.target.value)}
+                  />
+                </div>
+              )}
+            </>
+          )}
+
+          {step === "words" && (
+            <>
+              <div className="field">
+                <label htmlFor="openingText">Opening text (shown over the greeting clip)</label>
+                <input
+                  id="openingText"
+                  type="text"
+                  value={openingText}
+                  maxLength={TEXT_LIMITS.openingText}
+                  onChange={(e) => {
+                    setOpeningText(e.target.value);
+                    setEdited((x) => ({ ...x, opening: true }));
+                  }}
+                  aria-invalid={!!errors.openingText}
+                  data-testid="opening-text"
+                />
+                {errors.openingText && <span className="error">{errors.openingText}</span>}
+              </div>
+              <div className="field">
+                <label htmlFor="finalMessage">{copy.finalLabel}</label>
+                <textarea
+                  id="finalMessage"
+                  value={finalMessage}
+                  maxLength={TEXT_LIMITS.finalMessage}
+                  onChange={(e) => {
+                    setFinalMessage(e.target.value);
+                    setEdited((x) => ({ ...x, final: true }));
+                  }}
+                  aria-invalid={!!errors.finalMessage}
+                  data-testid="final-text"
+                />
+                <span className="help">
+                  {finalMessage.length}/{TEXT_LIMITS.finalMessage} characters
+                </span>
+                {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
+              </div>
+              {(edited.opening || edited.final) && (
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
+                  Use the suggested text again
+                </button>
+              )}
+              <h3>From</h3>
+              <div className="field">
+                <label htmlFor="senderName">Your name (optional)</label>
+                <input
+                  id="senderName"
+                  type="text"
+                  value={anonymous ? "" : senderName}
+                  disabled={anonymous}
+                  maxLength={TEXT_LIMITS.senderName}
+                  onChange={(e) => setSenderName(e.target.value)}
+                  data-testid="sender-name"
+                />
+                <span className="help">Leave it blank or choose anonymous to keep your name out of the email and the card.</span>
+              </div>
+              <label className="checkbox">
+                <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} data-testid="anonymous" />
+                <span>Send anonymously</span>
+              </label>
+            </>
+          )}
+
+          {step === "clips" && (
+            <>
+              <p className="help" style={{ marginTop: 0 }}>
+                {copy.clipsHelp}
+              </p>
+              <div className="slots">
+                {slotList.map((slot) => (
+                  <SlotPicker
+                    key={slot}
+                    slot={slot}
+                    title={slot === "greeting" ? copy.greetingTitle : "2. Jumpscare clip"}
+                    template={builtIn(slot)}
+                    mood={mood}
+                    state={slots[slot]}
+                    onKind={(kind) => setSlotKind(slot, kind)}
+                    onFile={(f) => void onFile(slot, f)}
+                    onRetry={() => onRetry(slot)}
+                  />
+                ))}
+              </div>
+              {(errors.greeting || errors.scare) && <p className="form-error">{errors.greeting ?? errors.scare}</p>}
+              {durationMeter}
+            </>
+          )}
+
+          {step === "style" && (
+            <>
+              <div className="tabs" role="tablist" aria-label="Text style mode">
+                <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "auto"} onClick={() => setStyleMode("auto")} data-testid="style-auto">
+                  Auto Style
+                </button>
+                <button type="button" role="tab" className="btn btn-ghost btn-small" aria-selected={styleMode === "custom"} onClick={() => {
+                    // Customize starts from what the Sender sees now.
+                    if (styleMode === "auto") setOverlayStyle(effectiveOverlay);
+                    setStyleMode("custom");
+                  }} data-testid="style-custom">
+                  Customize
+                </button>
+              </div>
+              <p className="help" style={{ marginTop: 0 }}>
+                Drag the text on the card preview to place it, or focus it and use the arrow keys. {styleMode === "auto" ? "Auto Style picks the fonts and colors." : ""}
+              </p>
+              {styleMode === "custom" && (
+                <div style={{ display: "grid", gap: 12, marginTop: 14 }}>
+                  <StyleControls title="Opening text" mood={mood} style={overlayStyle} onChange={setOverlayStyle} testPrefix="overlay" />
+                  <StyleControls title="Final message" mood={mood} style={finalStyle} onChange={setFinalStyle} testPrefix="final" />
+                </div>
+              )}
+            </>
+          )}
+
+          {step === "seal" && (
+            <>
+              <dl className="wz-summary">
+                <div>
+                  <dt>To</dt>
+                  <dd>{recipientName.trim()}</dd>
+                </div>
+                <div>
+                  <dt>Occasion</dt>
+                  <dd>{occasionLabel}</dd>
+                </div>
+                <div>
+                  <dt>From</dt>
+                  <dd>{anonymous || !senderName.trim() ? "Anonymous" : senderName.trim()}</dd>
+                </div>
+                {slotList.map((slot) => (
+                  <div key={slot}>
+                    <dt>{slot === "greeting" ? "Greeting" : "Jumpscare"}</dt>
+                    <dd>{clipName(slot)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {durationMeter}
+              <p className="help">Previews are private and never send anything. They use the same player, timing, and sound rules as the real card.</p>
+              {processingNotice}
+              <div className="cta-row" style={{ marginTop: 8 }}>
+                {mood === "dread" && (
+                  <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
+                    Preview jumpscare
+                  </button>
+                )}
+                <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("full")} data-testid="preview-full">
+                  Full preview
+                </button>
+              </div>
+              <hr className="cr-rule" />
+              <p className="help">Publishing seals the letter and gives you a private link that works for 7 days. You can copy it, email it, or both.</p>
+            </>
+          )}
+
+          <div className="wz-nav">
+            {index > 0 && (
+              <button type="button" className="btn btn-ghost" onClick={() => goTo(STEPS[index - 1])} data-testid="step-back">
+                Back
+              </button>
+            )}
+            {step === "seal" ? (
+              <button type="button" className="btn btn-primary" onClick={publish} disabled={publishing || anyProcessing} data-testid="publish">
+                {publishing ? "Sealing…" : "Seal & publish"}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={next} data-testid="step-next">
+                Next: {steps[index + 1].label}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+      </div>
+
+      {/* The card as it stands, on every step. On the Style step it becomes the editor. */}
+      <aside className="wz-preview" aria-labelledby="wz-preview-h" data-editable={editable || undefined}>
+        <h2 id="wz-preview-h" className="wz-preview-h">
+          {editable ? "Drag your words into place" : "Your card so far"}
+        </h2>
+        <div className="wz-stages">
+          <div className="wz-stage">
+            <span className="help">Over the greeting clip</span>
+            {cardTheme ? (
+              <div className="stage stage-card" data-testid="editor-stage">
+                <AnimatedCard
+                  still
+                  theme={cardTheme}
+                  mood={mood}
+                  text={openingText || " "}
+                  style={effectiveOverlay}
+                  letterMs={0}
+                  transitionMs={0}
+                  testId="editor-card"
+                  onMove={
+                    editable
+                      ? (p) => {
+                          setOverlayMoved(true);
+                          setOverlayStyle((s) => ({ ...s, ...p }));
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+            ) : (
+              <EditorStage
+                src={clipFor("greeting").src}
+                text={openingText || " "}
+                style={effectiveOverlay}
+                onMove={
+                  editable
+                    ? (p) => {
+                        setOverlayMoved(true);
+                        setOverlayStyle((s) => ({ ...s, ...p }));
+                      }
+                    : undefined
+                }
+              />
+            )}
+          </div>
+          <div className="wz-stage">
+            <span className="help">Final card</span>
+            <FinalCard
+              mood={mood}
+              message={finalMessage || " "}
+              style={effectiveFinal}
+              senderName={anonymous ? null : senderName.trim() || null}
+              onMove={editable ? (p) => setFinalStyle((s) => ({ ...s, ...p })) : undefined}
+            />
+          </div>
+        </div>
       </aside>
 
       {preview && (
@@ -526,7 +797,7 @@ export function Creator({ template, mood, initialOccasion }: Props) {
 }
 
 /** A muted looping greeting clip with draggable text, measured like the real player. */
-function EditorStage({ src, text, style, onMove }: { src: string; text: string; style: TextStyle; onMove: (p: { x: number; y: number }) => void }) {
+function EditorStage({ src, text, style, onMove }: { src: string; text: string; style: TextStyle; onMove?: (p: { x: number; y: number }) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(9 / 16);
   const frame = useFrame(ref, aspect);

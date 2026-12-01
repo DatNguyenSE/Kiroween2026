@@ -19,6 +19,8 @@
     "db:generate": "drizzle-kit generate",
     "templates:generate": "tsx scripts/generate-template-clips.ts",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
+    "sfx:generate": "tsx scripts/generate-sfx.ts",
+    "templates:scenes": "tsx scripts/generate-scene-clips.ts",
     "check:templates": "tsx scripts/check-templates.ts",
     "check:loud": "tsx scripts/check-loud-fixture.ts",
     "check:kiro": "tsx scripts/check-kiro-artifacts.ts",

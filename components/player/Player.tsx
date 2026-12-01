@@ -6,6 +6,8 @@ import { dbToLinear } from "@/lib/audio-rules";
 import { LIMITS } from "@/lib/config";
 import type { PlayableCard } from "@/lib/cards/types";
 import { Drips } from "../decor";
+import { AnimatedCard } from "./AnimatedCard";
+import { createSfx, type Sfx } from "./sfx";
 import { FinalCard } from "./FinalCard";
 import { playerReducer, playerStateFor } from "./player-machine";
 import { SealedLetter } from "./SealedLetter";
@@ -34,7 +36,11 @@ const START_TIMEOUT_MS = 12_000;
 export function Player({ card, mode, startAt = "greeting", onClose, banner }: Props) {
   // Wish cards have no jumpscare and end after the greeting (Requirement 32.3).
   const scareClip = card.scare;
-  const [state, dispatch] = useReducer(playerReducer, scareClip !== null, playerStateFor);
+  const isCard = card.kind === "card" && card.cardTheme !== null;
+  const [state, dispatch] = useReducer(playerReducer, undefined, () => playerStateFor(scareClip !== null, isCard ? "card" : "video"));
+  // Sound effects share one AudioContext, unlocked by the Open Letter tap (39.1, 39.2).
+  const sfx = useRef<Sfx | null>(null);
+  const getSfx = () => (sfx.current ??= createSfx());
   const greetingRef = useRef<HTMLVideoElement>(null);
   const scareRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -93,6 +99,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         }
         // Autoplay with sound refused: retry muted, then give the viewer a way forward.
         v.muted = true;
+        dispatch({ type: "MUTE" });
         v.play().catch(() => {
           clearWatchdog();
           if (sceneRef.current !== "greeting" && sceneRef.current !== "jumpscare") return;
@@ -109,7 +116,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     const s = scareRef.current;
     dispatch({ type: "OPEN" });
     if (g) g.currentTime = 0;
-    playVideo(g, true);
+    // The Open Letter tap turns sound on (39.1).
+    playVideo(g, false);
     if (s) {
       s.muted = true;
       s.play()
@@ -122,12 +130,21 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   };
   const open = () => {
     const s = scareRef.current;
+    const fx = getSfx();
+    fx.unlock();
+    fx.setMuted(false);
+    fx.play("open");
+    if (isCard) {
+      dispatch({ type: startAt === "jumpscare" ? "OPEN_AT_SCARE" : "OPEN" });
+      return;
+    }
+    fx.play("whoosh");
     setupAudio();
     void audioCtx.current?.resume();
     if (startAt === "jumpscare") {
       dispatch({ type: "OPEN_AT_SCARE" });
       if (s) s.currentTime = 0;
-      playVideo(s, true);
+      playVideo(s, false);
       return;
     }
     beginGreeting();
@@ -184,6 +201,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   useEffect(() => () => {
     clearWatchdog();
     void audioCtx.current?.close();
+    sfx.current?.close();
   }, []);
 
   const toggleSound = () => {
@@ -191,6 +209,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     void audioCtx.current?.resume();
     if (greetingRef.current) greetingRef.current.muted = !next;
     if (scareRef.current) scareRef.current.muted = !next || scareForcedMute;
+    sfx.current?.setMuted(!next);
     dispatch({ type: next ? "SOUND_ON" : "MUTE" });
   };
 
@@ -198,7 +217,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
   };
 
-  const playing = scene === "greeting" || scene === "jumpscare";
+  const playing = scene === "greeting" || scene === "jumpscare" || scene === "card";
   // Exactly one onward action, named for the mood (32.6, 32.7).
   const onward = card.mood === "wish" ? { label: "Make your own card", href: "/" } : { label: "Prank someone else", href: "/create?mood=dread" };
   const finalAction =
@@ -216,7 +235,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     <div className="player" data-scene={scene} data-mood={card.mood} data-testid="player">
       {banner}
       {scene === "sealed" && (
-        <SealedLetter recipientName={card.recipientName} senderName={card.senderName} onOpen={open} openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"} />
+        <SealedLetter recipientName={card.recipientName} senderName={card.senderName} theme={card.theme} onOpen={open} openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"} />
       )}
 
       <div
@@ -224,7 +243,25 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         aria-hidden={!playing}
         className="player"
       >
-        <div ref={stageRef} className={`stage${state.transitioning ? " mood-dread" : ""}`} data-testid="stage">
+        {isCard ? (
+          <div ref={stageRef} className="stage stage-card" data-testid="stage">
+            {scene === "card" && (
+              <AnimatedCard
+                key={state.run}
+                theme={card.cardTheme!}
+                mood={card.mood}
+                text={card.openingText}
+                style={card.overlayStyle}
+                letterMs={card.greeting.durationMs}
+                transitionMs={card.scare?.durationMs ?? 0}
+                startAt={state.cardFrom}
+                onEnd={() => dispatch({ type: "CARD_ENDED" })}
+                sfx={(n) => sfx.current?.play(n)}
+              />
+            )}
+          </div>
+        ) : (
+        <div ref={stageRef} className={`stage${state.transitioning ? " mood-dread" : ""}${playing ? " fly-in" : ""}`} data-testid="stage">
           <video
             ref={greetingRef}
             src={card.greeting.src}
@@ -272,6 +309,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           {scene === "greeting" && card.mood === "dread" && <Drips />}
           {scene === "greeting" && <StageText text={card.openingText} style={card.overlayStyle} frame={frame} testId="overlay-text" />}
         </div>
+        )}
         {playing && (
           <div className="player-controls">
             <button type="button" className="btn btn-ghost" onClick={toggleSound} aria-pressed={state.soundOn} data-testid="sound-toggle">

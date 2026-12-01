@@ -481,6 +481,37 @@ Conventions:
     - _Requirements: 26.1, 26.3, 26.5, 34.4_
     - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
 
+- [ ] 16. Occasion themes, animated cards and the card fly-in (Requirements 35 to 40)
+  - [x] 16.1 Spec and product rules
+    - Requirements 35 to 40, this task, the design section; update `.kiro/steering/product.md` for sound on at Open Letter and stylized blood
+    - _Requirements: 35 to 40_
+    - **Check:** `npm run check:kiro && npm run check:docs`
+  - [x] 16.2 Occasions and the manifest
+    - New occasion IDs, default text per occasion and Mood, manifest version 3 with `kind`, `templateFor(occasion, mood)`, manifest check rules, clear old cards
+    - _Requirements: 35.1 to 35.6, 24.3_
+    - **Check:** `npm run test -- creator-form publish-limits && npm run check:templates`
+  - [x] 16.3 Player scenes and sound on at Open Letter
+    - New scenes in `player-machine.ts`, sound on with the tap, mute always visible
+    - _Requirements: 36.3, 36.5, 37.1, 38.3, 38.4, 39.1_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 16.4 Theme envelopes and the Envelope_Hint
+    - _Requirements: 38.1, 38.2_
+    - **Check:** `npm run test -- player-ui` asserts identical envelope markup for the Wish and Dread Templates of one occasion and twist-free text
+  - [ ] 16.5 Christmas Animated_Card, Wish and Dread (Burn_Transform, Card_Jumpscare, dark letter)
+    - _Requirements: 36.1 to 36.7, 39.2 to 39.4_
+    - **Check:** frame captures of each phase reviewed by the team; `npx playwright test e2e/cards.spec.ts`
+  - [ ] 16.6 Halloween: cute Wish Animated_Card and dark Dread video pair with the Card_Fly_In
+    - _Requirements: 35.4, 37.1 to 37.5, 39.3_
+    - **Check:** `npm run check:templates`; `npx playwright test e2e/cards.spec.ts`
+  - [ ] 16.7 Anniversary, Birthday and Congrats video pairs
+    - _Requirements: 35.2, 37.3, 37.4_
+    - **Check:** `npm run check:templates`; team review of the clips
+  - [ ] 16.8 Landing: five banners and chips
+    - _Requirements: 40.1 to 40.4_
+    - **Check:** `.local-shots/shoot-home.mjs` at 1280 and 390 with no overflow; `npx playwright test e2e/landing.spec.ts`
+  - [ ] 16.9 Sound effects, attributions and full verification
+    - _Requirements: 39.2, 24.6, 26.3_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The e2e tasks 7.4 to 7.12 and unit tests in 7.2 are required.

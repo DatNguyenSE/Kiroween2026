@@ -38,14 +38,14 @@ export interface TextStyle {
   y: number;
 }
 
+/** The occasions (Requirement 35.1). Each has its own Templates; `custom` uses the Congrats look. */
 export const OCCASIONS = [
-  { id: "birthday", label: "Birthday" },
   { id: "anniversary", label: "Anniversary" },
-  { id: "graduation", label: "Graduation" },
-  { id: "ceremony", label: "Ceremony" },
-  { id: "job-offer", label: "Job offer" },
+  { id: "birthday", label: "Birthday" },
+  { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
-  { id: "custom", label: "Custom occasion" },
+  { id: "congrats", label: "Congrats" },
+  { id: "custom", label: "Something else" },
 ] as const;
 
 export type OccasionId = (typeof OCCASIONS)[number]["id"];
@@ -64,6 +64,15 @@ export interface PlayableClip {
 
 export interface PlayableCard {
   mood: Mood;
+  /** The occasion look: picks the envelope (38.1). */
+  theme: "anniversary" | "birthday" | "christmas" | "halloween" | "congrats";
+  /**
+   * `card`: an Animated_Card drawn by the Player; `greeting` and `scare` carry only durations (36.2, 36.5).
+   * `video`: the greeting (and scare) clips play inside the flown-in card frame (37.1).
+   */
+  kind: "video" | "card";
+  /** The Animated_Card design, set when kind is `card`. */
+  cardTheme: "christmas" | "halloween" | null;
   recipientName: string;
   openingText: string;
   finalMessage: string;

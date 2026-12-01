@@ -5,7 +5,7 @@ const run = (events: PlayerEvent["type"][], from: PlayerState = initialPlayerSta
   events.reduce((s, type) => playerReducer(s, { type } as PlayerEvent), from);
 
 describe("player state machine (Req 5, 8, 9)", () => {
-  it("starts sealed, muted, and plays nothing before Open Letter", () => {
+  it("starts sealed and silent, and plays nothing before Open Letter", () => {
     expect(initialPlayerState.scene).toBe("sealed");
     expect(initialPlayerState.soundOn).toBe(false);
     expect(scenePlaysMedia("sealed")).toBeNull();
@@ -48,11 +48,13 @@ describe("player state machine (Req 5, 8, 9)", () => {
     expect(run(["CONTINUE"], b).scene).toBe("jumpscare");
   });
 
-  it("sound toggles without changing the scene", () => {
-    const s = run(["OPEN", "SOUND_ON"]);
+  it("the Open Letter tap turns sound on, and mute and sound on toggle without changing the scene (Req 39.1)", () => {
+    const s = run(["OPEN"]);
     expect(s.soundOn).toBe(true);
-    expect(run(["MUTE"], s).soundOn).toBe(false);
-    expect(s.scene).toBe("greeting");
+    const m = run(["MUTE"], s);
+    expect(m.soundOn).toBe(false);
+    expect(m.scene).toBe("greeting");
+    expect(run(["SOUND_ON"], m).soundOn).toBe(true);
   });
 
   it("jumpscare preview opens at the cut", () => {
@@ -75,5 +77,28 @@ describe("Wish cards have no jumpscare (Req 32.3)", () => {
   });
   it("reset keeps the mood", () => {
     expect(run(["OPEN", "SKIP", "RESET"], wish)).toMatchObject({ scene: "sealed", hasScare: false });
+  });
+});
+describe("animated cards (Req 36)", () => {
+  const dread = playerStateFor(true, "card");
+  const wish = playerStateFor(false, "card");
+  it("open the card with sound, then end on the final card", () => {
+    const s = run(["OPEN"], dread);
+    expect(s).toMatchObject({ scene: "card", cardFrom: "start", soundOn: true });
+    expect(scenePlaysMedia("card")).toBe("card");
+    expect(run(["CARD_ENDED"], s).scene).toBe("final");
+    expect(run(["OPEN", "CARD_ENDED"], wish).scene).toBe("final");
+  });
+  it("ignore video events, and Skip goes to the final card", () => {
+    const s = run(["OPEN", "GREETING_ENDED", "SCARE_ENDED", "MEDIA_ERROR"], dread);
+    expect(s.scene).toBe("card");
+    expect(run(["SKIP"], s).scene).toBe("final");
+  });
+  it("the jumpscare preview starts the Dread card at the burn, and a Wish card has none", () => {
+    expect(run(["OPEN_AT_SCARE"], dread)).toMatchObject({ scene: "card", cardFrom: "scare" });
+    expect(run(["OPEN_AT_SCARE"], wish).scene).toBe("sealed");
+  });
+  it("reset keeps the kind", () => {
+    expect(run(["OPEN", "SKIP", "RESET"], dread)).toMatchObject({ scene: "sealed", kind: "card" });
   });
 });

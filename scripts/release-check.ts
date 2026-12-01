@@ -19,10 +19,10 @@ for (const d of ["README.md", "LICENSE", "docs/DEPLOYMENT.md", "docs/TEMPLATES.m
 }
 
 const attributions = text("docs/ATTRIBUTIONS.md");
-const manifest = JSON.parse(text("templates/manifest.json")) as { templates: Array<{ greeting: { file: string }; scare: { file: string } }> };
+const manifest = JSON.parse(text("templates/manifest.json")) as { templates: Array<{ kind: string; greeting?: { file: string }; scare?: { file: string } }> };
 for (const t of manifest.templates) {
-  for (const f of [t.greeting.file, t.scare.file]) {
-    if (!attributions.includes(path.basename(f))) fails.push(`no attribution for ${f}`);
+  for (const f of [t.greeting?.file, t.scare?.file]) {
+    if (f && !attributions.includes(path.basename(f))) fails.push(`no attribution for ${f}`);
   }
 }
 const pkg = JSON.parse(text("package.json")) as { dependencies: Record<string, string> };

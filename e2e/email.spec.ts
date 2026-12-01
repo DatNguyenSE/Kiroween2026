@@ -42,7 +42,7 @@ test("anonymous email hides the sender everywhere and double submit sends once",
 });
 
 test("provider failure keeps the card and Copy Link available", async ({ page, browser }) => {
-  await fillBasics(page, { recipient: "Ash", occasion: "ceremony", sender: "Bo" });
+  await fillBasics(page, { recipient: "Ash", occasion: "congrats", sender: "Bo" });
   const link = await publish(page);
   await page.getByTestId("recipient-email").fill("nobody@fail.test");
   await page.getByTestId("send-email").click();

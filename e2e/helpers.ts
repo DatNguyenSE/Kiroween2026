@@ -9,6 +9,23 @@ export async function setClockOffset(page: Page, offsetMs: number | null) {
   expect(res.ok()).toBeTruthy();
 }
 
+export type Step = "who" | "words" | "clips" | "style" | "seal";
+const ORDER: Step[] = ["who", "words", "clips", "style", "seal"];
+
+/** Move the Creator to a step. Steps open in order, so walk forward with Next and back with the rail. */
+export async function goToStep(page: Page, target: Step) {
+  const now = (await page.getByTestId("creator").getAttribute("data-step")) as Step;
+  if (now === target) return;
+  if (ORDER.indexOf(target) < ORDER.indexOf(now)) await page.getByTestId(`step-${target}`).click();
+  else {
+    for (let i = ORDER.indexOf(now); i < ORDER.indexOf(target); i++) {
+      await page.getByTestId("step-next").click();
+      await expect(page.getByTestId("creator")).toHaveAttribute("data-step", ORDER[i + 1]);
+    }
+  }
+  await expect(page.getByTestId("creator")).toHaveAttribute("data-step", target);
+}
+
 export async function fillBasics(page: Page, opts: { recipient: string; occasion?: string; sender?: string; anonymous?: boolean; mood?: "wish" | "dread" }) {
   // Most scenarios exercise the jumpscare, so they use the Dread creator (Requirement 31).
   await page.goto((opts.mood ?? "dread") === "dread" ? "/create?mood=dread" : "/create");
@@ -16,11 +33,13 @@ export async function fillBasics(page: Page, opts: { recipient: string; occasion
   await expect(page.getByTestId("creator")).toHaveAttribute("data-hydrated", "true", { timeout: 60_000 });
   await page.getByTestId(`occasion-${opts.occasion ?? "anniversary"}`).check({ force: true });
   await page.getByTestId("recipient-name").fill(opts.recipient);
+  await goToStep(page, "words");
   if (opts.anonymous) await page.getByTestId("anonymous").check();
   else if (opts.sender) await page.getByTestId("sender-name").fill(opts.sender);
 }
 
 export async function uploadSlot(page: Page, slot: "greeting" | "scare", file: string) {
+  await goToStep(page, "clips");
   const radio = page.getByTestId(`${slot}-upload`);
   // The radio is a transparent overlay on its chip; click it directly and retry if a re-render swallowed the click.
   await expect(async () => {
@@ -35,6 +54,7 @@ export async function waitReady(page: Page, slot: "greeting" | "scare") {
 }
 
 export async function publish(page: Page): Promise<string> {
+  await goToStep(page, "seal");
   await page.getByTestId("publish").click();
   await expect(page.getByTestId("share-panel")).toBeVisible();
   return page.getByTestId("card-link").inputValue();

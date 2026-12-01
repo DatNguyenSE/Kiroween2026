@@ -7,10 +7,10 @@ import { now } from "../clock";
 import { LIMITS, RATE_LIMITS } from "../config";
 import { AppError } from "../errors";
 import { enforce, HOUR } from "../ratelimit";
-import { getTemplate } from "../templates";
+import { getTemplate, themeOf, type TemplateEntry } from "../templates";
 import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE } from "./defaults";
 import { isWellFormedToken, newCardToken, sha256 } from "./token";
-import { parseMood, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
+import { OCCASIONS, parseMood, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
 import { parsePublishInput, type SlotInput } from "./validate";
 
 interface ResolvedSlot {
@@ -19,16 +19,26 @@ interface ResolvedSlot {
   hasAudio: boolean;
   integratedLufs: number | null;
   asset?: MediaAssetRow;
+  /** Set when the slot is an Animated_Card Template. */
+  card?: TemplateEntry & { kind: "card" };
 }
 
 /** Resolve a slot to verified durations: manifest or server-probed media only (Requirement 6.1). */
-async function resolveSlot(slot: Slot, input: SlotInput): Promise<ResolvedSlot> {
+async function resolveSlot(slot: Slot, input: SlotInput, mood: Mood): Promise<ResolvedSlot> {
   const label = slot === "greeting" ? "greeting clip" : "jumpscare clip";
   if (input.kind === "template") {
     const t = getTemplate(input.templateId);
     if (!t) throw new AppError(400, "unknown_template", `The built-in ${label} is not available. Choose it again.`);
-    const c = t[slot];
-    return { choice: { kind: "template", templateId: t.id }, durationMs: c.durationMs, hasAudio: c.hasAudio, integratedLufs: c.integratedLufs };
+    if (t.mood !== mood) throw new AppError(400, "wrong_mood", `The built-in ${label} belongs to the other mood. Choose it again from this page.`);
+    const choice: SlotChoice = { kind: "template", templateId: t.id };
+    if (t.kind === "card") {
+      // Animated cards carry durations only: the letter, then (Dread) the burn and the scare (36.2, 36.5).
+      const ms = slot === "greeting" ? t.card.durationMs : t.card.transitionMs;
+      return { choice, durationMs: ms, hasAudio: false, integratedLufs: null, card: t };
+    }
+    const c = slot === "greeting" ? t.greeting : t.scare;
+    if (!c) throw new AppError(400, "unknown_template", `The built-in ${label} is not available. Choose it again.`);
+    return { choice, durationMs: c.durationMs, hasAudio: c.hasAudio, integratedLufs: c.integratedLufs };
   }
   const db = await getDb();
   const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, input.mediaAssetId)).limit(1);
@@ -70,10 +80,15 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
   if (existing) return { token: existing.token, expiryAt: existing.expiryAt.toISOString(), reused: true };
 
   await enforce("publish", client, RATE_LIMITS.publishPerClientPerHour, HOUR, "cards published");
-  const greeting = await resolveSlot("greeting", input.greeting);
+  const greeting = await resolveSlot("greeting", input.greeting, input.mood);
   // Wish cards have no jumpscare, so their timed playback is the greeting alone (31.5).
-  const scare = input.scare ? await resolveSlot("scare", input.scare) : null;
-  const total = scare ? timedDurationMs(greeting.durationMs, scare.durationMs) : greeting.durationMs;
+  const scare = input.scare ? await resolveSlot("scare", input.scare, input.mood) : null;
+  // An Animated_Card is one piece: a Dread card uses the same card for both parts (35.3).
+  const cardT = greeting.card ?? scare?.card;
+  if (cardT && (greeting.card?.id !== cardT.id || (scare && scare.card?.id !== cardT.id))) {
+    throw new AppError(400, "card_mix", "An animated card cannot be mixed with uploaded clips. Keep the card, or upload your own clips for every part.");
+  }
+  const total = cardT ? greeting.durationMs + (scare?.durationMs ?? 0) : scare ? timedDurationMs(greeting.durationMs, scare.durationMs) : greeting.durationMs;
   const err = durationError(total);
   if (err) throw err;
 
@@ -145,7 +160,9 @@ export async function lookupCard(token: string): Promise<CardLookup> {
 async function clipFor(token: string, slot: Slot, choice: SlotChoice | null): Promise<PlayableClip> {
   if (choice?.kind === "template") {
     const t = getTemplate(choice.templateId);
-    if (t) return { src: t[slot].src, durationMs: t[slot].durationMs, hasAudio: t[slot].hasAudio, integratedLufs: t[slot].integratedLufs };
+    if (t?.kind === "card") return { src: "", durationMs: slot === "greeting" ? t.card.durationMs : t.card.transitionMs, hasAudio: false, integratedLufs: null };
+    const c = t?.kind === "video" ? (slot === "greeting" ? t.greeting : t.scare) : undefined;
+    if (c) return { src: c.src, durationMs: c.durationMs, hasAudio: c.hasAudio, integratedLufs: c.integratedLufs };
   }
   if (choice?.kind === "upload") {
     const db = await getDb();
@@ -157,8 +174,13 @@ async function clipFor(token: string, slot: Slot, choice: SlotChoice | null): Pr
 
 export async function toPlayable(card: CardRow): Promise<PlayableCard> {
   const mood = parseMood(card.mood);
+  const occasion = (OCCASIONS.some((o) => o.id === card.occasion) ? card.occasion : "custom") as OccasionId;
+  const g = card.greetingSlot?.kind === "template" ? getTemplate(card.greetingSlot.templateId) : undefined;
   return {
     mood,
+    theme: themeOf(occasion),
+    kind: g?.kind === "card" ? "card" : "video",
+    cardTheme: g?.kind === "card" ? g.card.theme : null,
     recipientName: card.recipientName ?? "",
     openingText: card.openingText ?? "",
     finalMessage: card.finalMessage ?? "",

@@ -23,13 +23,20 @@ export function suggestText(occasion: OccasionId, recipientName: string, customO
           ? `Happy anniversary, ${name}. Every year with you is my favorite chapter. I love you.`
           : `Happy anniversary, ${name}. Every year with you is my favorite kind of surprise. I love you.`,
       };
-    case "graduation":
-      return { opening: `Congratulations, graduate ${name}!`, final: `You did it, ${name}. I am so proud of you. The future is lucky to have you.` };
-    case "ceremony":
-      return { opening: `A toast to you, ${name}!`, final: `Congratulations on this big day, ${name}. Wishing you joy that lasts long after the ceremony.` };
-    case "job-offer":
-      return { opening: `${name}, you got the job!`, final: `Congratulations on the new job, ${name}. They are lucky to have you. Go get them.` };
-    case "halloween":
+    case "christmas":
+      return {
+        opening: `Merry Christmas, ${name}!`,
+        final: wish
+          ? `Merry Christmas, ${name}. Wishing you a warm, bright season and a year full of good things.`
+          : `Merry Christmas, ${name}. Sorry about the fright. You are on my nice list, always.`,
+      };
+    case "congrats":
+      return {
+        opening: `Congratulations, ${name}!`,
+        final: wish
+          ? `Congratulations, ${name}! You worked so hard for this. I am so proud of you.`
+          : `Congratulations, ${name}. Sorry for the scare. You earned every bit of this.`,
+      };    case "halloween":
       return {
         opening: `Happy Halloween, ${name}!`,
         final: wish ? `Happy Halloween, ${name}. Here is to sweet treats and good company.` : `Happy Halloween, ${name}. Thanks for being a good sport. Treats are on me.`,
@@ -55,6 +62,21 @@ export const AUTO_STYLES: Record<Mood, { overlay: TextStyle; final: TextStyle }>
   wish: {
     overlay: { font: "playfair", size: 0.058, color: "#ffffff", x: 0.5, y: 0.2 },
     final: { font: "script", size: 0.062, color: "#1f2a44", x: 0.5, y: 0.48 },
+  },
+};
+
+/**
+ * Auto Style over an Animated_Card (36.1): dark ink on cream paper. The Dread card uses the old-letter face
+ * so it looks exactly like an ordinary letter until it burns.
+ */
+export const CARD_AUTO_OVERLAY: Record<"christmas" | "halloween", Record<Mood, TextStyle>> = {
+  christmas: {
+    wish: { font: "script", size: 0.064, color: "#8b1e24", x: 0.5, y: 0.36 },
+    dread: { font: "fell", size: 0.06, color: "#3b0d0c", x: 0.5, y: 0.36 },
+  },
+  halloween: {
+    wish: { font: "script", size: 0.064, color: "#5b2a86", x: 0.5, y: 0.42 },
+    dread: { font: "fell", size: 0.06, color: "#3b0d0c", x: 0.5, y: 0.42 },
   },
 };
 

@@ -1,4 +1,5 @@
 import manifestJson from "@/templates/manifest.json";
+import type { Mood, OccasionId } from "./cards/types";
 
 /** The only reader of templates/manifest.json (Requirement 24.1). */
 export interface TemplateClip {
@@ -15,13 +16,40 @@ export interface TemplateClip {
   momentaryMaxLufs: number | null;
 }
 
-export interface TemplateEntry {
+/** The occasion look a Template belongs to (Requirement 35). `custom` cards use `congrats`. */
+export type OccasionTheme = "anniversary" | "birthday" | "christmas" | "halloween" | "congrats";
+export const OCCASION_THEMES: readonly OccasionTheme[] = ["anniversary", "birthday", "christmas", "halloween", "congrats"];
+export const themeOf = (occasion: OccasionId): OccasionTheme => (occasion === "custom" ? "congrats" : occasion);
+
+/** Animated cards are drawn by the Player (components/player/AnimatedCard.tsx); they have no video file. */
+export type CardTheme = "christmas" | "halloween";
+export interface CardSpec {
+  theme: CardTheme;
+  label: string;
+  /** The letter, counted as the greeting in the Timed_Duration (36.2). */
+  durationMs: number;
+  /** Dread only: burn, jumpscare and dark letter, counted as transition time (36.5). */
+  transitionMs: number;
+}
+
+interface TemplateBase {
   id: string;
+  occasion: OccasionTheme;
+  mood: Mood;
   label: string;
   license: string;
-  greeting: TemplateClip;
-  scare: TemplateClip;
 }
+export interface VideoTemplate extends TemplateBase {
+  kind: "video";
+  greeting: TemplateClip;
+  /** Dread only. */
+  scare?: TemplateClip;
+}
+export interface CardTemplate extends TemplateBase {
+  kind: "card";
+  card: CardSpec;
+}
+export type TemplateEntry = VideoTemplate | CardTemplate;
 
 export interface TemplateManifest {
   version: number;
@@ -30,8 +58,25 @@ export interface TemplateManifest {
 
 export const manifest = manifestJson as TemplateManifest;
 
-export const DEFAULT_TEMPLATE_ID = manifest.templates[0].id;
-
 export function getTemplate(id: string): TemplateEntry | undefined {
   return manifest.templates.find((t) => t.id === id);
+}
+
+/** The Template the Creator uses for an occasion in a mood (35.3). */
+export function templateFor(occasion: OccasionId, mood: Mood): TemplateEntry {
+  const theme = themeOf(occasion);
+  const t = manifest.templates.find((x) => x.occasion === theme && x.mood === mood);
+  if (!t) throw new Error(`No ${mood} template for ${theme} in templates/manifest.json.`);
+  return t;
+}
+
+/** Every video clip in the manifest, for scripts that check or attribute files. */
+export function videoClips(m: TemplateManifest = manifest): Array<{ id: string; slot: "greeting" | "scare"; clip: TemplateClip }> {
+  const out: Array<{ id: string; slot: "greeting" | "scare"; clip: TemplateClip }> = [];
+  for (const t of m.templates) {
+    if (t.kind !== "video") continue;
+    out.push({ id: t.id, slot: "greeting", clip: t.greeting });
+    if (t.scare) out.push({ id: t.id, slot: "scare", clip: t.scare });
+  }
+  return out;
 }

@@ -3,14 +3,17 @@ import { fillBasics, uploadSlot, waitReady } from "./helpers";
 
 // Scenario 3 (Req 27.5): the true timed duration above 30 s is rejected.
 test("a 26 s greeting with the 4 s built-in scare is rejected in the UI and the API", async ({ page }) => {
-  await fillBasics(page, { recipient: "Pat", occasion: "graduation" });
+  await fillBasics(page, { recipient: "Pat", occasion: "congrats" });
   await uploadSlot(page, "greeting", "long-greeting.mp4");
   await waitReady(page, "greeting");
   await expect(page.getByTestId("duration-total")).toContainText(/3\d\.\d s \/ 30 s/);
   await expect(page.getByTestId("duration-error")).toContainText("seconds over the limit");
-  await expect(page.getByTestId("preview-full")).toBeDisabled();
-  await page.getByTestId("publish").click();
+  // Steps open in order, so a card over the limit cannot reach Preview & seal.
+  await page.getByTestId("step-next").click();
   await expect(page.getByTestId("form-error")).toContainText("over the limit");
+  await expect(page.getByTestId("creator")).toHaveAttribute("data-step", "clips");
+  await expect(page.getByTestId("step-seal")).toBeDisabled();
+  await expect(page.getByTestId("publish")).toHaveCount(0);
   await expect(page.getByTestId("share-panel")).toHaveCount(0);
 
   // Forged request claiming a short duration: the server re-measures and refuses.
@@ -23,11 +26,11 @@ test("a 26 s greeting with the 4 s built-in scare is rejected in the UI and the 
     data: {
       publishRequestId: `forged-${Date.now()}-padpadpadpad`,
       recipientName: "Pat",
-      occasion: "graduation",
+      occasion: "congrats",
       openingText: "Hi",
       finalMessage: "Bye",
       timedDurationMs: 1000,
-      greeting: { kind: "template", templateId: "classic" },
+      greeting: { kind: "template", templateId: "anniversary-dread" },
       scare: { kind: "upload", mediaAssetId: "00000000-0000-0000-0000-000000000000", secret: "x" },
     },
   });

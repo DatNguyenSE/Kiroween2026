@@ -34,12 +34,11 @@ export interface SiteCopy {
 }
 
 export const OCCASION_CHIPS: { id: OccasionId; label: string }[] = [
-  { id: "birthday", label: "Birthday" },
   { id: "anniversary", label: "Anniversary" },
-  { id: "graduation", label: "Graduation" },
-  { id: "ceremony", label: "Ceremony" },
-  { id: "job-offer", label: "Job offer" },
+  { id: "birthday", label: "Birthday" },
+  { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
+  { id: "congrats", label: "Congrats" },
   { id: "custom", label: "Something else" },
 ];
 
@@ -79,11 +78,11 @@ export const COPY: Record<Mood, SiteCopy> = {
       },
       {
         key: "b3",
-        occasion: "graduation",
+        occasion: "congrats",
         scene: "grad",
-        title: "Graduations",
-        body: "Cheer them across the stage, wherever you are.",
-        action: "Start a graduation card",
+        title: "Congrats",
+        body: "A new job, a new home, a big win. Cheer them on.",
+        action: "Start a congrats card",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
@@ -123,11 +122,11 @@ export const COPY: Record<Mood, SiteCopy> = {
       },
       {
         key: "b3",
-        occasion: "graduation",
+        occasion: "congrats",
         scene: "grad",
-        title: "Graduations",
-        body: "Walk the stage. Look behind you.",
-        action: "Scare the graduate",
+        title: "Congrats",
+        body: "Big news. Bigger fright.",
+        action: "Scare the winner",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
