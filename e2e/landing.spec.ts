@@ -88,3 +88,27 @@ test("reduced motion: no sway, a plain crossfade (30.9)", async ({ browser }) =>
   expect(new URL(page.url()).pathname).toBe("/");
   await ctx.close();
 });
+
+test("examples: Christmas wide first, then Halloween and Congrats, each with a Dread twin; four chips (40.1, 40.3, 40.4)", async ({ page }) => {
+  await ready(page);
+  const banners = page.locator('[data-testid^="banner-"]');
+  await expect(banners).toHaveCount(3);
+  expect(await banners.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual([
+    "banner-christmas",
+    "banner-halloween",
+    "banner-congrats",
+  ]);
+  const xmas = (await page.getByTestId("banner-christmas").boundingBox())!;
+  const hall = (await page.getByTestId("banner-halloween").boundingBox())!;
+  // Desktop: one wide banner over a row of two. Phones stack all three at full width.
+  if (page.viewportSize()!.width > 820) expect(xmas.width).toBeGreaterThan(hall.width * 1.5);
+  else expect(Math.abs(xmas.width - hall.width)).toBeLessThan(2);
+  // Each Wish photo has a Dread twin in the same place, so the nightfall turns one into the other.
+  for (const o of ["christmas", "halloween", "congrats"]) {
+    const srcs = await page.locator(`[data-key="b-${o}"] .lp-banner-img`).evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+    expect(srcs).toEqual([`/photo/landing/ex-${o}-wish.webp`, `/photo/landing/ex-${o}-dread.webp`]);
+  }
+  for (const id of ["christmas", "halloween", "congrats", "custom"]) await expect(page.getByTestId(`chip-${id}`)).toBeVisible();
+  // Nothing scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

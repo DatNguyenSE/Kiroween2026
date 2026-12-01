@@ -8,11 +8,13 @@ export interface Step {
   title: string;
   body: string;
 }
+/** The example scenes. Each has a Wish photo and a Dread twin of the same composition. */
+export type BannerScene = "christmas" | "halloween" | "congrats" | "grad";
 export interface Banner {
   key: string;
   occasion: OccasionId;
-  /** Background picture: `public/mood/scene/ex-<scene>-<mood>.webp`. */
-  scene: "grad";
+  /** Background picture, see `bannerSrc`. */
+  scene: BannerScene;
   title: string;
   body: string;
   action: string;
@@ -59,11 +61,27 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesTitle: "Something for every kind of celebration.",
     banners: [
       {
-        key: "b3",
+        key: "b-christmas",
+        occasion: "christmas",
+        scene: "christmas",
+        title: "Christmas",
+        body: "A letter from a snowy cabin with a gift tucked inside. Unwrap it.",
+        action: "Start a Christmas card",
+      },
+      {
+        key: "b-halloween",
+        occasion: "halloween",
+        scene: "halloween",
+        title: "Halloween",
+        body: "Candy, costumes and a friendly ghost at the door. Knock three times.",
+        action: "Start a Halloween card",
+      },
+      {
+        key: "b-congrats",
         occasion: "congrats",
-        scene: "grad",
+        scene: "congrats",
         title: "Congrats",
-        body: "A new job, a new home, a big win. Cheer them on.",
+        body: "A new job, a new home, a big win. Pull the string.",
         action: "Start a congrats card",
       },
     ],
@@ -87,17 +105,42 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesTitle: "Something for every kind of victim.",
     banners: [
       {
-        key: "b3",
+        key: "b-christmas",
+        occasion: "christmas",
+        scene: "christmas",
+        title: "Christmas",
+        body: "The lights are on, but nobody answers. Something waits in the box. Unwrap it.",
+        action: "Wrap a scare",
+      },
+      {
+        key: "b-halloween",
+        occasion: "halloween",
+        scene: "halloween",
+        title: "Halloween",
+        body: "The candles are lit. Someone is home. Knock three times.",
+        action: "Haunt the doorstep",
+      },
+      {
+        key: "b-congrats",
         occasion: "congrats",
-        scene: "grad",
+        scene: "congrats",
         title: "Congrats",
-        body: "Big news. Bigger fright.",
+        body: "Big news. Bigger fright. Pull the string.",
         action: "Scare the winner",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
   },
 };
+
+/**
+ * The picture behind a banner. The occasion scenes are real photographs (`public/photo/landing/`, made by
+ * `scripts/prepare-photos-landing.ts`, credits in `docs/attributions/landing.md`); the older graduation
+ * scene stays in `public/mood/scene/`.
+ */
+export function bannerSrc(scene: BannerScene, mood: Mood): string {
+  return scene === "grad" ? `/mood/scene/ex-grad-${mood}.webp` : `/photo/landing/ex-${scene}-${mood}.webp`;
+}
 
 /** Where each Creator link goes, carrying the mood and an optional occasion. */
 export function createHref(mood: Mood, occasion?: OccasionId): string {

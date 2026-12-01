@@ -4,6 +4,26 @@
    the gesture completes: `reward` is the Wish payoff, `dud`/`again` are the Dread fake-out. No effect
    flashes more than three times a second. Reduced motion keeps opacity-only changes. */
 
+/* The popper sits low in the frame, over the dress in the last frame of the greeting footage
+   (public/templates/congrats-greeting.mp4), so the opening text above it stays clear. */
+.ritual.ritual-popper {
+  justify-content: flex-end;
+  gap: 8px;
+  /* A deeper scrim at the bottom: the footage is busy there (hand, sparkler, dress folds). */
+  background: linear-gradient(180deg, rgba(12, 6, 4, 0) 38%, rgba(12, 6, 4, 0.34) 70%, rgba(12, 6, 4, 0.66) 100%);
+}
+.ritual-popper .ritual-visual {
+  width: min(66%, 290px);
+}
+.ritual-popper .ritual-btn {
+  box-shadow:
+    0 4px 0 rgba(40, 18, 10, 0.55),
+    0 10px 26px rgba(20, 8, 4, 0.5);
+}
+.ritual-popper .ritual-hint {
+  background: rgba(24, 12, 8, 0.74);
+}
+
 .pop-scene {
   position: absolute;
   inset: 0;
@@ -24,12 +44,29 @@
   position: absolute;
   inset: 0;
 }
+/* A soft champagne halo, like the bokeh behind it, lifts the popper off the busy frame. */
+.pop-body::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: -6%;
+  height: 72%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 220, 160, 0.3), rgba(255, 205, 130, 0.12) 55%, rgba(255, 205, 130, 0));
+  transition: opacity 1.2s ease;
+}
+.pop-dud .pop-body::before,
+.pop-again .pop-body::before {
+  opacity: 0;
+}
 .pop-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4));
+  /* A warm, soft contact shadow, then a tight one so the edge stays crisp on video. */
+  filter: drop-shadow(0 14px 16px rgba(30, 12, 6, 0.5)) drop-shadow(0 2px 2px rgba(30, 12, 6, 0.45));
   transform-origin: 50% 66%;
   animation: pop-bob 3.6s ease-in-out infinite alternate;
 }
@@ -63,6 +100,7 @@
   height: 100%;
   margin-left: -1px;
   background: linear-gradient(180deg, #fff7df, #d9c08a);
+  box-shadow: 0 1px 2px rgba(30, 12, 6, 0.5);
   border-radius: 2px;
 }
 .pop-knot {
@@ -84,7 +122,8 @@
   width: 20px;
   height: 22px;
   margin-left: -10px;
-  background: linear-gradient(180deg, #f4c84a, #e8654f 60%, #c7922a);
+  background: linear-gradient(180deg, #f1cf7a, #b4505c 60%, #c7922a);
+  filter: drop-shadow(0 2px 2px rgba(30, 12, 6, 0.5));
   clip-path: polygon(50% 0, 100% 16%, 90% 100%, 74% 64%, 60% 100%, 50% 62%, 40% 100%, 26% 64%, 10% 100%, 0 16%);
   transform-origin: 50% 0;
   animation: pop-tassel-sway 1.9s ease-in-out infinite alternate;
@@ -128,7 +167,8 @@
   inset: -130%;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 36%, rgba(255, 221, 150, 0.95), rgba(255, 196, 90, 0.35) 34%, rgba(255, 196, 90, 0) 62%);
+  /* Champagne light, not amber: a warm lift that keeps the footage and the button readable. */
+  background: radial-gradient(circle at 50% 30%, rgba(255, 240, 214, 0.72), rgba(255, 214, 160, 0.22) 18%, rgba(255, 214, 160, 0) 34%);
 }
 .pop-reward .pop-glow {
   animation: pop-glow-kf 2.4s ease-out both;
@@ -138,10 +178,10 @@
     opacity: 0;
   }
   22% {
-    opacity: 1;
+    opacity: 0.85;
   }
   70% {
-    opacity: 0.75;
+    opacity: 0.5;
   }
   100% {
     opacity: 0;
@@ -194,11 +234,11 @@
 @keyframes pop-slump {
   from {
     transform: rotate(0);
-    filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4)) saturate(1);
+    filter: drop-shadow(0 14px 16px rgba(30, 12, 6, 0.5)) drop-shadow(0 2px 2px rgba(30, 12, 6, 0.45)) saturate(1);
   }
   to {
     transform: rotate(9deg) translateY(3px);
-    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)) saturate(0.35) brightness(0.72);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)) saturate(0.35) brightness(0.72);
   }
 }
 /* The spent tassel loses its cheer too. */
@@ -239,8 +279,14 @@
   will-change: transform, opacity;
   animation: pop-fly var(--dur, 1.8s) cubic-bezier(0.15, 0.7, 0.4, 1) var(--delay, 0s) both;
 }
+.pop-piece {
+  box-shadow: 0 1px 2px rgba(30, 12, 6, 0.35);
+}
 .pop-piece-streamer {
   border-radius: 6px;
+}
+.pop-piece-sequin {
+  border-radius: 50%;
 }
 @keyframes pop-fly {
   0% {
@@ -267,6 +313,12 @@
 .pop-confetti-reduced {
   opacity: 0;
   transition: opacity 0.6s ease;
+  /* The static scatter spreads over the frame and rests behind the popper, so it never hides the cone. */
+  inset: -90% -45% 6%;
+  z-index: 0;
+}
+.ritual-reduced .pop-body {
+  z-index: 1;
 }
 .pop-confetti-reduced[data-shown] {
   opacity: 1;
@@ -292,6 +344,11 @@
   .pop-confetti {
     opacity: 0;
     transition: opacity 0.6s ease;
+    inset: -90% -45% 6%;
+    z-index: 0;
+  }
+  .pop-body {
+    z-index: 1;
   }
   .pop-confetti[data-shown] {
     opacity: 1;

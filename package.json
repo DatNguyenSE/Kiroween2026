@@ -18,6 +18,7 @@
     "migrate": "drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "templates:generate": "tsx scripts/generate-template-clips.ts",
+    "templates:congrats": "tsx scripts/build-congrats-clips.ts",
     "fixtures:generate": "tsx scripts/generate-fixtures.ts",
     "sfx:generate": "tsx scripts/generate-sfx.ts",
     "check:templates": "tsx scripts/check-templates.ts",

@@ -13,10 +13,52 @@ export interface CardText {
   lines: string[];
 }
 
+/**
+ * A holly sprig for the Christmas card: two veined leaves and three berries. Wish: glossy green and red.
+ * Dread: the same sprig, withered black, with one berry bleeding (landing.css `.sc-holly`).
+ */
+function Holly() {
+  return (
+    <svg className="sc-holly" viewBox="0 0 120 60" aria-hidden="true">
+      <path
+        className="sc-holly-leaf"
+        d="M58 34 C50 30 46 22 38 22 C40 18 36 14 30 15 C31 10 25 7 20 9 C20 4 13 2 8 5 C14 9 13 15 18 18 C14 21 16 27 22 27 C21 32 27 35 32 33 C33 38 40 40 44 37 C48 40 54 38 58 34Z"
+      />
+      <path
+        className="sc-holly-leaf"
+        d="M62 34 C70 30 74 22 82 22 C80 18 84 14 90 15 C89 10 95 7 100 9 C100 4 107 2 112 5 C106 9 107 15 102 18 C106 21 104 27 98 27 C99 32 93 35 88 33 C87 38 80 40 76 37 C72 40 66 38 62 34Z"
+      />
+      <path className="sc-holly-vein" d="M58 33 C44 26 26 16 10 6 M62 33 C76 26 94 16 110 6" />
+      <circle className="sc-holly-berry" cx="53" cy="38" r="6.5" />
+      <circle className="sc-holly-berry" cx="67" cy="38" r="6.5" />
+      <circle className="sc-holly-berry" cx="60" cy="29" r="6.5" />
+      <circle className="sc-holly-shine" cx="51" cy="36" r="1.8" />
+      <circle className="sc-holly-shine" cx="65" cy="36" r="1.8" />
+      <circle className="sc-holly-shine" cx="58" cy="27" r="1.8" />
+      <path className="sc-holly-drip" d="M66 43 C66 48 65 52 66.5 57 C68 52 67.5 48 68 43Z" />
+    </svg>
+  );
+}
+
 /** A greeting card face. `theme` picks paper and ink for Wish; every Dread card is the haunted letter. */
-export function ShowCard({ mood, theme, text, className = "" }: { mood: Mood; theme: string; text: CardText; className?: string }) {
+export function ShowCard({
+  mood,
+  theme,
+  text,
+  className = "",
+  deco,
+}: {
+  mood: Mood;
+  theme: string;
+  text: CardText;
+  className?: string;
+  /** An ornament drawn on the card, in the costume of the mood. */
+  deco?: "holly";
+}) {
   return (
     <div className={`sc sc-${mood} sc-${theme} ${className}`} aria-hidden="true">
+      {theme === "xmas" && mood === "wish" && <span className="sc-snow" />}
+      {deco === "holly" && <Holly />}
       <div className="sc-frame">
         <span className="sc-lead">{text.lead}</span>
         <span className="sc-title">{text.title}</span>

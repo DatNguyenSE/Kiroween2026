@@ -34,7 +34,8 @@ function Piece({ title, background, children }: { title: string; background: str
 
 /** The words where the Auto Style puts them, so the art can be judged around real text. */
 function Words({ theme, text, dark }: { theme: Theme; text: string; dark: boolean }) {
-  const s = CARD_AUTO_OVERLAY[theme].dread;
+  // The Dread letter wears the Dread style until it burns; the Wish style is shown on the Wish letter row.
+  const s = CARD_AUTO_OVERLAY[theme][dark ? "dread" : "wish"];
   return (
     <p
       style={{
@@ -77,7 +78,7 @@ export default function CardArtReviewPage() {
         {THEMES.map((theme) => {
           const opening = suggestText(theme, "Mia", "", "dread").opening;
           const ghost = ghostTwin(opening, theme, "Mia");
-          const bg = theme === "christmas" ? "radial-gradient(120% 80% at 50% 100%, #1d4a2c, #0f2a1b 60%, #08170f)" : "linear-gradient(180deg, #3b2363, #6a3a7a 55%, #e0864a)";
+          const bg = theme === "christmas" ? "radial-gradient(120% 80% at 50% 100%, #1d4a2c, #0f2a1b 60%, #08170f)" : "radial-gradient(120% 80% at 50% 100%, #3a2416, #161226 60%, #0a0914)";
           return (
             <section key={theme} aria-label={`${theme} art`} style={{ display: "flex", flexWrap: "wrap", gap: 24, justifyContent: "center" }} data-testid={`art-${theme}`}>
               <Piece title={`${theme}: letter`} background={bg}>

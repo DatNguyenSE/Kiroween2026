@@ -5,7 +5,7 @@ import type { Ref } from "react";
 import type { Mood } from "@/lib/cards/types";
 import { OccasionIcon, ShowCard, Sparks, StepArt } from "./art";
 import { cornerWeb } from "./cobweb";
-import { COPY, createHref, OCCASION_CHIPS } from "./content";
+import { bannerSrc, COPY, createHref, OCCASION_CHIPS } from "./content";
 
 type Corner = "tl" | "tr" | "br" | "bl";
 const TURN: Record<Corner, number> = { tl: 0, tr: 90, br: 180, bl: 270 };
@@ -274,7 +274,7 @@ export function Scene({ mood, active, demo, step, onStep, primaryRef, heroExtra,
           <div className="lp-hero-card" data-key="card" aria-hidden="true">
             <div className="lp-swing">
               <Cord mood={mood} />
-              <ShowCard mood={mood} theme="berry" text={c.card} className="lp-mailcard" />
+              <ShowCard mood={mood} theme="xmas" text={c.card} className="lp-mailcard" deco="holly" />
             </div>
           </div>
         </div>
@@ -365,10 +365,15 @@ export function Scene({ mood, active, demo, step, onStep, primaryRef, heroExtra,
         </h2>
         <div className="lp-banners">
           {c.banners.map((b, i) => (
-            <article key={b.key} className={`lp-banner lp-banner-${i}`} data-key={b.key}>
+            <article
+              key={b.key}
+              className={`lp-banner lp-banner-${i} lp-banner-${b.scene}`}
+              data-key={b.key}
+              data-testid={active ? `banner-${b.occasion}` : undefined}
+            >
               {dread && <Web id={`w-${b.key}`} corner={i === 1 ? "bl" : "tr"} size={i === 0 ? 170 : 120} seed={40 + i} />}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="lp-banner-img" src={`/mood/scene/ex-${b.scene}-${mood}.webp`} alt="" loading="lazy" aria-hidden="true" />
+              <img className="lp-banner-img" src={bannerSrc(b.scene, mood)} alt="" loading="lazy" aria-hidden="true" />
               {dread && <span className="lp-banner-fog" aria-hidden="true" />}
               <div className="lp-banner-copy">
                 <h3>{b.title}</h3>

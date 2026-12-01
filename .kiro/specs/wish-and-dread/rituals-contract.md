@@ -155,3 +155,12 @@ The team wants pictures of the real world, never AI slop. The quality bar is the
 
 - This contract: `.kiro/specs/wish-and-dread/rituals-contract.md` (tracked). The `.tmp/` copy is local only.
 - The lead's handoff, status and next waves: `docs/HANDOFF.md`.
+
+
+## Hard budget (every worker agent, to avoid endless loops)
+
+- At most 3 improve-and-look screenshot rounds. After round 3, stop polishing and report.
+- At most 4 web searches per subject and 2 download attempts per photo or clip; then pick another source or report the gap.
+- If the same command fails twice with the same error, stop retrying it and report the error.
+- Never wait in a loop for another agent's work. If something you need is missing, report it.
+- Finish within about 25 minutes of work. Partial work plus an honest report beats a long loop.

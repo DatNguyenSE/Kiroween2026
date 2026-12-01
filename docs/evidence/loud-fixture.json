@@ -1,7 +1,7 @@
 {
   "fixture": "fixtures/loud-scare.mp4",
   "slot": "scare",
-  "measuredAt": "2026-12-01T17:04:03.559Z",
+  "measuredAt": "2026-12-01T19:08:16.266Z",
   "thresholds": {
     "peakCapDbtp": -1.5,
     "shortTermLimitLufs": -14,
@@ -24,8 +24,8 @@
   "attempts": 1,
   "audioSilent": false,
   "pairedWithTemplateGreeting": {
-    "greetingIntegratedLufs": -19.9,
-    "playerScareGainDb": -5.8
+    "greetingIntegratedLufs": -19,
+    "playerScareGainDb": -4.9
   },
   "notes": [],
   "pass": true
