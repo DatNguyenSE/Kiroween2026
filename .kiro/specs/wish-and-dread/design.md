@@ -476,7 +476,7 @@ The Unmask_Sound plays from the same user gesture that ends the pull (release, c
 | Asset | Source | Format |
 |---|---|---|
 | Spider body (legs as separate groups) | Team | SVG |
-| Icon_Pairs in use: balloon/ghost, heart/bat, pumpkin/witch cat. Dread letter: `dread/letter.webp` (Canva AI) | Team | Transparent WebP |
+| Hero scene pair: `scene/garden-wish.webp` (garden by day) and `scene/garden-dread.webp` (the same place as a graveyard by night), same composition, behind a half-words, half-card hero. Dread letter: `dread/letter.webp`. All Canva AI | Team | WebP |
 | Cobwebs: two top corners and a torn bottom-left web with hanging threads and dew, all drawn in code (`components/landing/cobweb.ts`) | Code | SVG |
 | Stamp | Team | SVG |
 | 4 Wish greeting clips, 4 Dread greeting + scare pairs | Pexels, Pixabay, Mixkit, or FFmpeg | MP4 after re-encode |

@@ -11,10 +11,11 @@ export interface Step {
 export interface Banner {
   key: string;
   occasion: OccasionId;
+  /** Background picture: `public/mood/scene/ex-<scene>-<mood>.webp`. */
+  scene: "anniv" | "bday" | "grad";
   title: string;
   body: string;
   action: string;
-  card: { lead: string; title: string; lines: string[] };
 }
 export interface SiteCopy {
   headline: string;
@@ -63,26 +64,26 @@ export const COPY: Record<Mood, SiteCopy> = {
       {
         key: "b1",
         occasion: "anniversary",
+        scene: "anniv",
         title: "Anniversaries",
         body: "A clip of the two of you, then the words you mean most.",
         action: "Start an anniversary card",
-        card: { lead: "Sam & Alex", title: "Five Years", lines: ["Thank you for every", "ordinary Tuesday."] },
       },
       {
         key: "b2",
         occasion: "birthday",
+        scene: "bday",
         title: "Birthdays",
         body: "Confetti first, kind words last.",
         action: "Start a birthday card",
-        card: { lead: "For Mia", title: "Hooray!", lines: ["Thirty looks good", "on you."] },
       },
       {
         key: "b3",
         occasion: "graduation",
+        scene: "grad",
         title: "Graduations",
         body: "Cheer them across the stage, wherever you are.",
         action: "Start a graduation card",
-        card: { lead: "Class of 2026", title: "You Did It", lines: ["The future is lucky", "to have you."] },
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
@@ -107,26 +108,26 @@ export const COPY: Record<Mood, SiteCopy> = {
       {
         key: "b1",
         occasion: "anniversary",
+        scene: "anniv",
         title: "Anniversaries",
         body: "Five years together. One tiny heart attack.",
         action: "Scare your sweetheart",
-        card: { lead: "Sam & Alex", title: "Five Years", lines: ["I would die for you.", "Shall we test it?"] },
       },
       {
         key: "b2",
         occasion: "birthday",
+        scene: "bday",
         title: "Birthdays",
         body: "Blow out the candles. Then the lights.",
         action: "Scare the birthday girl",
-        card: { lead: "For Mia", title: "Surprise", lines: ["Thirty looks good", "on you. For now."] },
       },
       {
         key: "b3",
         occasion: "graduation",
+        scene: "grad",
         title: "Graduations",
         body: "Walk the stage. Look behind you.",
         action: "Scare the graduate",
-        card: { lead: "Class of 2026", title: "Rest In Peace", lines: ["Your student life,", "that is."] },
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",

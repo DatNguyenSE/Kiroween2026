@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Mood, OccasionId } from "@/lib/cards/types";
 
 /**
@@ -29,13 +30,36 @@ export function ShowCard({ mood, theme, text, className = "" }: { mood: Mood; th
   );
 }
 
-/** An open envelope with a patterned liner, seen from the front. */
-export function Envelope({ mood, className = "" }: { mood: Mood; className?: string }) {
+/**
+ * The last How it works step, played out: the card slides into the envelope, the flap folds down, the wax
+ * seal is pressed on, then the link appears and gets copied (landing.css `.se`). "Seal it again" replays it
+ * by mounting a fresh copy. Reduced motion shows the sealed envelope straight away.
+ */
+function SealAndSend({ mood }: { mood: Mood }) {
+  const [take, setTake] = useState(0);
   return (
-    <div className={`env env-${mood} ${className}`} aria-hidden="true">
-      <span className="env-liner" />
-      <span className="env-back" />
-      <span className="env-front" />
+    <div className="sa-send">
+      <div key={take} className="sa-send-art" aria-hidden="true">
+        <div className={`se se-${mood}`}>
+          <span className="se-back" />
+          <span className="se-card" />
+          <span className="se-front" />
+          <span className="se-flap" />
+          <span className="se-seal">
+            <span>{mood === "dread" ? "D" : "W"}</span>
+          </span>
+        </div>
+        <div className="sa-link">
+          <span>wishanddread.app/c/••••••</span>
+          <span className="sa-btn">
+            <span className="sa-btn-a">Copy link</span>
+            <span className="sa-btn-b">Copied</span>
+          </span>
+        </div>
+      </div>
+      <button key={`r${take}`} type="button" className="se-again" onClick={() => setTake((n) => n + 1)}>
+        Seal it again
+      </button>
     </div>
   );
 }
@@ -121,7 +145,7 @@ export function OccasionIcon({ id }: { id: OccasionId }) {
 export function StepArt({ mood, index }: { mood: Mood; index: number }) {
   const dread = mood === "dread";
   return (
-    <div className={`sa sa-${mood}`} data-step={index} aria-hidden="true">
+    <div className={`sa sa-${mood}`} data-step={index} aria-hidden={index === 3 ? undefined : true}>
       {index === 0 && (
         <div className="sa-write">
           <div className="sa-field">
@@ -162,15 +186,7 @@ export function StepArt({ mood, index }: { mood: Mood; index: number }) {
           <span className="sa-pill">Private preview</span>
         </div>
       )}
-      {index === 3 && (
-        <div className="sa-send">
-          <Envelope mood={mood} className="sa-env" />
-          <div className="sa-link">
-            <span>wishanddread.app/c/••••••</span>
-            <span className="sa-btn">Copy link</span>
-          </div>
-        </div>
-      )}
+      {index === 3 && <SealAndSend mood={mood} />}
     </div>
   );
 }
