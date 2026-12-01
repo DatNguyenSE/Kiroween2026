@@ -18,6 +18,8 @@ import { GhostCarrier } from "./GhostCarrier";
 import { emptySlot, SlotPicker, type SlotState } from "./SlotPicker";
 import { StyleControls } from "./StyleControls";
 import { TypingCritters } from "./TypingCritters";
+import { GhostTwinLine } from "./GhostTwinLine"; // haunted creator (43)
+import { hauntedVoice, HoldToSeal } from "./HoldToSeal"; // haunted creator (43)
 import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
 
 interface Props {
@@ -83,6 +85,7 @@ const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.rando
 export function Creator({ mood, initialOccasion }: Props) {
   const auto = AUTO_STYLES[mood];
   const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
+  const say = hauntedVoice(mood); // haunted creator (43): Dread wording for the Creator's own errors
   const copy = COPY[mood];
   const [recipientName, setRecipientName] = useState("");
   const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "congrats");
@@ -311,11 +314,11 @@ export function Creator({ mood, initialOccasion }: Props) {
 
   const validate = (): FieldErrors => {
     const e: FieldErrors = {};
-    if (!recipientName.trim()) e.recipientName = "Enter the recipient's name.";
-    if (!openingText.trim()) e.openingText = "Enter the opening text.";
-    if (!finalMessage.trim()) e.finalMessage = "Enter the final message.";
-    if (!slotReady("greeting")) e.greeting = "The greeting clip is not ready yet.";
-    if (mood === "dread" && !slotReady("scare")) e.scare = "The jumpscare clip is not ready yet.";
+    if (!recipientName.trim()) e.recipientName = say("Enter the recipient's name."); // haunted creator (43)
+    if (!openingText.trim()) e.openingText = say("Enter the opening text."); // haunted creator (43)
+    if (!finalMessage.trim()) e.finalMessage = say("Enter the final message."); // haunted creator (43)
+    if (!slotReady("greeting")) e.greeting = say("The greeting clip is not ready yet."); // haunted creator (43)
+    if (mood === "dread" && !slotReady("scare")) e.scare = say("The jumpscare clip is not ready yet."); // haunted creator (43)
     return e;
   };
 
@@ -325,11 +328,11 @@ export function Creator({ mood, initialOccasion }: Props) {
     setFormError(null);
     if (Object.keys(e).length) {
       openFirstError(e);
-      setFormError("Some fields need attention before you can publish.");
+      setFormError(say("Some fields need attention before you can publish.")); // haunted creator (43)
       return;
     }
     if (overBy > 0) {
-      setFormError(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit.`);
+      setFormError(say(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit.`)); // haunted creator (43)
       return;
     }
     setPublishing(true);
@@ -362,13 +365,13 @@ export function Creator({ mood, initialOccasion }: Props) {
           setErrors(err.fields as FieldErrors);
           openFirstError(err.fields as FieldErrors);
         }
-        setFormError(err.message ?? "Publishing failed. Try again.");
+        setFormError(err.message ?? say("Publishing failed. Try again.")); // haunted creator (43): server messages pass unchanged
         return;
       }
       setPublished({ token: body.token, path: body.path, expiryAt: body.expiryAt, anonymous: anonymous || !senderName.trim() });
       window.scrollTo({ top: 0 });
     } catch {
-      setFormError("We could not reach the server. Check your connection and select Publish again. You will not get a duplicate card.");
+      setFormError(say("We could not reach the server. Check your connection and select Publish again. You will not get a duplicate card.")); // haunted creator (43)
     } finally {
       setPublishing(false);
     }
@@ -410,11 +413,11 @@ export function Creator({ mood, initialOccasion }: Props) {
       const mine = Object.fromEntries(Object.entries(e).filter(([k]) => FIELD_STEP[k as FieldName] === step)) as FieldErrors;
       setErrors((x) => ({ ...x, ...mine }));
       if (step === "clips" && overBy > 0 && !Object.keys(mine).length) {
-        setFormError(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.`);
+        setFormError(say(`Your clips run ${(totalMs / 1000).toFixed(1)} seconds, ${(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.`)); // haunted creator (43)
       } else if (step === "clips" && anyProcessing) {
-        setFormError("An upload is still processing. You can continue when it finishes.");
+        setFormError(say("An upload is still processing. You can continue when it finishes.")); // haunted creator (43)
       } else {
-        setFormError("Fill in the highlighted fields to continue.");
+        setFormError(say("Fill in the highlighted fields to continue.")); // haunted creator (43)
       }
       return;
     }
@@ -436,7 +439,7 @@ export function Creator({ mood, initialOccasion }: Props) {
       </div>
       {overBy > 0 && (
         <strong role="alert" data-testid="duration-error">
-          {(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.
+          {say(`${(overBy / 1000).toFixed(1)} seconds over the limit. Choose a shorter clip.`) /* haunted creator (43) */}
         </strong>
       )}
     </div>
@@ -562,6 +565,8 @@ export function Creator({ mood, initialOccasion }: Props) {
                     setOpeningText(e.target.value);
                     setEdited((x) => ({ ...x, opening: true }));
                   }}
+                {/* haunted creator (43): the Ghost_Text under the opening text, Dread only (42.5) */}
+                {mood === "dread" && <GhostTwinLine text={openingText} theme={themeOf(occasion)} recipientName={recipientName} />}
                   aria-invalid={!!errors.openingText}
                   data-testid="opening-text"
                 />
@@ -708,7 +713,10 @@ export function Creator({ mood, initialOccasion }: Props) {
                 Back
               </button>
             )}
-            {step === "seal" ? (
+            {/* haunted creator (43): Dread seals by holding (Hold_To_Seal); Wish keeps its button */}
+            {step === "seal" && mood === "dread" ? (
+              <HoldToSeal onSeal={() => void publish()} busy={publishing} disabled={publishing || anyProcessing} />
+            ) : step === "seal" ? (
               <button type="button" className="btn btn-primary" onClick={publish} disabled={publishing || anyProcessing} data-testid="publish">
                 {publishing ? "Sealing…" : "Seal & publish"}
               </button>

@@ -41,12 +41,32 @@ test("the recipient flow works with the keyboard only, ritual included", async (
   await expect(page.getByTestId("prank-cta")).toBeFocused();
 });
 
-test("reduced motion removes the drip animation", async ({ browser }) => {
+test("the judges' letter works with the keyboard only: Open Letter, the unwrap ritual, the final card (44.4, 41.5, 41.7, 41.8)", async ({ page }) => {
+  await page.goto("/demo");
+  await expect(page.getByTestId("sealed-letter")).toContainText("For the Kiroween judges");
+  await expect(page.getByTestId("open-letter")).toBeFocused();
+  await page.keyboard.press("Enter");
+  // The Christmas Dread Animated_Card: the letter, then the ritual.
+  await waitScene(page, "card", 5_000);
+  await expect(page.getByTestId("animated-card")).toBeVisible();
+  // Enter unwraps the gift; after the fake-out "Look inside" takes focus and Enter starts the Dread part.
+  expect(await passRitual(page, { mood: "dread", keyboard: true, timeout: 20_000 })).toBe("unwrap");
+  await waitScene(page, "card", 5_000);
+  await waitScene(page, "final", 20_000);
+  await expect(page.getByTestId("final-card")).toContainText("Thank you for opening this letter");
+  await expect(page.getByTestId("final-card")).toContainText("With love, the Wish & Dread team");
+  await page.getByTestId("prank-cta").focus();
+  await expect(page.getByTestId("prank-cta")).toBeFocused();
+});
+
+test("reduced motion: no drip animation, opacity-only ritual and card, and the judges' letter still plays through", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/demo");
   await openLetter(page);
-  await waitScene(page, /^(greeting|card)$/, 10_000);
+  // The judges' letter is an Animated_Card: scene `card` plays the letter, drawn in its reduced variant.
+  await waitScene(page, "card", 10_000);
+  await expect(page.getByTestId("animated-card")).toHaveClass(/\bac-reduced\b/);
   // Drips animate only inside a Dread stage (`.mood-dread`). With the ritual, the greeting ends the same in
   // both moods, so probe the stylesheet with a drip inside a Dread stage instead of waiting for the scare.
   const anim = await page
@@ -63,5 +83,19 @@ test("reduced motion removes the drip animation", async ({ browser }) => {
       return name;
     });
   expect(anim).toBe("none");
+  // The unwrap ritual keeps its steps but drops movement (41.13): no transform or keyframes on the control.
+  await waitScene(page, "ritual", 20_000);
+  await expect(page.getByTestId("ritual")).toHaveClass(/\britual-reduced\b/);
+  const motion = await page.getByTestId("ritual-action").evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { transform: s.transform, animation: s.animationName };
+  });
+  expect(motion).toEqual({ transform: "none", animation: "none" });
+  await passRitual(page, { mood: "dread", timeout: 5_000 });
+  // The Dread part (scare, bleed, burn, dark letter) runs on the same reduced card, then the final card.
+  await waitScene(page, "card", 5_000);
+  await expect(page.getByTestId("animated-card")).toHaveClass(/\bac-reduced\b/);
+  await waitScene(page, "final", 20_000);
+  await expect(page.getByTestId("final-card")).toContainText("With love, the Wish & Dread team");
   await ctx.close();
 });

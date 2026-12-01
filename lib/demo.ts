@@ -1,30 +1,23 @@
-import { scareGainDb } from "./audio-rules";
 import type { PlayableCard } from "./cards/types";
-import { templateFor } from "./templates";
+import { sampleCard } from "./sample-card";
+
+/** The judges' letter (Requirement 44). Shown on the envelope and the final card; no twist words. */
+export const DEMO_LETTER = {
+  /** The envelope reads "For the Kiroween judges". */
+  recipientName: "the Kiroween judges",
+  /** The envelope reads "Sealed by the Wish & Dread team"; the final card "With love, the Wish & Dread team". */
+  senderName: "the Wish & Dread team",
+  openingText: "Merry Kiroween, judges!",
+  finalMessage: "Thank you for opening this letter, and for every hour you spend playing our projects.\nWe hope the scare was worth it.",
+} as const;
+
 /**
- * Judge demo: the bundled Congrats Dread clip pair and a sample congrats greeting.
- * Built in memory on every request; no card row, no upload, no expiry
- * (Requirement 18.2–18.4).
+ * Judge demo: the Christmas Dread Animated_Card addressed to the judges, with the unwrap Ritual.
+ * Built in memory from the Template_Manifest on every request; no card row, no upload, no expiry
+ * (Requirements 18.2 to 18.4, 44.1 to 44.5). The overlay and final styles are the Christmas Dread defaults.
  */
 export function demoCard(): PlayableCard {
-  const t = templateFor("congrats", "dread");
-  if (t.kind !== "video" || !t.scare) throw new Error("The congrats Dread template must be a video pair.");
-  const g = t.greeting;
-  const s = t.scare;
-  return {
-    // The judge demo shows the full prank (18.2): a Dread card.
-    mood: "dread",
-    theme: "congrats",
-    kind: "video",
-    cardTheme: null,
-    recipientName: "Sam",
-    openingText: "Congratulations, Sam!",
-    finalMessage: "Five years, one tiny scare.\nThank you for every ordinary day that felt like a celebration.\nI love you.",
-    senderName: "Alex",
-    overlayStyle: { font: "creepster", size: 0.062, color: "#fff7e6", x: 0.5, y: 0.22 },
-    finalStyle: { font: "fell", size: 0.056, color: "#3b0d0c", x: 0.5, y: 0.47 },
-    greeting: { src: g.src, durationMs: g.durationMs, hasAudio: g.hasAudio, integratedLufs: g.integratedLufs },
-    scare: { src: s.src, durationMs: s.durationMs, hasAudio: s.hasAudio, integratedLufs: s.integratedLufs },
-    scareGainDb: scareGainDb(g, s),
-  };
+  const card = sampleCard("christmas", "dread", { ...DEMO_LETTER });
+  if (card.kind !== "card" || card.cardTheme !== "christmas") throw new Error("The Christmas Dread template must be an animated card.");
+  return card;
 }

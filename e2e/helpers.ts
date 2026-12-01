@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, type Browser, type Page } from "@playwright/test";
-import { RITUAL } from "../lib/config";
+import { CREATOR, RITUAL } from "../lib/config";
 
 export const fixture = (name: string) => path.join(process.cwd(), "fixtures", name);
 export const DAY = 24 * 60 * 60 * 1000;
@@ -56,7 +56,12 @@ export async function waitReady(page: Page, slot: "greeting" | "scare") {
 
 export async function publish(page: Page): Promise<string> {
   await goToStep(page, "seal");
-  await page.getByTestId("publish").click();
+  // Dread seals by holding the control (Hold_To_Seal, Requirement 43.1); Wish keeps a plain click.
+  if ((await page.getByTestId("creator").getAttribute("data-mood")) === "dread") {
+    await page.getByTestId("publish").click({ delay: CREATOR.holdToSealMs + 300 });
+  } else {
+    await page.getByTestId("publish").click();
+  }
   await expect(page.getByTestId("share-panel")).toBeVisible();
   return page.getByTestId("card-link").inputValue();
 }

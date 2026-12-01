@@ -104,6 +104,14 @@ export const RITUAL = {
   dragThresholdPx: 90,
 } as const;
 
+/** The haunted Dread Creator (Requirement 43). Safe for client bundles. */
+export const CREATOR = {
+  /** Hold_To_Seal: press and hold the publish control this long to seal (43.1). */
+  holdToSealMs: 1200,
+  /** After "Keep holding to seal", one more click within this window publishes (43.3). */
+  sealConfirmMs: 3000,
+} as const;
+
 export function isDemoEnabled(): boolean {
   return (process.env.DEMO_ENABLED ?? "true").trim().toLowerCase() !== "false";
 }

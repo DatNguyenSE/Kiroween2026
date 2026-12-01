@@ -39,7 +39,9 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   // The judge demo ignores the 7-day rule.
   await setClockOffset(page, 400 * DAY);
   await page.goto("/demo");
+  await expect(page.getByTestId("sealed-letter")).toContainText("For the Kiroween judges");
   await openLetter(page);
-  // A video greeting or an animated card letter, whichever Template the demo uses.
-  await waitScene(page, /^(greeting|card)$/, 10_000);
+  // The judges' letter is the Christmas Dread Animated_Card (Requirement 44): its letter plays in scene `card`.
+  await waitScene(page, "card", 10_000);
+  await expect(page.getByTestId("animated-card")).toBeVisible();
 });

@@ -1,0 +1,298 @@
+/* The haunted Dread Creator (Requirement 43). Every rule is scoped to the Dread Creator or to classes only
+   the Dread Creator renders, so the Wish Creator is untouched (43.12). Decorations are CSS-generated or
+   aria-hidden and take no pointer input. Nothing flashes more than 3 times a second. */
+
+/* ---------- The spider cursor (43.6) ----------
+   The page wears the spider; text fields keep the text cursor, controls keep their pointer, and the
+   Overlay_Text keeps grab (its own rule in globals.css wins over the inherited cursor). */
+.cr[data-mood="dread"] {
+  cursor:
+    url("/mood/dread/spider-cursor.svg") 5 5,
+    auto;
+}
+.cr[data-mood="dread"] :is(input[type="text"], input[type="email"], textarea) {
+  cursor: text;
+}
+.cr[data-mood="dread"] :is(select, input[type="checkbox"], input[type="radio"], input[type="range"], input[type="file"], label.chip, label.checkbox) {
+  cursor: pointer;
+}
+
+/* ---------- Ink bleeding from the focused field (43.7) ----------
+   The field is a grid (label, then the input). The bleed is placed in the input's row, so `top: 100%` is the
+   input's bottom border; it spreads along the border, then three drips lengthen slowly. */
+.cr[data-mood="dread"] .field:has(> :is(input[type="text"], input[type="email"], textarea)) {
+  position: relative;
+}
+.cr[data-mood="dread"] .field:has(> :is(input[type="text"], input[type="email"], textarea):focus)::after {
+  content: "";
+  position: absolute;
+  /* Both lines explicit: for an absolutely positioned item an `auto` end line means the container's edge. */
+  grid-row: 2 / 3;
+  grid-column: 1 / 2;
+  top: calc(100% - 2px);
+  left: 10px;
+  right: 10px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='14' viewBox='0 0 180 14'%3E%3Cpath d='M0 0h180v2.4c-9 0-10 .6-11 2.6s-.6 7.6-2.4 7.6-1.6-5.6-2.4-7.6S161 2.4 150 2.4h-44c-4 0-5 .8-5.6 2.4s-.4 3.4-1.8 3.4-1.2-1.8-1.8-3.4S95 2.4 91 2.4H48c-5 0-6 .7-6.8 2.8S39.6 13.6 37.8 13.6s-1.4-6.2-2.2-8.4S33 2.4 28 2.4H0Z' fill='%239a0f18'/%3E%3Cpath d='M0 .4h180' stroke='%23d7343b' stroke-opacity='.55' stroke-width='.8'/%3E%3C/svg%3E")
+    0 0 / 180px 14px repeat-x;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+  animation: hc-ink 2.6s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes hc-ink {
+  0% {
+    clip-path: inset(0 100% 84% 0);
+  }
+  30% {
+    clip-path: inset(0 0 80% 0);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ---------- The Ghost_Text line under the opening text (42.5) ----------
+   Faint blood ink that wavers now and then: two soft dips in a 6 s loop, never a flash. */
+.hc-ghost {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 8px 12px 9px;
+  border-left: 2px solid rgba(154, 15, 24, 0.7);
+  background: linear-gradient(90deg, rgba(110, 10, 16, 0.22), transparent 85%);
+  border-radius: 0 6px 6px 0;
+}
+.hc-ghost-label {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  color: #c9a46a;
+}
+.hc-ghost-text {
+  font-family: var(--font-letter);
+  font-style: italic;
+  font-size: 18px;
+  line-height: 1.35;
+  color: #f0646a;
+  text-shadow:
+    0 0 6px rgba(196, 30, 37, 0.45),
+    0 1px 0 rgba(40, 0, 3, 0.9);
+  overflow-wrap: anywhere;
+  animation: hc-waver 6s ease-in-out infinite;
+}
+@keyframes hc-waver {
+  0%,
+  58%,
+  66%,
+  100% {
+    opacity: 0.95;
+  }
+  61% {
+    opacity: 0.62;
+  }
+  63% {
+    opacity: 0.9;
+  }
+  64.5% {
+    opacity: 0.7;
+  }
+}
+
+/* ---------- The cracked phone around the card preview (43.8) ----------
+   A bezel drawn with shadows outside the stage (no layout change, so the Video_Frame is the same), a
+   punch-hole camera, and a crack across one corner of the glass. All CSS-generated and pointer-transparent. */
+.cr[data-mood="dread"] .wz-preview .wz-stage > .stage {
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.9),
+    0 0 0 6px #121012,
+    0 0 0 7px rgba(184, 146, 90, 0.5),
+    0 0 0 8px rgba(0, 0, 0, 0.8),
+    0 26px 42px -16px rgba(0, 0, 0, 0.95);
+}
+.cr[data-mood="dread"] .wz-preview .wz-stage > .stage::before,
+.cr[data-mood="dread"] .wz-preview .wz-stage > .stage::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+}
+.cr[data-mood="dread"] .wz-preview .wz-stage > .stage::before {
+  top: 8px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #2c3440, #050607 70%);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.85);
+}
+.cr[data-mood="dread"] .wz-preview .wz-stage > .stage::after {
+  top: 0;
+  right: 0;
+  width: 70%;
+  aspect-ratio: 1;
+  opacity: 0.7;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23000' stroke-opacity='.45' stroke-width='1.6'%3E%3Cpath d='M80 16 66 22 54 21 40 30 28 29 14 38 0 40M80 16 72 30 70 44 61 55 58 70M80 16 88 28 90 40 100 46M80 16 84 6 82 0M80 16 92 12 100 13M80 16 68 9 60 0'/%3E%3C/g%3E%3Cg stroke='%23f4efe6' stroke-width='.7'%3E%3Cpath d='M80 16 66 22 54 21 40 30 28 29 14 38 0 40M80 16 72 30 70 44 61 55 58 70M80 16 88 28 90 40 100 46M80 16 84 6 82 0M80 16 92 12 100 13M80 16 68 9 60 0'/%3E%3Cpath d='M66 22 64 32M54 21 50 12M40 30 42 39M72 30 64 33M70 44 78 50M88 28 96 26M61 55 52 57' stroke-opacity='.7'/%3E%3Cpath d='M73 14c-2 5 0 10 5 11 5 1 10-2 10-8 0-5-4-9-9-8' stroke-opacity='.8'/%3E%3Cpath d='M66 12c-5 9-1 20 9 22 11 2 20-5 19-16' stroke-opacity='.45'/%3E%3C/g%3E%3Ccircle cx='80' cy='16' r='1.6' fill='%23f4efe6' fill-opacity='.85'/%3E%3C/svg%3E")
+    top right / 100% 100% no-repeat;
+}
+
+/* ---------- Hold_To_Seal (43.1 to 43.5) ---------- */
+.hts {
+  display: inline-grid;
+  justify-items: end;
+  /* Room for the drips between the button and the hint. */
+  gap: 22px;
+  margin-left: auto;
+  max-width: 100%;
+}
+/* The hint makes the seal taller than Back; keep Back its own height. */
+.wz-nav:has(> .hts) {
+  align-items: flex-start;
+}
+.hts-control {
+  position: relative;
+  display: inline-block;
+}
+.hts-btn {
+  position: relative;
+  z-index: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  padding-left: 12px;
+  transition: transform 0.25s ease-out;
+}
+.hts[data-phase="holding"] .hts-btn {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+/* A small wax seal at the start of the button; it softens while held. */
+.hts-wax {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 7px, rgba(60, 0, 4, 0.55) 7.5px, transparent 8.5px),
+    radial-gradient(circle at 34% 28%, #e0505a 0%, #b3161f 38%, #5e060b 85%);
+  box-shadow:
+    inset 0 0 0 3px rgba(60, 0, 4, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.6);
+  transition: transform 0.3s ease-out;
+}
+.hts[data-phase="holding"] .hts-wax {
+  transform: scale(0.9, 0.84);
+}
+/* The ring: a faint track, wax filling it, and blood taking over as it fills. */
+.hts-ring {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.hts-ring rect {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.hts-track {
+  stroke: rgba(184, 146, 90, 0.28);
+}
+.hts-fill {
+  stroke-dasharray: var(--len) var(--len);
+  stroke-dashoffset: calc(var(--len) * (1 - var(--p, 0)));
+}
+.hts-fill-wax {
+  stroke: #b0442a;
+}
+.hts-fill-blood {
+  stroke: #e3121c;
+  opacity: var(--p, 0);
+  filter: drop-shadow(0 0 4px rgba(227, 18, 28, 0.55));
+}
+.hts[data-phase="released"] .hts-fill,
+.hts[data-phase="idle"] .hts-fill {
+  transition:
+    stroke-dashoffset 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+/* Drips hang from the bottom of the ring and lengthen with the hold. */
+.hts-drips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.hts-drips i {
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 11px;
+  border-radius: 0 0 3px 3px / 0 0 5px 5px;
+  background: linear-gradient(180deg, #e3121c, #8e0a12);
+  transform-origin: top;
+  transform: scaleY(var(--p, 0));
+  opacity: var(--p, 0);
+}
+.hts-drips i:nth-child(1) {
+  left: 28%;
+}
+.hts-drips i:nth-child(2) {
+  left: 54%;
+  height: 15px;
+}
+.hts-drips i:nth-child(3) {
+  left: 76%;
+  height: 8px;
+}
+.hts[data-phase="released"] .hts-drips i,
+.hts[data-phase="idle"] .hts-drips i {
+  transition:
+    transform 0.35s ease-out,
+    opacity 0.35s ease-out;
+}
+/* A fixed box, so the longer "Keep holding" hint never reflows the buttons. */
+.hts-hint {
+  width: 21ch;
+  max-width: 100%;
+  min-height: 2.6em;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: right;
+  color: var(--cr-ink-soft, #cbbfae);
+}
+.hts[data-phase="released"] .hts-hint {
+  color: #f0b4a8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The ring still shows the hold; nothing else moves (43.11). */
+  .cr[data-mood="dread"] .field:has(> :is(input[type="text"], input[type="email"], textarea):focus)::after {
+    animation: none;
+  }
+  .hc-ghost-text {
+    animation: none;
+    opacity: 0.95;
+  }
+  .hts-btn,
+  .hts-wax,
+  .hts-fill,
+  .hts-drips i {
+    transition: none !important;
+  }
+  .hts[data-phase="holding"] .hts-btn,
+  .hts[data-phase="holding"] .hts-wax {
+    transform: none;
+  }
+  .hts-drips {
+    display: none;
+  }
+}
