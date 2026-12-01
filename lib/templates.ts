@@ -31,9 +31,12 @@ export type CardTheme = "christmas" | "halloween";
 export interface CardSpec {
   theme: CardTheme;
   label: string;
-  /** The letter, counted as the greeting in the Timed_Duration (36.2). */
+  /** The letter, counted as the greeting in the Timed_Duration (36.2). 6000 for every card Template. */
   durationMs: number;
-  /** Dread only: burn, jumpscare and dark letter, counted as transition time (36.5). */
+  /**
+   * Dread only: after the ritual, the Card_Jumpscare, the bleed into the Ghost_Text, the burn and the dark
+   * letter, counted as the scare (36.5). `lib/cards/duration.ts` adds the ritual time.
+   */
   transitionMs: number;
 }
 

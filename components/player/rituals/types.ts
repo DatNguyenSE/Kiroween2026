@@ -19,4 +19,9 @@ export interface RitualProps {
    * the scare video in the same user activation (iOS).
    */
   onDone: () => void;
+  /**
+   * Called with the current step on mount (`wait`) and whenever it changes. The Player uses it to darken
+   * the stage at the Dread fake-out (`dud`, `again`). Never used to start media: that happens in onDone.
+   */
+  onStep?: (step: RitualStep) => void;
 }

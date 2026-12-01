@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { timedDurationMs } from "./cards/duration";
 import { LIMITS } from "./config";
 import { measureLoudness } from "./media/measure";
 import { assertDecodable, probeMedia } from "./media/probe";
@@ -19,7 +20,8 @@ const CARD_THEMES = ["christmas", "halloween"];
 
 /**
  * Validates every manifest entry: video files against their metadata (existence, decodability, duration,
- * audio limits), animated card durations, the 30 s budget (Requirement 24.3), and the catalog rules:
+ * audio limits), animated card durations, the 30 s budget with the ritual time of the occasion and mood
+ * (`lib/cards/duration.ts`, the same total the server enforces; Requirements 24.3, 41.18), and the catalog rules:
  * exactly one Template per occasion and Mood, Dread videos have a scare clip, Wish videos have none (35.2).
  */
 export async function checkManifest(manifest: TemplateManifest, root: string): Promise<CheckIssue[]> {
@@ -61,8 +63,11 @@ export async function checkManifest(manifest: TemplateManifest, root: string): P
       if (!(c.durationMs > 0)) issues.push({ entry: t.id, message: "card.durationMs must be a positive number." });
       if (t.mood === "wish" && c.transitionMs !== 0) issues.push({ entry: t.id, message: "A Wish card has no burn or scare, so card.transitionMs must be 0." });
       if (t.mood === "dread" && !(c.transitionMs > 0)) issues.push({ entry: t.id, message: "A Dread card needs card.transitionMs for the burn and the scare." });
-      const total = c.durationMs + c.transitionMs;
-      if (total > LIMITS.maxTimedDurationMs) issues.push({ entry: t.id, message: `The card runs ${(total / 1000).toFixed(1)} s, over the ${LIMITS.maxTimedDurationMs / 1000} s limit.` });
+      // The same total the server computes at publish, including the ritual for the occasion (41.18).
+      const total = timedDurationMs({ mood: t.mood, occasion: t.occasion, greetingMs: c.durationMs, scareMs: c.transitionMs, kind: "card" });
+      if (total > LIMITS.maxTimedDurationMs) {
+        issues.push({ entry: t.id, message: `The card runs ${(total / 1000).toFixed(1)} s with the ritual, over the ${LIMITS.maxTimedDurationMs / 1000} s limit.` });
+      }
       continue;
     }
     if (t.kind !== "video") {
@@ -71,7 +76,8 @@ export async function checkManifest(manifest: TemplateManifest, root: string): P
     }
     if (t.mood === "wish" && t.scare) issues.push({ entry: `${t.id}.scare`, message: "A Wish template has no jumpscare. Remove the scare clip." });
     if (t.mood === "dread" && !t.scare) issues.push({ entry: `${t.id}.scare`, message: "Missing clip entry. A Dread video template needs a scare clip." });
-    let total = t.mood === "dread" ? LIMITS.transitionAddedMs : 0;
+    // Measured durations, so the budget check uses the real files.
+    const measured: Record<ClipSlot, number> = { greeting: 0, scare: 0 };
     for (const slot of (t.mood === "dread" ? ["greeting", "scare"] : ["greeting"]) as ClipSlot[]) {
       const clip = slot === "greeting" ? t.greeting : t.scare;
       const name = `${t.id}.${slot}`;
@@ -92,7 +98,7 @@ export async function checkManifest(manifest: TemplateManifest, root: string): P
         if (Math.abs(probe.durationMs - clip.durationMs) > DURATION_TOLERANCE_MS) {
           issues.push({ entry: name, message: `durationMs is ${clip.durationMs} but the file is ${probe.durationMs} ms. Update the manifest.` });
         }
-        total += probe.durationMs;
+        measured[slot] = probe.durationMs;
         const hasAudio = Boolean(probe.audioCodec);
         if (hasAudio !== clip.hasAudio) issues.push({ entry: name, message: `hasAudio is ${clip.hasAudio} but the file ${hasAudio ? "has" : "has no"} audio.` });
         if (hasAudio) {
@@ -110,8 +116,9 @@ export async function checkManifest(manifest: TemplateManifest, root: string): P
         issues.push({ entry: name, message: (e as Error).message });
       }
     }
+    const total = timedDurationMs({ mood: t.mood, occasion: t.occasion, greetingMs: measured.greeting, scareMs: measured.scare, kind: "video" });
     if (total > LIMITS.maxTimedDurationMs) {
-      issues.push({ entry: t.id, message: `The pair runs ${(total / 1000).toFixed(1)} s, over the ${LIMITS.maxTimedDurationMs / 1000} s limit.` });
+      issues.push({ entry: t.id, message: `The ${t.mood === "dread" ? "pair" : "clip"} runs ${(total / 1000).toFixed(1)} s with the ritual, over the ${LIMITS.maxTimedDurationMs / 1000} s limit.` });
     }
   }
   return issues;

@@ -39,6 +39,21 @@ describe("template manifest check (Req 24)", () => {
     expect(issues.some((i) => i.entry === "christmas-wish" && /transitionMs must be 0/.test(i.message))).toBe(true);
     expect(issues.some((i) => i.entry === "congrats-wish.scare" && /no jumpscare/.test(i.message))).toBe(true);
   });
+
+  it("counts the ritual in the 30 s budget, like the server (Req 41.18)", async () => {
+    const bad = structuredClone(manifest);
+    const d = bad.templates.find((x) => x.id === "halloween-dread");
+    const w = bad.templates.find((x) => x.id === "christmas-wish");
+    if (d?.kind !== "card" || w?.kind !== "card") throw new Error("expected card templates");
+    // 29.0 s without the ritual, 30.5 s with the fake-out.
+    d.card.durationMs = 23_000;
+    d.card.transitionMs = 6_000;
+    // 29.0 s without the ritual, 31.5 s with the reward.
+    w.card.durationMs = 29_000;
+    const issues = await checkManifest(bad, process.cwd());
+    expect(issues.find((i) => i.entry === "halloween-dread")?.message).toMatch(/30\.5 s with the ritual, over the 30 s limit/);
+    expect(issues.find((i) => i.entry === "christmas-wish")?.message).toMatch(/31\.5 s with the ritual/);
+  });
 });
 
 describe("occasion themes (Req 35)", () => {

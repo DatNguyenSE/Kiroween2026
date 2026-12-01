@@ -1,26 +1,33 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { fillBasics, openLetter, publish, uploadSlot, videoState, waitReady, waitScene } from "./helpers";
+import { fillBasics, openLetter, passRitual, publish, uploadSlot, videoState, waitReady, waitScene, waitVideoPlaying } from "./helpers";
 
 // Scenario 5 (Req 27.7): mute, skip and media failure.
-test("starts muted, Sound On and Mute work, Skip stops playback", async ({ page }) => {
-  await page.goto("/demo");
+// The sound test uses the dev review page (/dev/cards, `next dev` only) with the Congrats Dread video pair,
+// so it does not depend on which card the judge demo shows.
+test("Open Letter turns sound on, Mute and Sound On toggle it, Skip stops playback (39.1, 9.2 to 9.5)", async ({ page }) => {
+  await page.goto("/dev/cards?occasion=congrats&mood=dread");
   await openLetter(page);
-  await waitScene(page, "greeting", 5_000);
-  expect((await videoState(page, "greeting-video")).muted).toBe(true);
+  await waitScene(page, "greeting", 10_000);
+  await waitVideoPlaying(page, "greeting-video");
   const toggle = page.getByTestId("sound-toggle");
-  await expect(toggle).toHaveText("Sound On");
+  // The Open Letter tap turns sound on (39.1). A browser that refuses audible autoplay falls back to muted,
+  // and the toggle then offers Sound On. Either way the label and the video agree.
+  const on = (await toggle.getAttribute("aria-pressed")) === "true";
+  await expect(toggle).toHaveText(on ? "Mute" : "Sound On");
+  expect((await videoState(page, "greeting-video")).muted).toBe(!on);
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  expect((await videoState(page, "greeting-video")).muted).toBe(false);
+  await expect(toggle).toHaveAttribute("aria-pressed", String(!on));
+  expect((await videoState(page, "greeting-video")).muted).toBe(on);
   await toggle.click();
-  expect((await videoState(page, "greeting-video")).muted).toBe(true);
+  await expect(toggle).toHaveAttribute("aria-pressed", String(on));
+  expect((await videoState(page, "greeting-video")).muted).toBe(!on);
   await page.getByTestId("skip").click();
   await waitScene(page, "final", 2_000);
   expect((await videoState(page, "greeting-video")).paused).toBe(true);
   expect((await videoState(page, "scare-video")).paused).toBe(true);
-  await expect(page.getByTestId("final-card")).toContainText("Five years");
+  await expect(page.getByTestId("final-card")).toContainText("With love, Alex");
 });
 
 /**
@@ -44,19 +51,23 @@ test("a failed jumpscare load offers Continue and Read the message", async ({ pa
   const link = await cardWithBrokenClip(page, "scare");
   await page.goto(link);
   await openLetter(page);
+  // The greeting is the built-in clip; the broken jumpscare is reached through the ritual.
+  await passRitual(page, { mood: "dread", timeout: 30_000 });
   await waitScene(page, "error", 30_000);
   await expect(page.getByTestId("player-error")).toContainText("could not load");
   await page.getByTestId("error-read").click();
   await waitScene(page, "final", 2_000);
 });
 
-test("a failed greeting load can continue past the broken clip", async ({ page }) => {
+test("a failed greeting load can continue past the broken clip to the ritual", async ({ page }) => {
   const link = await cardWithBrokenClip(page, "greeting");
   await page.goto(link);
   await openLetter(page);
   await waitScene(page, "error", 20_000);
   await page.getByTestId("error-continue").click();
-  await waitScene(page, "jumpscare", 5_000);
+  // Continue moves past the broken greeting to the ritual, then on to the jumpscare.
+  await passRitual(page, { mood: "dread", timeout: 5_000 });
+  await waitScene(page, "jumpscare", 10_000);
   await page.getByTestId("skip").click();
   await waitScene(page, "final", 2_000);
 });

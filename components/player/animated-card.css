@@ -128,6 +128,11 @@
 .ac-words .stage-text {
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
 }
+/* Keep the words on the paper (72 of 90 units wide): the Ghost_Text is often longer than the greeting.
+   The Creator's still card uses the same rule, so the editor and playback wrap alike. */
+.ac .stage-text {
+  max-width: 80% !important;
+}
 .ac-phase-letter .ac-words {
   animation: ac-ink 0.9s ease both;
 }
@@ -189,6 +194,56 @@
 }
 .ac-dark .ac-drips i {
   z-index: 6;
+}
+
+/* ---------- Ghost_Text (Requirement 42): the words turn into their dark twin ----------
+   Used by the bleed of a Dread card and, in the Player, by the Dread fake-out over a frozen video.
+   The wrappers are static, so the text keeps its frame-relative position. Opacity and blur only. */
+.ghost-out > .stage-text {
+  animation: ghost-out 0.9s ease forwards;
+}
+.ghost-in > .stage-text {
+  animation: ghost-in 0.9s ease 0.3s both;
+}
+@keyframes ghost-out {
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+/* Over the scare clip the Ghost_Text lingers, faint. */
+.ghost-faint > .stage-text {
+  opacity: 0.4;
+  transition: opacity 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghost-out > .stage-text,
+  .ghost-in > .stage-text {
+    animation-duration: 0.4s;
+    animation-delay: 0s;
+  }
+  .ghost-out > .stage-text {
+    animation-name: ghost-fade-out;
+  }
+  .ghost-in > .stage-text {
+    animation-name: ghost-fade-in;
+  }
+}
+@keyframes ghost-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ghost-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ---------- The burn ---------- */
@@ -324,6 +379,24 @@
 .ac-ash .ac-flake {
   background: #6b6561;
   opacity: 0.6;
+}
+
+/* ---------- The Wish final card paper, wherever the Player runs ----------
+   The Player imports this file, so the recipient view and the demo get the card stock too. The same rule
+   also lives in components/creator/creator.css, which loads only on /create. Keep the two identical, or
+   move both into one shared stylesheet. */
+.final-card.card-stock {
+  background: #fffdf9;
+  box-shadow:
+    inset 0 0 0 12px #fffdf9,
+    inset 0 0 0 13px #d9dee8,
+    0 18px 40px -18px rgba(31, 42, 68, 0.4);
+  border: 1px solid #e3e6ee;
+}
+.final-card.card-stock .signature {
+  font-family: "Dancing Script", cursive;
+  font-size: clamp(19px, 4.6vw, 24px);
+  color: #4a5468;
 }
 
 /* ---------- Creator editor: the letter at rest ---------- */

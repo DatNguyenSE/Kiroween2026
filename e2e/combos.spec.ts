@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openLetter, openAsRecipient, publish, uploadSlot, waitReady, waitScene } from "./helpers";
+import { fillBasics, openLetter, openAsRecipient, passRitual, publish, uploadSlot, waitReady, waitScene } from "./helpers";
 
-// Scenario 2 (Req 27.4): every built-in/upload combination publishes and plays.
+// Scenario 2 (Req 27.4): every built-in/upload combination publishes and plays,
+// with the Congrats ritual (popper) between the greeting and the jumpscare (Requirement 41).
 const combos = [
   { g: null, s: null },
   { g: "short-greeting.webm", s: null },
@@ -25,7 +26,8 @@ for (const c of combos) {
     const g = r.getByTestId("greeting-video");
     await expect.poll(async () => g.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);
     if (c.g) expect(await g.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("/api/cards/");
-    await waitScene(r, "jumpscare", 30_000);
+    await passRitual(r, { mood: "dread", timeout: 30_000 });
+    await waitScene(r, "jumpscare", 10_000);
     const s = r.getByTestId("scare-video");
     await expect.poll(async () => s.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.2);
     if (c.s) expect(await s.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("/api/cards/");

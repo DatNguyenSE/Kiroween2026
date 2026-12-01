@@ -1,0 +1,454 @@
+/* Unwrap (Christmas Ritual, Requirement 41). A wrapped gift in front of the resting letter.
+   Every change after the gesture keys off the shell's data-step; nothing here reads the mood.
+   Motion: no flashes (each glint fades in and out once), reduced motion keeps opacity changes only. */
+
+.ritual.ritual-unwrap {
+  /* The shell's bottom scrim is replaced by the room light below; the gift sits low, over the letter's
+     garland, so the greeting above it still reads. */
+  background: none;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 16px 16px 64px;
+}
+
+/* The visual stays in the flex column for the gift; the room layers fill the whole stage. */
+.ritual-unwrap .ritual-visual {
+  position: static;
+  /* Small and low, so the greeting on the letter behind it still reads above the bow. */
+  width: min(68%, 270px);
+  aspect-ratio: auto;
+}
+
+/* ---------- The room: dim over the letter, a warm pool of light, snow ---------- */
+
+.uw-atmos,
+.uw-scrim,
+.uw-warm,
+.uw-bloom,
+.uw-cold,
+.uw-snow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The letter stays visible behind: lighter at the top where the words are, darker at the edges and the
+   floor, so the gift and the button carry the screen. */
+.uw-scrim {
+  background:
+    radial-gradient(90% 60% at 50% 60%, rgba(28, 14, 6, 0.2), rgba(6, 12, 9, 0.78) 100%),
+    linear-gradient(180deg, rgba(8, 22, 14, 0.12) 30%, rgba(8, 5, 3, 0.55) 100%);
+}
+.uw-warm {
+  background:
+    radial-gradient(58% 32% at 50% 62%, rgba(255, 196, 112, 0.34), rgba(255, 196, 112, 0.1) 45%, rgba(255, 196, 112, 0) 100%),
+    radial-gradient(50% 10% at 50% 79%, rgba(255, 186, 100, 0.24), rgba(255, 186, 100, 0) 100%);
+  animation: uw-breathe 5.5s ease-in-out infinite alternate;
+  transition: opacity 1.3s ease;
+}
+@keyframes uw-breathe {
+  from {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.uw-bloom {
+  opacity: 0;
+  background:
+    radial-gradient(42% 28% at 50% 54%, rgba(255, 238, 186, 0.62), rgba(255, 214, 120, 0) 100%),
+    radial-gradient(110% 70% at 50% 44%, rgba(255, 196, 90, 0.28), rgba(255, 196, 90, 0) 100%);
+  transition: opacity 1s ease 0.5s;
+}
+.uw-cold {
+  opacity: 0;
+  background:
+    radial-gradient(64% 38% at 50% 68%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.92) 100%),
+    linear-gradient(180deg, rgba(6, 10, 16, 0.6), rgba(2, 2, 4, 0.7));
+  transition: opacity 1.4s ease 0.35s;
+}
+
+.uw-snow {
+  overflow: hidden;
+}
+.uw-snow span {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  width: 0;
+  height: 100%;
+  animation: uw-fall var(--t) linear var(--d) infinite;
+}
+.uw-snow i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fffdf6;
+  opacity: var(--o);
+  animation: uw-sway 3.4s ease-in-out var(--d) infinite alternate;
+  transition:
+    opacity 1.2s ease,
+    background-color 1.2s ease;
+}
+.uw-snow-near i {
+  filter: blur(1.6px);
+}
+@keyframes uw-fall {
+  from {
+    transform: translateY(-4%);
+  }
+  to {
+    transform: translateY(102%);
+  }
+}
+@keyframes uw-sway {
+  from {
+    transform: translateX(calc(var(--w) * -0.5));
+  }
+  to {
+    transform: translateX(calc(var(--w) * 0.5));
+  }
+}
+
+/* ---------- The gift ---------- */
+
+.uw-gift {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 200 / 194;
+  transition: filter 1.4s ease 0.4s;
+}
+.uw-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.uw-tag-text {
+  font-family: var(--font-letter);
+  font-size: 11px;
+  fill: #3a2a1a;
+}
+
+/* The tear. The window moves right and its contents move back left, so the paper stays put while the
+   jagged edge follows the drag. It springs back through the same transition on both groups. */
+.uw-tear-move,
+.uw-tear-hold {
+  transition: transform 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.uw-tear-move {
+  transform: translateX(calc(var(--ritual-drag, 0) * 112px));
+}
+.uw-tear-hold {
+  transform: translateX(calc(var(--ritual-drag, 0) * -112px));
+}
+.ritual-dragging .uw-tear-move,
+.ritual-dragging .uw-tear-hold {
+  transition: none;
+}
+/* Released past the threshold, or tapped: the tear runs to the end, then the scraps are gone. */
+.ritual-unwrap:not([data-step="wait"]) .uw-tear-move {
+  transform: translateX(152px);
+  transition: transform 0.45s cubic-bezier(0.25, 0.7, 0.3, 1);
+}
+.ritual-unwrap:not([data-step="wait"]) .uw-tear-hold {
+  transform: translateX(-152px);
+  transition: transform 0.45s cubic-bezier(0.25, 0.7, 0.3, 1);
+}
+.uw-paper {
+  transition: opacity 0.25s ease 0.3s;
+}
+/* The rolled flap shows as soon as the paper moves; at rest it hides left of the box. */
+.uw-curl {
+  opacity: calc(var(--ritual-drag, 0) * 10);
+}
+.ritual-unwrap:not([data-step="wait"]) .uw-curl {
+  opacity: 1;
+}
+.ritual-unwrap:not([data-step="wait"]) .uw-paper {
+  opacity: 0;
+}
+
+/* The bow wiggles once every few seconds, and the tag swings after it. */
+.uw-bow {
+  transform-origin: 100px 80px;
+  animation: uw-wiggle 4.6s ease-in-out 1.2s infinite;
+}
+@keyframes uw-wiggle {
+  0%,
+  78%,
+  100% {
+    transform: none;
+  }
+  82% {
+    transform: rotate(-7deg) scale(1.04);
+  }
+  87% {
+    transform: rotate(5deg);
+  }
+  92% {
+    transform: rotate(-2.5deg);
+  }
+  96% {
+    transform: rotate(1deg);
+  }
+}
+.uw-tag {
+  transform-origin: 147px 130px;
+  animation: uw-swing 4.6s ease-in-out 1.35s infinite;
+}
+@keyframes uw-swing {
+  0%,
+  80%,
+  100% {
+    transform: none;
+  }
+  86% {
+    transform: rotate(5deg);
+  }
+  92% {
+    transform: rotate(-3deg);
+  }
+  97% {
+    transform: rotate(1deg);
+  }
+}
+.uw-loop {
+  transform-origin: 100px 80px;
+  transition: transform 1.8s cubic-bezier(0.5, 0, 0.6, 1) 0.6s;
+}
+
+.uw-lid {
+  transform-origin: 26px 92px;
+  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.25, 1) 0.4s;
+}
+.uw-lid-shadow {
+  transition: opacity 0.4s ease 0.4s;
+}
+.ritual-unwrap:not([data-step="wait"]) .uw-lid-shadow {
+  opacity: 0;
+}
+.ritual-unwrap:not([data-step="wait"]) .uw-bow,
+.ritual-unwrap:not([data-step="wait"]) .uw-tag {
+  animation: none;
+}
+
+.uw-in-gold,
+.uw-in-dark,
+.uw-box-lit,
+.uw-rays,
+.uw-rim,
+.uw-leak,
+.uw-seep,
+.uw-star,
+.uw-spark {
+  opacity: 0;
+}
+
+/* ---------- Wish: the lid lifts, golden light and glints pour out, a small star rises ---------- */
+
+.ritual-unwrap[data-step="reward"] .uw-lid {
+  transform: translate(-4px, -40px) rotate(-12deg);
+}
+.ritual-unwrap[data-step="reward"] .uw-in-gold,
+.ritual-unwrap[data-step="reward"] .uw-rim {
+  opacity: 1;
+  transition: opacity 0.4s ease 0.45s;
+}
+.ritual-unwrap[data-step="reward"] .uw-box-lit {
+  opacity: 1;
+  transition: opacity 0.8s ease 0.55s;
+}
+.uw-rays {
+  transform-origin: 100px 112px;
+  transform: scaleY(0.25);
+}
+.ritual-unwrap[data-step="reward"] .uw-rays {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.7s ease 0.5s,
+    transform 1s cubic-bezier(0.2, 0.8, 0.3, 1) 0.5s;
+}
+.ritual-unwrap[data-step="reward"] .uw-bloom {
+  opacity: 1;
+}
+.ritual-unwrap[data-step="reward"] .uw-spark {
+  animation: uw-spark 1.3s ease-out var(--sd) both;
+}
+@keyframes uw-spark {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.3);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(1);
+  }
+}
+.uw-star {
+  transform-origin: 100px -30px;
+}
+.ritual-unwrap[data-step="reward"] .uw-star {
+  animation: uw-rise 1.25s cubic-bezier(0.2, 0.75, 0.25, 1) 0.9s both;
+}
+@keyframes uw-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(132px) scale(0.35) rotate(-50deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ritual-unwrap[data-step="reward"] .uw-snow i {
+  background-color: #ffe7a6;
+}
+
+/* ---------- Dread: the lid lifts a crack on darkness, the light drains, the snow stops ---------- */
+
+.ritual-unwrap[data-step="dud"] .uw-lid,
+.ritual-unwrap[data-step="again"] .uw-lid {
+  transform: translate(-2px, -12px) rotate(-7deg);
+  transition: transform 1s cubic-bezier(0.55, 0, 0.25, 1) 0.45s;
+}
+.ritual-unwrap[data-step="dud"] .uw-in-dark,
+.ritual-unwrap[data-step="again"] .uw-in-dark {
+  opacity: 1;
+  transition: opacity 0.3s ease 0.4s;
+}
+.ritual-unwrap[data-step="dud"] .uw-leak,
+.ritual-unwrap[data-step="again"] .uw-leak {
+  opacity: 1;
+  transition: opacity 1.6s ease 0.6s;
+}
+/* The dark spills over the rim and runs, slowly, still moving when "Look inside" appears. */
+.uw-drip {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+}
+.ritual-unwrap[data-step="dud"] .uw-seep,
+.ritual-unwrap[data-step="again"] .uw-seep {
+  opacity: 1;
+  transition: opacity 0.4s ease 0.6s;
+}
+.ritual-unwrap[data-step="dud"] .uw-drip,
+.ritual-unwrap[data-step="again"] .uw-drip {
+  transform: none;
+  transition: transform 2.4s cubic-bezier(0.25, 0.55, 0.35, 1) var(--sd);
+}
+.ritual-unwrap[data-step="dud"] .uw-loop-l,
+.ritual-unwrap[data-step="again"] .uw-loop-l {
+  transform: rotate(-17deg);
+}
+.ritual-unwrap[data-step="dud"] .uw-loop-r,
+.ritual-unwrap[data-step="again"] .uw-loop-r {
+  transform: rotate(15deg);
+}
+.ritual-unwrap[data-step="dud"] .uw-warm,
+.ritual-unwrap[data-step="again"] .uw-warm {
+  opacity: 0;
+  animation: none;
+}
+.ritual-unwrap[data-step="dud"] .uw-cold,
+.ritual-unwrap[data-step="again"] .uw-cold {
+  opacity: 1;
+}
+.ritual-unwrap[data-step="dud"] .uw-gift,
+.ritual-unwrap[data-step="again"] .uw-gift {
+  filter: brightness(0.36) saturate(0.55) contrast(1.2);
+}
+/* The snow stops in mid-air and greys out. */
+.ritual-unwrap[data-step="dud"] .uw-snow span,
+.ritual-unwrap[data-step="dud"] .uw-snow i,
+.ritual-unwrap[data-step="again"] .uw-snow span,
+.ritual-unwrap[data-step="again"] .uw-snow i {
+  animation-play-state: paused;
+}
+.ritual-unwrap[data-step="dud"] .uw-snow i,
+.ritual-unwrap[data-step="again"] .uw-snow i {
+  opacity: calc(var(--o) * 0.35);
+  background-color: #9aa3ad;
+}
+
+/* ---------- The controls ---------- */
+
+.ritual-unwrap .ritual-btn {
+  background: linear-gradient(180deg, #fffaf0, #f3e6c8);
+  border-color: #b8893a;
+  box-shadow:
+    inset 0 0 0 2px #fffaf0,
+    inset 0 0 0 3px rgba(184, 137, 58, 0.45),
+    0 6px 16px rgba(0, 0, 0, 0.35),
+    0 3px 0 #8a6428;
+  padding-inline: 24px;
+}
+.ritual-unwrap .ritual-btn:hover:not([aria-disabled="true"]) {
+  background: linear-gradient(180deg, #ffffff, #f7ecd2);
+}
+/* After the gesture the main control steps back and the scene carries the moment. A keyboard user still
+   sees where focus is (the shell's dimmed control with its focus ring). */
+.ritual-unwrap .ritual-btn[aria-disabled="true"]:not(:focus-visible) {
+  opacity: 0;
+}
+/* Dread: the second control is the only warm, bright thing left. */
+.ritual-unwrap [data-testid="ritual-again"] {
+  box-shadow:
+    inset 0 0 0 2px #fffaf0,
+    inset 0 0 0 3px rgba(184, 137, 58, 0.45),
+    0 0 28px rgba(255, 214, 150, 0.42),
+    0 3px 0 #8a6428;
+  animation: ritual-in 0.3s ease-out both;
+}
+.ritual-unwrap .ritual-hint {
+  background: rgba(14, 8, 4, 0.8);
+}
+
+/* ---------- Reduced motion: opacity only ---------- */
+
+.ritual-reduced .uw-paper {
+  opacity: calc(1 - var(--ritual-drag, 0) * 0.7);
+  transition: opacity 0.3s ease;
+}
+/* The paper fades instead of tearing, so the rolled flap never shows. */
+.ritual-reduced .uw-curl {
+  opacity: 0;
+}
+.ritual-reduced:not([data-step="wait"]) .uw-paper {
+  opacity: 0;
+}
+.ritual-reduced .uw-snow i {
+  top: var(--y);
+}
+.ritual-reduced[data-step="reward"] .uw-spark {
+  opacity: 0.85;
+  transition: opacity 0.6s ease var(--sd);
+}
+.ritual-reduced[data-step="reward"] .uw-star {
+  opacity: 1;
+  transition: opacity 0.8s ease 0.9s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .uw-snow i {
+    top: var(--y);
+  }
+  .ritual-unwrap[data-step="reward"] .uw-spark {
+    opacity: 0.85;
+    transition: opacity 0.6s ease var(--sd);
+  }
+  .ritual-unwrap[data-step="reward"] .uw-star {
+    opacity: 1;
+    transition: opacity 0.8s ease 0.9s;
+  }
+}

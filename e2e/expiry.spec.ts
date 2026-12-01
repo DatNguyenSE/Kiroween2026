@@ -6,7 +6,8 @@ test.afterEach(async ({ page }) => setClockOffset(page, null));
 // Scenario 7 (Req 27.9, 27.10): time travel past 7 days.
 test("after 7 days the card and its media are gone, cleanup deletes uploads, templates and demo stay", async ({ page }) => {
   await setClockOffset(page, null);
-  await fillBasics(page, { recipient: "Dana", occasion: "halloween", sender: "Eli" });
+  // Congrats is a video pair, so its jumpscare slot takes an upload on its own (Halloween Dread is an animated card).
+  await fillBasics(page, { recipient: "Dana", occasion: "congrats", sender: "Eli" });
   await uploadSlot(page, "scare", "landscape-scare.mp4");
   await waitReady(page, "scare");
   const link = await publish(page);
@@ -39,5 +40,6 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   await setClockOffset(page, 400 * DAY);
   await page.goto("/demo");
   await openLetter(page);
-  await waitScene(page, "greeting", 5_000);
+  // A video greeting or an animated card letter, whichever Template the demo uses.
+  await waitScene(page, /^(greeting|card)$/, 10_000);
 });

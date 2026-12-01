@@ -1,0 +1,311 @@
+/* Congrats popper art (Requirement 41). Owned by the popper art task. These rules replace the stub popper
+   visuals in rituals.css (`.rv-cone`, `.rv-string`, `.ritual-dragging .rv-string`, `.rv-confetti i`,
+   `@keyframes rv-fall`, `.rv-streamer`), which the lead can delete. Nothing here depends on the mood until
+   the gesture completes: `reward` is the Wish payoff, `dud`/`again` are the Dread fake-out. No effect
+   flashes more than three times a second. Reduced motion keeps opacity-only changes. */
+
+.pop-scene {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.pop-scene {
+  animation: pop-float-in 0.6s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+@keyframes pop-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+
+/* The popper floats and bobs gently while the recipient decides. */
+.pop-body {
+  position: absolute;
+  inset: 0;
+}
+.pop-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4));
+  transform-origin: 50% 66%;
+  animation: pop-bob 3.6s ease-in-out infinite alternate;
+}
+@keyframes pop-bob {
+  from {
+    transform: translateY(0) rotate(-2.2deg);
+  }
+  to {
+    transform: translateY(-4px) rotate(2.2deg);
+  }
+}
+
+/* ---------- The pull string and its tassel ---------- */
+
+.pop-string {
+  position: absolute;
+  left: 50%;
+  top: 65%;
+  width: 14px;
+  margin-left: -7px;
+  /* Grows exactly with the button's travel, so the tassel stays under the pointer. */
+  height: calc(36px + var(--ritual-pull, 0px));
+  transform-origin: 50% 0;
+  animation: pop-sway 3.6s ease-in-out infinite alternate;
+}
+.pop-line {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  margin-left: -1px;
+  background: linear-gradient(180deg, #fff7df, #d9c08a);
+  border-radius: 2px;
+}
+.pop-knot {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #e8b73e;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.4);
+}
+/* A little foil tassel at the end of the string. */
+.pop-tassel {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 20px;
+  height: 22px;
+  margin-left: -10px;
+  background: linear-gradient(180deg, #f4c84a, #e8654f 60%, #c7922a);
+  clip-path: polygon(50% 0, 100% 16%, 90% 100%, 74% 64%, 60% 100%, 50% 62%, 40% 100%, 26% 64%, 10% 100%, 0 16%);
+  transform-origin: 50% 0;
+  animation: pop-tassel-sway 1.9s ease-in-out infinite alternate;
+}
+@keyframes pop-sway {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+@keyframes pop-tassel-sway {
+  from {
+    transform: rotate(5deg);
+  }
+  to {
+    transform: rotate(-5deg);
+  }
+}
+/* While pulling, the string pulls taut: no sway, no transition lag; it springs back when released. */
+.ritual-dragging .pop-string,
+.ritual-dragging .pop-tassel {
+  animation: none;
+  transform: none;
+}
+.ritual-dragging .pop-art {
+  animation: none;
+}
+/* Once the gesture is done the string is spent: stop swaying. */
+.pop-reward .pop-string,
+.pop-dud .pop-string,
+.pop-again .pop-string {
+  animation: none;
+}
+
+/* ---------- Wish reward: warm glow ---------- */
+
+.pop-glow {
+  position: absolute;
+  inset: -130%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 36%, rgba(255, 221, 150, 0.95), rgba(255, 196, 90, 0.35) 34%, rgba(255, 196, 90, 0) 62%);
+}
+.pop-reward .pop-glow {
+  animation: pop-glow-kf 2.4s ease-out both;
+}
+@keyframes pop-glow-kf {
+  0% {
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* A small, happy recoil of the popper as it goes off. */
+.pop-reward .pop-art {
+  animation: pop-recoil 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes pop-recoil {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  30% {
+    transform: translateY(4px) rotate(-6deg) scale(1.03);
+  }
+  100% {
+    transform: translateY(0) rotate(0) scale(1);
+  }
+}
+
+/* ---------- Dread fake-out: the light turns cold and the frame darkens ---------- */
+
+.pop-cold {
+  position: absolute;
+  inset: -200%;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(80, 110, 130, 0) 30%, rgba(8, 14, 20, 0.72) 100%),
+    linear-gradient(180deg, rgba(20, 32, 42, 0.35), rgba(4, 8, 12, 0.55));
+}
+.pop-dud .pop-cold,
+.pop-again .pop-cold {
+  animation: pop-cold-kf 1.4s ease-in forwards;
+}
+@keyframes pop-cold-kf {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The spent popper slumps and loses its color. */
+.pop-dud .pop-art,
+.pop-again .pop-art {
+  animation: pop-slump 1.2s ease-in forwards;
+}
+@keyframes pop-slump {
+  from {
+    transform: rotate(0);
+    filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.4)) saturate(1);
+  }
+  to {
+    transform: rotate(9deg) translateY(3px);
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)) saturate(0.35) brightness(0.72);
+  }
+}
+/* The spent tassel loses its cheer too. */
+.pop-dud .pop-tassel,
+.pop-again .pop-tassel {
+  filter: saturate(0.3) brightness(0.72);
+}
+/* The limp streamer droops out of the mouth and hangs. */
+.pop-droop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  animation: pop-droop-in 1s ease-out both;
+}
+@keyframes pop-droop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- Confetti burst ---------- */
+
+.pop-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.pop-piece {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  border-radius: 2px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: pop-fly var(--dur, 1.8s) cubic-bezier(0.15, 0.7, 0.4, 1) var(--delay, 0s) both;
+}
+.pop-piece-streamer {
+  border-radius: 6px;
+}
+@keyframes pop-fly {
+  0% {
+    transform: translate(var(--x, 0), 0) rotate(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  34% {
+    transform: translate(calc(var(--x, 0) + var(--tx, 0) * 0.45), var(--rise, -160px)) rotate(calc(var(--rot, 360deg) * 0.4));
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(var(--x, 0) + var(--tx, 0)), var(--fall, 220px)) rotate(var(--rot, 360deg));
+    opacity: 0;
+  }
+}
+
+/* ---------- Reduced motion: static scatter with a single opacity fade ---------- */
+
+.pop-confetti-reduced {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.pop-confetti-reduced[data-shown] {
+  opacity: 1;
+}
+.ritual-reduced .pop-piece {
+  left: var(--sx, 50%);
+  top: var(--sy, 40%);
+  opacity: 1;
+}
+/* Keep a gentle static version of the mood layers when motion is reduced. */
+.ritual-reduced .pop-reward .pop-glow {
+  opacity: 0.6;
+}
+.ritual-reduced .pop-dud .pop-cold,
+.ritual-reduced .pop-again .pop-cold {
+  opacity: 1;
+}
+.ritual-reduced .pop-dud .pop-art,
+.ritual-reduced .pop-again .pop-art {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)) saturate(0.35) brightness(0.72);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop-confetti {
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .pop-confetti[data-shown] {
+    opacity: 1;
+  }
+  .pop-piece {
+    left: var(--sx, 50%);
+    top: var(--sy, 40%);
+    opacity: 1;
+  }
+  .pop-reward .pop-glow {
+    opacity: 0.6;
+  }
+  .pop-dud .pop-cold,
+  .pop-again .pop-cold {
+    opacity: 1;
+  }
+}

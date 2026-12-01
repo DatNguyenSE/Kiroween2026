@@ -4,7 +4,9 @@ import { getDb } from "@/db/client";
 import { cards, mediaAssets } from "@/db/schema";
 import { lookupCard, publishCard, toPlayable } from "@/lib/cards/service";
 import { isWellFormedToken, newCardToken } from "@/lib/cards/token";
+import { LIMITS, RITUAL } from "@/lib/config";
 import { AppError } from "@/lib/errors";
+import { templateFor } from "@/lib/templates";
 import { cardBody, setClock, uploadFixture, wishTemplateSlot, withTempStorage } from "./helpers";
 
 const store = withTempStorage();
@@ -38,7 +40,8 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
     expect(l.card.mood).toBe("wish");
     expect(l.card.scareSlot).toBeNull();
     const wt = templateFor("congrats", "wish");
-    expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs : -1);
+    // The greeting plus the popper's reward (41.18).
+    expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs + RITUAL.rewardMs : -1);
     const p = await toPlayable(l.card);
     expect(p.mood).toBe("wish");
     expect(p.scare).toBeNull();
@@ -60,14 +63,55 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
 
 describe("occasion templates (Req 35, 36)", () => {
   const card = { kind: "template", templateId: "christmas-dread" };
-  it("a Dread animated card times the letter plus the burn and scare, and plays as a card", async () => {
+  it("a Dread animated card times the letter, the fake-out and the scare, and plays as a card", async () => {
     const r = await publishCard(cardBody({ occasion: "christmas", greeting: card, scare: card }), "t1");
     const l = await lookupCard(r.token);
     if (l.state !== "ok") throw new Error("card not found");
-    expect(l.card.timedDurationMs).toBe(8000 + 6000);
+    expect(l.card.timedDurationMs).toBe(6000 + RITUAL.fakeoutMs + 6000);
     const p = await toPlayable(l.card);
     expect(p).toMatchObject({ kind: "card", cardTheme: "christmas", theme: "christmas" });
     expect(p.greeting.src).toBe("");
+  });
+  it("the Halloween Dread Template is an animated card with the knock ritual's fake-out", async () => {
+    const h = { kind: "template", templateId: "halloween-dread" };
+    const r = await publishCard(cardBody({ occasion: "halloween", greeting: h, scare: h }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.timedDurationMs).toBe(6000 + RITUAL.fakeoutMs + 6000);
+    expect(await toPlayable(l.card)).toMatchObject({ kind: "card", cardTheme: "halloween", theme: "halloween", scare: { durationMs: 6000 } });
+  });
+  it("a Dread video card adds the fake-out to the pair", async () => {
+    const r = await publishCard(cardBody(), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    const t = templateFor("congrats", "dread");
+    if (t.kind !== "video") throw new Error("expected a video template");
+    expect(l.card.timedDurationMs).toBe(t.greeting.durationMs + RITUAL.fakeoutMs + t.scare!.durationMs + LIMITS.transitionAddedMs);
+  });
+  it("cards naming removed templates still read (old rows)", async () => {
+    const r = await publishCard(cardBody(), "t1");
+    const db = await getDb();
+    const gone = { kind: "template" as const, templateId: "anniversary-dread" };
+    await db.update(cards).set({ occasion: "anniversary", greetingSlot: gone, scareSlot: gone }).where(eq(cards.token, r.token));
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    // The occasion falls back to the Congrats look and its current Template.
+    const p = await toPlayable(l.card);
+    expect(p).toMatchObject({ kind: "video", theme: "congrats" });
+    expect(p.greeting.src.startsWith("/templates/")).toBe(true);
+    expect(p.scare!.src.startsWith("/templates/")).toBe(true);
+  });
+  it("an old card whose video Template became an animated card does not throw", async () => {
+    const up = await uploadFixture(store, "greeting", "short-greeting.webm");
+    const r = await publishCard(cardBody({ occasion: "halloween", greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1");
+    const db = await getDb();
+    await db.update(cards).set({ scareSlot: { kind: "template", templateId: "halloween-dread" } }).where(eq(cards.token, r.token));
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    // The scare cannot play inside a video card: it points at the media route, and the Player shows its error.
+    const p = await toPlayable(l.card);
+    expect(p.kind).toBe("video");
+    expect(p.scare!.src).toBe(`/api/cards/${r.token}/media/scare`);
   });
   it("an animated card cannot be mixed with an uploaded clip", async () => {
     const up = await uploadFixture(store, "scare", "loud-scare.mp4");

@@ -1,12 +1,18 @@
 import { expect, test } from "@playwright/test";
+import { RITUAL } from "../lib/config";
 import { fillBasics, uploadSlot, waitReady } from "./helpers";
 
 // Scenario 3 (Req 27.5): the true timed duration above 30 s is rejected.
-test("a 26 s greeting with the 4 s built-in scare is rejected in the UI and the API", async ({ page }) => {
+// A Congrats Dread card counts the greeting, the ritual fake-out (RITUAL.fakeoutMs) and the jumpscare (Requirement 41).
+test("a 26 s greeting with the fake-out and the 4 s built-in scare is rejected in the UI and the API", async ({ page }) => {
   await fillBasics(page, { recipient: "Pat", occasion: "congrats" });
   await uploadSlot(page, "greeting", "long-greeting.mp4");
   await waitReady(page, "greeting");
-  await expect(page.getByTestId("duration-total")).toContainText(/3\d\.\d s \/ 30 s/);
+  const total = page.getByTestId("duration-total");
+  await expect(total).toContainText(/3\d\.\d s \/ 30 s/);
+  // 26 s greeting + 1.5 s fake-out + 4.0 s scare: the meter matches the server formula (lib/cards/duration.ts).
+  const shown = Number(/(\d+\.\d) s \/ 30 s/.exec((await total.textContent()) ?? "")?.[1]);
+  expect(shown).toBeCloseTo((26_000 + RITUAL.fakeoutMs + 4_018) / 1000, 0);
   await expect(page.getByTestId("duration-error")).toContainText("seconds over the limit");
   // Steps open in order, so a card over the limit cannot reach Preview & seal.
   await page.getByTestId("step-next").click();

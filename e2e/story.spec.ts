@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, goToStep, openLetter, openAsRecipient, publish, videoState, waitScene } from "./helpers";
+import { fillBasics, goToStep, openLetter, openAsRecipient, passRitual, publish, videoState, waitScene } from "./helpers";
 
 // Scenario 1 (Req 27.3): the story scenario, a Congrats Dread card with the bundled clip pair.
-test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, reopen fresh", async ({ page, browser }, info) => {
+// Recipient scene order: sealed -> greeting -> ritual (popper, fake-out, "Pull it again") -> jumpscare -> final.
+test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass the ritual, reopen fresh", async ({ page, browser }, info) => {
+  test.setTimeout(150_000);
   await fillBasics(page, { recipient: "Jordan", occasion: "congrats", sender: "Riley" });
   await page.getByTestId("opening-text").fill("Congratulations, Jordan! You did it!");
   await page.getByTestId("final-text").fill("You did it, Jordan. Sorry for the scare. I am so proud of you.");
@@ -38,7 +40,7 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, reope
   const stageNow = (await page.getByTestId("editor-stage").boundingBox())!;
   const relY = (nudged.y + nudged.height / 2 - stageNow.y) / stageNow.height;
 
-  // Jumpscare preview: private, same player, starts at the cut.
+  // Jumpscare preview: private, same player, starts at the cut and skips the ritual.
   let emailCalls = 0;
   page.on("request", (r) => {
     if (r.url().includes("/email")) emailCalls++;
@@ -47,6 +49,7 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, reope
   await page.getByTestId("preview-jumpscare").click();
   await page.getByTestId("open-letter").click();
   await waitScene(page, "jumpscare", 10_000);
+  await expect(page.getByTestId("ritual")).toHaveCount(0);
   await waitScene(page, "final", 20_000);
   await page.getByTestId("close-preview").click();
   expect(emailCalls).toBe(0);
@@ -75,7 +78,9 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, reope
   expect(tBox.x + tBox.width).toBeLessThanOrEqual(rStage.x + rStage.width + 1);
   await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-greeting.png` });
 
-  await waitScene(r, "jumpscare", 20_000);
+  // The greeting ends on the Congrats ritual; the scare starts inside the second press (41.5, 41.6).
+  expect(await passRitual(r, { mood: "dread" })).toBe("popper");
+  await waitScene(r, "jumpscare", 10_000);
   await waitScene(r, "final", 20_000);
   await expect(r.getByTestId("final-message")).toContainText("You did it, Jordan");
   await expect(r.getByTestId("final-card")).toContainText("With love, Riley");

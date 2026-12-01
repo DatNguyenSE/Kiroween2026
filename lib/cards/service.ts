@@ -7,8 +7,9 @@ import { now } from "../clock";
 import { LIMITS, RATE_LIMITS } from "../config";
 import { AppError } from "../errors";
 import { enforce, HOUR } from "../ratelimit";
-import { getTemplate, themeOf, type TemplateEntry } from "../templates";
+import { getTemplate, templateFor, themeOf, type TemplateEntry } from "../templates";
 import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE } from "./defaults";
+import { timedDurationMs } from "./duration";
 import { isWellFormedToken, newCardToken, sha256 } from "./token";
 import { OCCASIONS, parseMood, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
 import { parsePublishInput, type SlotInput } from "./validate";
@@ -53,10 +54,6 @@ async function resolveSlot(slot: Slot, input: SlotInput, mood: Mood): Promise<Re
   return { choice: { kind: "upload", mediaAssetId: asset.id }, durationMs: asset.durationMs, hasAudio: asset.hasAudio, integratedLufs: asset.integratedLufs, asset };
 }
 
-export function timedDurationMs(greetingMs: number, scareMs: number): number {
-  return greetingMs + scareMs + LIMITS.transitionAddedMs;
-}
-
 export function durationError(totalMs: number): AppError | null {
   if (totalMs <= LIMITS.maxTimedDurationMs) return null;
   const over = (totalMs - LIMITS.maxTimedDurationMs) / 1000;
@@ -88,7 +85,8 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
   if (cardT && (greeting.card?.id !== cardT.id || (scare && scare.card?.id !== cardT.id))) {
     throw new AppError(400, "card_mix", "An animated card cannot be mixed with uploaded clips. Keep the card, or upload your own clips for every part.");
   }
-  const total = cardT ? greeting.durationMs + (scare?.durationMs ?? 0) : scare ? timedDurationMs(greeting.durationMs, scare.durationMs) : greeting.durationMs;
+  // One formula for the server, the Creator meter and check:templates, including the ritual (41.18).
+  const total = timedDurationMs({ mood: input.mood, occasion: input.occasion, greetingMs: greeting.durationMs, scareMs: scare?.durationMs ?? 0, kind: cardT ? "card" : "video" });
   const err = durationError(total);
   if (err) throw err;
 
@@ -157,11 +155,30 @@ export async function lookupCard(token: string): Promise<CardLookup> {
   return { state: "ok", card };
 }
 
-async function clipFor(token: string, slot: Slot, choice: SlotChoice | null): Promise<PlayableClip> {
-  if (choice?.kind === "template") {
-    const t = getTemplate(choice.templateId);
-    if (t?.kind === "card") return { src: "", durationMs: slot === "greeting" ? t.card.durationMs : t.card.transitionMs, hasAudio: false, integratedLufs: null };
-    const c = t?.kind === "video" ? (slot === "greeting" ? t.greeting : t.scare) : undefined;
+/**
+ * The Template a stored slot names. Older rows may name a Template that was removed or renamed
+ * (anniversary, birthday): they use the current Template of their occasion and mood, so reading never throws.
+ */
+function slotTemplate(choice: SlotChoice | null, occasion: OccasionId, mood: Mood): TemplateEntry | undefined {
+  if (choice?.kind !== "template") return undefined;
+  const t = getTemplate(choice.templateId);
+  if (t) return t;
+  try {
+    return templateFor(occasion, mood);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A playable clip for a slot. A Template whose kind no longer matches the card (an old video Template that
+ * is now an Animated_Card) falls back to the media route, which answers 404: the Player shows its English
+ * error with Continue and Read the message instead of crashing.
+ */
+async function clipFor(token: string, slot: Slot, choice: SlotChoice | null, t: TemplateEntry | undefined, kind: PlayableCard["kind"]): Promise<PlayableClip> {
+  if (choice?.kind === "template" && t) {
+    if (t.kind === "card" && kind === "card") return { src: "", durationMs: slot === "greeting" ? t.card.durationMs : t.card.transitionMs, hasAudio: false, integratedLufs: null };
+    const c = t.kind === "video" && kind === "video" ? (slot === "greeting" ? t.greeting : t.scare) : undefined;
     if (c) return { src: c.src, durationMs: c.durationMs, hasAudio: c.hasAudio, integratedLufs: c.integratedLufs };
   }
   if (choice?.kind === "upload") {
@@ -175,11 +192,12 @@ async function clipFor(token: string, slot: Slot, choice: SlotChoice | null): Pr
 export async function toPlayable(card: CardRow): Promise<PlayableCard> {
   const mood = parseMood(card.mood);
   const occasion = (OCCASIONS.some((o) => o.id === card.occasion) ? card.occasion : "custom") as OccasionId;
-  const g = card.greetingSlot?.kind === "template" ? getTemplate(card.greetingSlot.templateId) : undefined;
+  const g = slotTemplate(card.greetingSlot, occasion, mood);
+  const kind: PlayableCard["kind"] = g?.kind === "card" ? "card" : "video";
   return {
     mood,
     theme: themeOf(occasion),
-    kind: g?.kind === "card" ? "card" : "video",
+    kind,
     cardTheme: g?.kind === "card" ? g.card.theme : null,
     recipientName: card.recipientName ?? "",
     openingText: card.openingText ?? "",
@@ -187,8 +205,8 @@ export async function toPlayable(card: CardRow): Promise<PlayableCard> {
     senderName: card.isAnonymous ? null : card.senderDisplayName,
     overlayStyle: card.overlayTextStyle ?? AUTO_OVERLAY_STYLE,
     finalStyle: card.finalMessageStyle ?? AUTO_FINAL_STYLE,
-    greeting: await clipFor(card.token, "greeting", card.greetingSlot),
-    scare: mood === "wish" ? null : await clipFor(card.token, "scare", card.scareSlot),
+    greeting: await clipFor(card.token, "greeting", card.greetingSlot, g, kind),
+    scare: mood === "wish" ? null : await clipFor(card.token, "scare", card.scareSlot, slotTemplate(card.scareSlot, occasion, mood), kind),
     scareGainDb: card.scareGainDb ?? 0,
   };
 }

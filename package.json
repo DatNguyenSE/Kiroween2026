@@ -26,6 +26,7 @@
     "check:release": "tsx scripts/release-check.ts",
     "check:docs": "tsx scripts/check-docs.ts",
     "process:media": "tsx scripts/process-media.ts",
+    "review:tour": "tsx scripts/review-tour.ts",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run check:templates && npm run check:kiro && npm run check:docs"
   },
   "dependencies": {

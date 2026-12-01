@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, goToStep, openAsRecipient, openLetter, publish, waitScene } from "./helpers";
+import { fillBasics, goToStep, openAsRecipient, openLetter, passRitual, publish, waitScene } from "./helpers";
 
-// Requirements 31 and 32: a Wish card has one clip, no jumpscare, and its own onward action.
+// Requirements 31, 32 and 41: a Wish card has one clip, a ritual with a warm reward, no jumpscare,
+// and its own onward action.
 test("a Wish card has no jumpscare from creator to final card", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await fillBasics(page, { recipient: "Mia", occasion: "congrats", sender: "Leo", mood: "wish" });
@@ -18,8 +19,11 @@ test("a Wish card has no jumpscare from creator to final card", async ({ page, b
   await openLetter(r);
   await waitScene(r, "greeting", 10_000);
   await expect(r.getByTestId("scare-video")).toHaveCount(0);
-  // The greeting ends on its own and goes straight to the final card.
-  await waitScene(r, "final", 40_000);
+  // The greeting ends on the Congrats ritual; the reward plays, then the final card (32.3, 41.4).
+  expect(await passRitual(r, { mood: "wish", timeout: 40_000 })).toBe("popper");
+  await expect(r.getByTestId("ritual-again")).toHaveCount(0);
+  await waitScene(r, "final", 15_000);
+  await expect(r.getByTestId("scare-video")).toHaveCount(0);
   await expect(r.getByTestId("final-card")).toHaveAttribute("data-mood", "wish");
   const cta = r.getByTestId("prank-cta");
   await expect(cta).toHaveText("Make your own card");

@@ -7,7 +7,7 @@
  * API
  *
  *   <RitualShell
- *     mood reduced sfx onDone        RitualProps (./types.ts), passed through from the Player
+ *     mood reduced sfx onDone onStep RitualProps (./types.ts), passed through from the Player
  *     kind="popper"                  sets data-ritual and the `ritual-popper` class
  *     actionLabel="Pull the popper"  the main control, data-testid="ritual-action"
  *     againLabel="Pull it again"     Dread only: the second control, data-testid="ritual-again"
@@ -25,6 +25,7 @@
  * onDone fires RITUAL.rewardMs later. Dread goes to `dud` (sounds.dud) and, RITUAL.fakeoutMs later, to
  * `again`: the second control appears and takes focus, and its click calls onDone synchronously, before
  * any state update or timer, so the Player can start the scare in the same user activation (iOS).
+ * onStep, when given, receives the step on mount and after every change.
  *
  * Gestures: a click, a tap, Enter or Space on the main control counts as one gesture, and plays
  * sounds.gesture (the completing Dread gesture skips it when sounds.dudOnly is set: the popper fizzles
@@ -112,6 +113,7 @@ export function RitualShell({
   reduced,
   sfx,
   onDone,
+  onStep,
   actionLabel,
   againLabel,
   hint,
@@ -136,6 +138,7 @@ export function RitualShell({
   const countRef = useRef(0);
   const doneRef = useRef(false);
   const onDoneRef = useRef(onDone);
+  const onStepRef = useRef(onStep);
   const suppressClick = useRef(false);
   const pointer = useRef<PointerTrack>({ active: false, id: -1, x: 0, y: 0, moved: 0, along: 0, frame: null });
   const actionRef = useRef<HTMLButtonElement>(null);
@@ -143,7 +146,13 @@ export function RitualShell({
 
   useEffect(() => {
     onDoneRef.current = onDone;
+    onStepRef.current = onStep;
   });
+
+  // Report every step, including the first, so the Player can follow the fake-out.
+  useEffect(() => {
+    onStepRef.current?.(step);
+  }, [step]);
 
   // The main control takes focus on mount; nothing else is focusable inside the ritual.
   useEffect(() => {

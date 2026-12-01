@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { dbToLinear } from "@/lib/audio-rules";
+import { ghostTwin } from "@/lib/cards/ghost";
 import { LIMITS } from "@/lib/config";
 import type { PlayableCard } from "@/lib/cards/types";
+import { ritualFor } from "@/lib/rituals";
 import { Drips } from "../decor";
-import { AnimatedCard } from "./AnimatedCard";
+import { AnimatedCard, GHOST_RED } from "./AnimatedCard";
 import { createSfx, type Sfx } from "./sfx";
 import { FinalCard } from "./FinalCard";
-import { playerReducer, playerStateFor } from "./player-machine";
+import { playerReducer, playerStateFor, type Scene } from "./player-machine";
+import { Ritual, type RitualStep } from "./rituals";
 import { SealedLetter } from "./SealedLetter";
 import { StageText } from "./StageText";
-import { useFrame } from "./useFrame";
+import { useFrame, usePrefersReducedMotion } from "./useFrame";
+import "./animated-card.css";
 
 export type PlayerMode = "recipient" | "demo" | "preview";
 
@@ -34,16 +38,25 @@ const START_TIMEOUT_MS = 12_000;
  * rules are identical everywhere.
  */
 export function Player({ card, mode, startAt = "greeting", onClose, banner }: Props) {
-  // Wish cards have no jumpscare and end after the greeting (Requirement 32.3).
+  // Wish cards have no jumpscare and end after the ritual's reward (Requirement 32.3).
   const scareClip = card.scare;
   const isCard = card.kind === "card" && card.cardTheme !== null;
-  const [state, dispatch] = useReducer(playerReducer, undefined, () => playerStateFor(scareClip !== null, isCard ? "card" : "video"));
+  // Every occasion has a Ritual between the greeting and the ending (Requirement 41).
+  const [state, dispatch] = useReducer(playerReducer, undefined, () => playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme)));
+  const reduced = usePrefersReducedMotion();
+  // The ritual's step, reported by the ritual itself. Only `dud` and `again` (the Dread fake-out) change the stage.
+  const [ritualStep, setRitualStep] = useState<RitualStep>("wait");
+  // The Dread twin of the opening text (Requirement 42). Wish cards never compute it.
+  const ghost = useMemo(() => (card.mood === "dread" ? ghostTwin(card.openingText, card.theme, card.recipientName) : null), [card.mood, card.openingText, card.theme, card.recipientName]);
   // Sound effects share one AudioContext, unlocked by the Open Letter tap (39.1, 39.2).
   const sfx = useRef<Sfx | null>(null);
   const getSfx = () => (sfx.current ??= createSfx());
   const greetingRef = useRef<HTMLVideoElement>(null);
   const scareRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const skipRef = useRef<HTMLButtonElement>(null);
+  const finalRef = useRef<HTMLDivElement>(null);
+  const prevScene = useRef<Scene>("sealed");
   const audioCtx = useRef<AudioContext | null>(null);
   const scareErrored = useRef(false);
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,6 +168,38 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     sceneRef.current = scene;
   }, [scene]);
 
+  // The ritual holds focus, and the controls disappear at the end. When a scene change takes the focus with
+  // it, put it somewhere useful: Skip when playback goes on after the ritual, the final card at the end.
+  // Focus the viewer moved elsewhere stays put.
+  useEffect(() => {
+    const was = prevScene.current;
+    prevScene.current = scene;
+    if (was === scene || was === "sealed") return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    if (scene === "final") finalRef.current?.focus();
+    else if (was === "ritual") skipRef.current?.focus({ preventScroll: true });
+  }, [scene]);
+
+  /**
+   * The ritual finished. Wish: the reward ended (a timer). Dread: the second control was activated, and this
+   * runs synchronously inside its click, so the scare video starts in the same user activation (iOS, 41.6).
+   */
+  const ritualDone = () => {
+    if (card.mood === "dread") {
+      void audioCtx.current?.resume();
+      sfx.current?.unlock();
+      const s = scareRef.current;
+      if (!isCard && s && !scareErrored.current) {
+        // Before the dispatch: the play() promise handlers read the scene.
+        sceneRef.current = "jumpscare";
+        s.currentTime = 0;
+        playVideo(s, scareMuted);
+      }
+    }
+    dispatch({ type: "RITUAL_DONE" });
+  };
+
   // If the attenuated scare cannot load with CORS (needed for Web Audio), reload it
   // without CORS and keep it silent rather than failing (Requirement 13.5).
   useEffect(() => {
@@ -217,7 +262,24 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
   };
 
-  const playing = scene === "greeting" || scene === "jumpscare" || scene === "card";
+  // The ritual counts as playback: Mute and Skip stay, and the card does not fly in again (41.12).
+  const playing = scene === "greeting" || scene === "jumpscare" || scene === "card" || scene === "ritual";
+  // The Dread fake-out, after the first gesture. Before it the ritual looks the same in both moods (41.3).
+  const fakeOut = scene === "ritual" && card.mood === "dread" && (ritualStep === "dud" || ritualStep === "again");
+  // The stage darkens and drips at the fake-out, or on the greeting's tail when a card has no ritual.
+  const darkStage = state.transitioning || fakeOut;
+  // Dread video cards: the opening text turns into the Ghost_Text at the fake-out and lingers over the scare.
+  const showGhost = ghost !== null && state.ritual !== null && (fakeOut || scene === "jumpscare");
+  // The twin is usually longer. Over a video it keeps roughly the area of the original text, so it does not
+  // spill down into the ritual drawing; never below 70% of the Sender's size.
+  const ghostStyle = useMemo(() => {
+    const ratio = ghost ? Math.sqrt(Math.max(1, card.openingText.length) / Math.max(1, ghost.length)) : 1;
+    return { ...card.overlayStyle, color: GHOST_RED, size: card.overlayStyle.size * Math.min(1, Math.max(0.7, ratio)) };
+  }, [ghost, card.openingText, card.overlayStyle]);
+  const ritual =
+    scene === "ritual" && state.ritual ? (
+      <Ritual key={`ritual-${state.run}`} kind={state.ritual} mood={card.mood} reduced={reduced} sfx={(n) => sfx.current?.play(n)} onDone={ritualDone} onStep={setRitualStep} />
+    ) : null;
   // Exactly one onward action, named for the mood (32.6, 32.7).
   const onward = card.mood === "wish" ? { label: "Make your own card", href: "/" } : { label: "Prank someone else", href: "/create?mood=dread" };
   const finalAction =
@@ -245,23 +307,28 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       >
         {isCard ? (
           <div ref={stageRef} className="stage stage-card" data-testid="stage">
-            {scene === "card" && (
+            {/* One card through the letter, the ritual and the Dread part: the same key, so it rests and resumes. */}
+            {(scene === "card" || scene === "ritual") && (
               <AnimatedCard
-                key={state.run}
+                key={`card-${state.run}`}
                 theme={card.cardTheme!}
                 mood={card.mood}
                 text={card.openingText}
+                ghostText={ghost ?? undefined}
                 style={card.overlayStyle}
                 letterMs={card.greeting.durationMs}
                 transitionMs={card.scare?.durationMs ?? 0}
-                startAt={state.cardFrom === "scare" ? "scare" : "start"}
+                startAt={state.cardFrom}
+                onLetterEnd={state.ritual ? () => dispatch({ type: "LETTER_ENDED" }) : undefined}
                 onEnd={() => dispatch({ type: "CARD_ENDED" })}
                 sfx={(n) => sfx.current?.play(n)}
               />
             )}
+            {ritual}
           </div>
         ) : (
-        <div ref={stageRef} className={`stage${state.transitioning ? " mood-dread" : ""}${playing ? " fly-in" : ""}`} data-testid="stage">
+        <div ref={stageRef} className={`stage${darkStage ? " mood-dread" : ""}${playing ? " fly-in" : ""}`} data-testid="stage">
+          {/* The greeting holds its last frame while the ritual waits. */}
           <video
             ref={greetingRef}
             src={card.greeting.src}
@@ -269,7 +336,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
             preload="auto"
             muted
             disablePictureInPicture
-            hidden={scene !== "greeting"}
+            hidden={scene !== "greeting" && scene !== "ritual"}
             data-testid="greeting-video"
             onLoadedMetadata={(e) => onMeta(e.currentTarget)}
             onPlaying={clearWatchdog}
@@ -306,8 +373,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           />
           )}
           <div className="mood-overlay" />
-          {scene === "greeting" && card.mood === "dread" && <Drips />}
-          {scene === "greeting" && <StageText text={card.openingText} style={card.overlayStyle} frame={frame} testId="overlay-text" />}
+          {darkStage && <Drips />}
+          {(scene === "greeting" || scene === "ritual") && (
+            <div className={fakeOut ? "ghost-out" : undefined}>
+              <StageText text={card.openingText} style={card.overlayStyle} frame={frame} testId="overlay-text" />
+            </div>
+          )}
+          {showGhost && (
+            <div className={scene === "jumpscare" ? "ghost-faint" : "ghost-in"}>
+              <StageText text={ghost ?? ""} style={ghostStyle} frame={frame} testId="ghost-text" />
+            </div>
+          )}
+          {ritual}
         </div>
         )}
         {playing && (
@@ -316,6 +393,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
               {state.soundOn ? "Mute" : "Sound On"}
             </button>
             <button
+              ref={skipRef}
               type="button"
               className="btn btn-ghost"
               onClick={() => {
@@ -354,7 +432,9 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       )}
 
       {scene === "final" && (
-        <div className="final-wrap" data-testid="final">
+        // Focus lands here at the end so screen readers start at the message. It is not a control, so no ring;
+        // the onward action keeps its own focus indicator.
+        <div ref={finalRef} className="final-wrap" data-testid="final" role="region" aria-label="Your message" tabIndex={-1} style={{ outline: "none" }}>
           <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />
           {finalAction}
           {mode === "preview" && <p className="hint">In the real card this opens {card.mood === "wish" ? "the home page" : "the creator"} for the recipient.</p>}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { scareGainDb } from "@/lib/audio-rules";
 import { AUTO_STYLES, CARD_AUTO_OVERLAY, suggestText } from "@/lib/cards/defaults";
+import { timedDurationMs } from "@/lib/cards/duration";
 import { OCCASIONS, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
 import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
 import { templateFor, themeOf, type TemplateEntry } from "@/lib/templates";
@@ -222,7 +223,8 @@ export function Creator({ mood, initialOccasion }: Props) {
   // A Wish card's timed playback is the greeting alone (31.5).
   // An Animated_Card already counts its burn and scare; uploaded clips add the cut (36.5).
   const usesCard = isCard && slots.greeting.kind === "template";
-  const totalMs = mood === "dread" ? (g.ms ?? 0) + (sc.ms ?? 0) + (usesCard ? 0 : LIMITS.transitionAddedMs) : (g.ms ?? 0);
+  // Same formula as the server (lib/cards/duration.ts), including the fixed ritual time (41).
+  const totalMs = timedDurationMs({ mood, occasion, greetingMs: g.ms ?? 0, scareMs: sc.ms ?? 0, kind: usesCard ? "card" : "video" });
   const overBy = totalMs - LIMITS.maxTimedDurationMs;
   const slotReady = (slot: Slot) => slots[slot].kind === "template" || slots[slot].phase === "safe";
   const anyProcessing = slotList.some((s) => slots[s].kind === "upload" && ["checking", "uploading", "processing"].includes(slots[s].phase));
