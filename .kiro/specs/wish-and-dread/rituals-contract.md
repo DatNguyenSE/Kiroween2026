@@ -245,3 +245,62 @@ Ownership in wave B:
 | Player integration | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `components/player/SealedLetter.tsx` (refuse animation only), `app/globals.css` (player section only), `components/player/spirit/spirit.css` (layout only, if needed) |
 | Dread creator | new `components/creator/SpiritFields.tsx`, minimal marked lines in `components/creator/Creator.tsx` (word and clue fields in the words step of Dread; hide the clips step in Dread; preview buttons "Preview the wrong answer" and "Preview the right answer"), `components/creator/haunted.css` |
 | E2E | `e2e/**` |
+
+
+---
+
+# Gift box sprint (decided 2026-12-03, replaces the envelope and sealed letter screen)
+
+## Product decisions (final, from the user)
+
+- The recipient no longer gets an envelope. They get a **gift box** with a **card on top**. One box design per occasion (Christmas, Halloween, Congrats; Something else uses Congrats). The box and card look EXACTLY the same in Wish and Dread before the first interaction: a normal, beautiful gift, never scary.
+- The card on top shows "For {name}", the opening text and "From {sender}" (or "From someone who knows you"). Twist-free.
+- Background (both moods): a neutral, slightly dark warm tone like street-light at night (sodium-amber glow from above fading into warm charcoal). Not a street scene, just the color and light mood. CSS variables on the Player root: `--box-light` (0 to 1). Starts at about 0.55.
+- **Wish:** tap "Open the box" -> the lid lifts, light spills out, the background brightens (`--box-light` toward 1), an occasion surprise appears (Christmas: snow and a warm glow with a small star; Halloween: candy and a small friendly ghost; Congrats: confetti burst), then the final card.
+- **Dread:** tap "Open the box" -> the lid will not lift (it shudders, a lock clicks). The view moves down onto the lid (top-down, the lid fills the stage); the wrapping paper on the lid peels and burns away and reveals a spirit board engraved in the lid with the sender's clue. The recipient must spell the secret word on it.
+  - 3 tries, NO visible lives indicator.
+  - Wrong letter 1: a sound (scratch from inside the box plus a low thud), the background darkens a step (`--box-light` 0.55 -> 0.35), the box shakes once, a few letters of the card text bleed.
+  - Wrong letter 2: a louder sound (rattle and knocking from inside), darker again (-> 0.15), the ribbon turns blood red, half of the card text becomes the Ghost_Text.
+  - Wrong letter 3: silence for `SPIRIT.silenceBeforeScareMs`, near black (-> 0.03), then the Hand_Scare bursts out of the box -> ImpactOverlay "Wrong, {name}." -> "Try again" (resets the 3 tries, the next hand is faster) or "Read the letter".
+  - A wrong letter is rejected and does not reset the letters already spelled.
+  - Right word (any try): the lock opens, the lid lifts, the card shows the opening text for `SPIRIT.tooEasyHoldMs`, then the Hand_Scare anyway (`tooEasy`) -> "Read the letter" only.
+- Kept from before: the 3D hand, ImpactOverlay, sounds, Ghost_Text, the spirit word and clue data, the Dread creator fields, Wish rituals are no longer used (the box opening replaces them). Two safety limits stay: at most 3 flashes per second, the audio peak cap.
+
+## Contracts (wave 1)
+
+`components/player/box/GiftBox.tsx` (Box agent):
+```tsx
+<GiftBox
+  theme="christmas" | "halloween" | "congrats"
+  mood="wish" | "dread"
+  stage="closed" | "opening" | "open" | "locked" | "board" | "burst"
+  misses={0 | 1 | 2 | 3}
+  recipientName senderName /* null = anonymous */ cardText ghostText
+  reduced sfx={(name: string) => void}
+  onOpenRequest={() => void}   /* the "Open the box" button */
+  onOpened={() => void}        /* Wish: after the surprise (about 2.5 s) */
+  board={ReactNode}            /* rendered inside the lid area at stage "board" */
+/>
+```
+- `closed`: identical markup in both moods. Button `data-testid="open-box"` "Open the box", at least 44 px, autofocus. Root `data-testid="gift-box"` with `data-stage`, `data-theme`, `data-misses`. Card `data-testid="box-card"`.
+- `opening` / `open` (Wish only): lid lifts, light, surprise, `onOpened` after about 2.5 s.
+- `locked` (Dread, about 1.2 s): shudder, lock click, then the camera moves onto the lid and the paper peels (the Player switches to `board` when done; GiftBox calls `onOpened` at the end of `locked` too, so the Player knows).
+- `board`: the lid fills the stage top-down; `board` children fill the lid's engraved panel; `misses` drives the box shake, ribbon color and card bleed (the card stays visible at the edge of the lid or as a tag).
+- `burst`: the lid blows open (the Player mounts HandScare over it).
+- Reduced motion: opacity-only changes.
+
+`components/player/spirit/SpiritBoard.tsx` changes (Board agent): new props `lives={3}`, `onMiss={(misses: number) => void}`, and `variant="lid"` (no own table, candles or background; it fills its parent panel, engraved into the box lid wood). A wrong letter calls `onMiss(n)`, rejects the letter, keeps the spelled letters, and play continues; at the `lives`-th miss call `onResult("wrong")`. `data-misses` on the root. Keep every existing testid.
+
+Sounds (Box agent adds to `scripts/generate-sfx.ts` and `components/player/sfx.ts`): `scratch` (inside the box), `thud`, `rattle` (box shaking with knocks), `lockclick`, `lidlift` (cardboard lid lifting), `paperpeel`.
+
+`lib/config.ts`: `SPIRIT.lives: 3` and `BOX = { startLight: 0.55, missLight: [0.35, 0.15, 0.03], openLight: 1, lockedMs: 1200, wishSurpriseMs: 2500 }` (Spec agent).
+
+## Ownership (wave 1)
+
+| Agent | Owns |
+|---|---|
+| Box | `components/player/box/**`, `public/photo/box/**`, `scripts/prepare-photos-box.ts`, `scripts/generate-sfx.ts`, `components/player/sfx.ts`, `public/sfx/**`, `app/dev/box/**`, `docs/attributions/box.md` |
+| Board | `components/player/spirit/**`, `app/dev/spirit/**` |
+| Spec | `.kiro/specs/wish-and-dread/requirements.md`, `design.md`, `tasks.md`, `.kiro/steering/product.md`, `lib/config.ts` (SPIRIT.lives and the BOX block only), `docs/HANDOFF.md` (START HERE section only) |
+
+Wave 2 (lead, after wave 1): Player integration and the machine (scenes for the box flow and `misses`), `--box-light` background, e2e updates, UI review, docs.

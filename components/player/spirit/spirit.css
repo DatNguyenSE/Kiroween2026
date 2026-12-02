@@ -456,6 +456,113 @@
   transition: color 0.6s ease-out, text-shadow 0.6s ease-out;
 }
 
+/* ---------- a refused letter (lives > 1) ---------- */
+/* One red swell in the glass eye and on the refused letter per miss: a single soft pulse, never a strobe. */
+.spirit-lens-reject {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 60, 40, 0.75), rgba(190, 10, 6, 0.55) 45%, rgba(120, 0, 0, 0.2) 75%, rgba(0, 0, 0, 0) 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: spirit-refuse-eye 1s ease-out both;
+}
+.spirit-mark-reject {
+  animation: spirit-refuse 1.5s ease-out both;
+}
+@keyframes spirit-refuse-eye {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes spirit-refuse {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- variant "lid": burned into a gift box lid, seen from above ---------- */
+/* No table, candles or backdrop: the board fills the panel the box gives it. It is lit by the same light
+   as the box (`--box-light` from the Player, 0 to 1), so it darkens with every wrong letter. */
+.spirit-variant-lid {
+  background: transparent;
+}
+.spirit-variant-lid .spirit-stack {
+  gap: 0;
+}
+.spirit-variant-lid .spirit-board {
+  filter: brightness(calc(0.6 + var(--box-light, 0.65) * 0.6));
+  transition: filter 0.9s ease-out;
+}
+.spirit-wood-lid {
+  background-position: 50% 40%;
+}
+.spirit-wood-lid::before {
+  /* Darker, older wood than the table board: the lid of a box kept somewhere it should not be. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 45%, rgba(60, 26, 10, 0.25), rgba(14, 5, 2, 0.6) 100%),
+    linear-gradient(rgba(28, 12, 5, 0.42), rgba(28, 12, 5, 0.42));
+  mix-blend-mode: multiply;
+}
+.spirit-variant-lid .spirit-pool {
+  /* One soft light from above, the same warm street-light as the box. */
+  background:
+    radial-gradient(ellipse 70% 48% at 50% 6%, rgba(255, 190, 110, 0.2), rgba(255, 170, 90, 0) 100%),
+    radial-gradient(ellipse 62% 30% at 50% 52%, rgba(255, 190, 120, 0.12), rgba(255, 170, 100, 0) 100%);
+}
+.spirit-variant-lid .spirit-pool::after {
+  background: radial-gradient(ellipse 74% 72% at 50% 52%, rgba(0, 0, 0, 0) 46%, rgba(6, 2, 1, 0.8) 100%);
+  opacity: calc(0.35 + var(--dread) * 0.35);
+}
+.spirit-variant-lid .spirit-planchette {
+  filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.75)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.85));
+}
+.spirit-variant-lid .spirit-clue {
+  font-size: clamp(18px, calc(var(--u) * 40), 34px);
+}
+/* The spelled letters glow in a groove burned into the lid, like embers. */
+.spirit-groove {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.spirit-groove .spirit-spelled {
+  height: auto;
+  gap: clamp(6px, calc(var(--u) * 22), 14px);
+  font-size: clamp(22px, calc(var(--u) * 76), 44px);
+  line-height: 1;
+  color: #ffd294;
+  text-shadow: 0 0 10px rgba(255, 120, 40, 0.7), 0 0 22px rgba(200, 60, 10, 0.45), 0 1px 0 #000;
+}
+.spirit-groove .spirit-slot {
+  width: clamp(14px, calc(var(--u) * 46), 26px);
+  margin-bottom: 4px;
+  background: rgba(255, 196, 140, 0.32);
+}
+
 /* ---------- motion ---------- */
 @keyframes spirit-flicker {
   0%,

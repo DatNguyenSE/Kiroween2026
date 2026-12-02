@@ -621,6 +621,36 @@ Conventions:
     - _Requirements: 24.6, 26.1, 26.3, 48.3, 48.4_
     - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
 
+- [ ] 19. Gift box and card (Requirements 49 to 51)
+  - [x] 19.1 Spec and config
+    - Requirements 49 to 51 and the changed-criteria table; the "Gift box" design section; this task; steering `product.md`; `SPIRIT.lives` and the `BOX` block in `lib/config.ts`; the START HERE section of `docs/HANDOFF.md`
+    - _Requirements: 49 to 51, 25.2, 25.3, 25.4_
+    - **Check:** `npx tsc --noEmit && npx vitest run && npm run check:kiro && npm run check:docs`
+  - [ ] 19.2 Gift boxes and sounds
+    - `components/player/box/GiftBox.tsx`: one box per occasion with the card on top, identical markup in both Moods while closed, stages `closed`, `opening`, `open`, `locked`, `board`, `burst`, Miss reactions driven by `misses`, reduced motion; sounds `scratch`, `thud`, `rattle`, `lockclick`, `lidlift`, `paperpeel` within the audio limits; dev page `/dev/box`; attributions
+    - _Requirements: 49.1 to 49.6, 49.9, 50.1 to 50.3, 50.7, 50.8, 51.1, 51.2, 51.6 to 51.8, 51.14, 51.15, 24.6_
+    - **Check:** `npm run sfx:generate` prints every sound within the Peak_Cap and the Short_Term_Limit; team review of `/dev/box` screenshots at 390 and 1280 px
+  - [ ] 19.3 Spirit board in the lid with lives
+    - SpiritBoard `variant="lid"` (no own table, candles or background), `lives`, `onMiss`, `data-misses`; a wrong letter is rejected and keeps the spelled letters; `onResult("wrong")` on the last Miss; every existing testid kept
+    - _Requirements: 51.3 to 51.5, 51.8, 51.11, 22.3_
+    - **Check:** `npx tsc --noEmit`; team review of `/dev/spirit` with the lid variant
+  - [ ] 19.4 Player integration and background
+    - Box scenes and `misses` in `player-machine.ts`; the Gift_Box replaces the sealed letter; Wish opens into the surprise and the Final_Card with no Ritual; Dread runs the locked lid, the Lid_Board, the three Misses, the Hand_Scare from the box, Try again resetting the Misses; `--box-light` on the Player root from `BOX`; Skip and Mute visible except during the Hand_Scare; the live region; the judges' letter in the Christmas box
+    - _Requirements: 49.5, 49.7, 49.8, 50.2, 50.4 to 50.6, 51.4, 51.8 to 51.13, 51.16, 44.3_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 19.5 E2E for the gift box
+    - The closed box identical in both Moods, Wish opening to the Final_Card, Dread three Misses to the Hand_Scare, a right word to `tooEasy`, Try again resets the Misses, keyboard path, reduced motion, no horizontal scroll at 360 px; update specs that used `open-letter` and the rituals
+    - _Requirements: 27.2, 27.3, 49.3, 49.6, 49.9, 50.4, 51.4 to 51.11, 51.15_
+    - **Check:** `npx playwright test`
+  - [ ] 19.6 UI review and polish
+    - Run the `ui-costume-reviewer` agent on the box in both Moods and every occasion, and fix its findings in one wave
+    - _Requirements: 49.3, 49.5, 51.6 to 51.8, 22.1_
+    - **Check:** reviewer findings recorded and the fixes reviewed in screenshots
+  - [ ] 19.7 Docs
+    - README, JUDGE_GUIDE, DEMO_SCRIPT, TEST_REPORT, KIRO_USAGE, DEVPOST and ATTRIBUTIONS describe the gift box; steering `structure.md` and `player.md` name the box folder
+    - _Requirements: 24.6, 25.4, 26.1, 26.3, 26.5_
+    - **Check:** `npm run check:docs && npm run check:kiro`
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The e2e tasks 7.4 to 7.12 and unit tests in 7.2 are required.

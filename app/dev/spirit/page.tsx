@@ -9,6 +9,9 @@ export const metadata = { title: "Spirit board review | Wish & Dread", robots: {
  * production.
  *   /dev/spirit            word MIA
  *   /dev/spirit?reduced=1  reduced motion forced on
+ *   /dev/spirit?variant=lid  the board burned into a gift box lid, in a 4:5 panel
+ *   /dev/spirit?variant=lid&aspect=1  the same in a square panel (aspect = width / height, 0.75 to 1)
+ *   /dev/spirit?lives=1    the old one-strike board
  */
 export default async function SpiritReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (isProduction()) {
@@ -19,5 +22,16 @@ export default async function SpiritReviewPage({ searchParams }: { searchParams:
     );
   }
   const q = await searchParams;
-  return <SpiritReview word={q.word ?? "MIA"} clue={q.clue ?? "Spell the name of the one who sent this."} forceReduced={q.reduced === "1"} />;
+  const lives = Math.max(1, Math.min(9, Number.parseInt(q.lives ?? "3", 10) || 3));
+  const aspect = Math.max(0.75, Math.min(1, Number.parseFloat(q.aspect ?? "0.8") || 0.8));
+  return (
+    <SpiritReview
+      word={q.word ?? "MIA"}
+      clue={q.clue ?? "Spell the name of the one who sent this."}
+      forceReduced={q.reduced === "1"}
+      initialVariant={q.variant === "lid" ? "lid" : "table"}
+      lives={lives}
+      aspect={aspect}
+    />
+  );
 }

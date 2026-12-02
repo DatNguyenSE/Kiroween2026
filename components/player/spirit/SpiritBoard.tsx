@@ -15,10 +15,17 @@
  * wrong letter for about 1.6 s (the user has to resist), whispers rise with each right letter, the flames
  * lean toward the planchette and the heartbeat speeds up.
  *
- * A wrong letter: data-state="wrong", the planchette slams onto it, the candles die (sfx "candleout"), and
- * onResult("wrong") fires in the same handler, so the Player can start its silence and scare inside the
- * user's gesture. The whole word: data-state="right", the planchette slides to GOODBYE, then
- * onResult("right"). onResult fires once.
+ * Lives (gift box sprint): every wrong letter increments `data-misses` and calls onMiss(misses). Before the
+ * `lives`-th miss (default 3) the letter is refused: the glass eye glows red, the planchette is shoved back
+ * off it, the letters already spelled stay, and each miss makes the pulls sooner and stronger and the
+ * whispers louder. The `lives`-th wrong letter: data-state="wrong", the planchette slams onto it, the
+ * candles die (sfx "candleout"), and onResult("wrong") fires in the same handler, so the Player can start
+ * its silence and scare inside the user's gesture. `lives={1}` is the old one-strike board. The whole word:
+ * data-state="right", the planchette slides to GOODBYE, then onResult("right"). onResult fires once.
+ *
+ * variant="lid": no table, candles or smoke; the board fills its parent, carved and burned into the dark
+ * wood of a gift box lid seen from above (lidLayout: four arcs, the spelled letters in a groove at the
+ * bottom). It reads `--box-light` from an ancestor for its brightness.
  *
  * Sounds used through `sfx(name)`: "scrape" (while the planchette moves, at most every 650 ms), "knock"
  * (each selection), "whisper" (each right letter and each drift), "heartbeat" (repeating, faster as the word
@@ -31,7 +38,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { SPIRIT } from "@/lib/config";
 import { BoardFace } from "./BoardFace";
-import { candleOverhang, glyphOf, letterAt, pickLayout, wrongNear, type BoardLayout, type Spot } from "./layout";
+import { candleOverhang, glyphOf, letterAt, lidLayout, pickLayout, wrongNear, type BoardLayout, type Spot } from "./layout";
 import "@fontsource/im-fell-english/400-italic.css";
 import "./spirit.css";
 
@@ -60,9 +67,18 @@ export interface SpiritBoardProps {
   /** Optional loop support for "whisper" and "heartbeat". */
   sfxLoop?: (name: string) => SpiritLoop | null;
   onResult: (result: SpiritResult) => void;
+  /** Wrong letters allowed: the `lives`-th wrong letter ends the board with "wrong". Default 3; 1 = the old one-strike board. */
+  lives?: number;
+  /** Every wrong letter, including the last one (called before onResult). `misses` counts from 1. */
+  onMiss?: (misses: number) => void;
+  /** "table": the board on a candlelit table (default). "lid": only the board, burned into a gift box lid; fills its parent. */
+  variant?: "table" | "lid";
 }
 
-type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye";
+type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove";
+
+/** SPIRIT.lives in the contract; kept local until lib/config.ts has it. */
+const DEFAULT_LIVES = 3;
 
 interface Drift {
   start: number;
@@ -84,8 +100,13 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
-export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: SpiritBoardProps) {
+export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives: livesProp = DEFAULT_LIVES, onMiss, variant = "table" }: SpiritBoardProps) {
   const target = useMemo(() => normalizeSpiritWord(word) || "BOO", [word]);
+  const lives = Math.max(1, Math.floor(livesProp) || 1);
+  const isLid = variant === "lid";
+  const [misses, setMisses] = useState(0);
+  /** The letter the spirits just refused: it burns red for a moment, and the glass eye glows red. */
+  const [reject, setReject] = useState<{ ch: string; n: number } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [state, setState] = useState<SpiritState>("asking");
   const [progress, setProgress] = useState(0);
@@ -96,14 +117,20 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
   /** The wrong letter the board is pulling toward: it smolders while the pull lasts. */
   const [pullAt, setPullAt] = useState<string | null>(null);
 
-  const layout: BoardLayout = pickLayout(size.w, size.h);
+  const layout: BoardLayout = isLid ? lidLayout(size.w, size.h) : pickLayout(size.w, size.h);
   const boardW = useMemo(() => {
+    if (isLid) {
+      // The lid board fills the panel; a panel wider than square keeps the board square and centered.
+      if (size.w <= 0) return 340;
+      const s = Math.min(size.w / 1000, size.h > 0 ? size.h / layout.h : Infinity);
+      return Math.max(200, 1000 * s);
+    }
     // The wide layout stands its candles on the table beside the board: leave room for them.
     const over = candleOverhang(layout) * 2;
     const avail = size.w > 0 ? Math.min(((size.w - 12) * 1000) / (1000 + over), 1000) : 340;
     if (size.h <= 0) return avail;
     return Math.max(240, Math.min(avail, ((size.h - STRIP_H - 28) * 1000) / layout.h));
-  }, [size, layout]);
+  }, [size, layout, isLid]);
   const scale = boardW / 1000;
   const boardH = layout.h * scale;
   const pw = layout.planchetteW * scale;
@@ -135,12 +162,16 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
     placed: false,
     /** The board moved the planchette by itself since the recipient last held it. */
     crept: false,
+    /** Wrong letters so far. */
+    misses: 0,
+    /** When the last pull started (or the board appeared): the next pull waits for the drift interval. */
+    lastDriftAt: 0,
   });
   const layoutRef = useRef(layout);
   const scaleRef = useRef(scale);
-  const props = useRef({ sfx, onResult, reduced, target });
+  const props = useRef({ sfx, onResult, onMiss, reduced, target, lives });
   useEffect(() => {
-    props.current = { sfx, onResult, reduced, target };
+    props.current = { sfx, onResult, onMiss, reduced, target, lives };
     scaleRef.current = scale;
     // A layout switch keeps the planchette on the same letter region: map it to the new start.
     if (layoutRef.current !== layout) {
@@ -199,6 +230,42 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
       play?.("knock");
       const expected = wordNow[s.progress];
       if (ch !== expected) {
+        s.misses += 1;
+        setMisses(s.misses);
+        props.current.onMiss?.(s.misses);
+        if (s.misses < props.current.lives) {
+          // Refused: the eye glows red, the planchette is shoved back off the letter, the word so far stays.
+          const gap = Math.hypot(s.pos.x - g.x, s.pos.y - g.y);
+          const onLetter = gap <= lay.selectR * 1.2;
+          const away = onLetter ? { x: lay.start.x - g.x, y: lay.start.y - g.y } : { x: s.pos.x - g.x, y: s.pos.y - g.y };
+          const len = Math.hypot(away.x, away.y) || 1;
+          const dir = len > 1 ? { x: away.x / len, y: away.y / len } : { x: 0, y: 1 };
+          const push = lay.selectR * 2.6;
+          s.target = {
+            x: Math.max(60, Math.min(940, g.x + dir.x * push)),
+            y: Math.max(60, Math.min(lay.h - 60, g.y + dir.y * push)),
+          };
+          if (red) s.pos = { ...s.target };
+          else {
+            // On the letter: thrown off it. Away from it: it lunges at the letter and is stopped short.
+            s.vel = onLetter ? { x: dir.x * 26, y: dir.y * 26 } : { x: -dir.x * Math.min(40, gap * 0.12), y: -dir.y * Math.min(40, gap * 0.12) };
+          }
+          s.mode = "shove";
+          // A held planchette is torn from the hand: take hold again to keep spelling.
+          s.pointer = -1;
+          setLifted(false);
+          // Where it lands, nothing is chosen until the recipient takes hold, taps or types again.
+          s.crept = true;
+          s.lock = { ch, ms: 0 };
+          // The spirits come back sooner, and angrier.
+          s.lastDriftAt = performance.now() - SPIRIT.driftEveryMs * 0.45;
+          play?.("scrape");
+          play?.("whisper");
+          setReject({ ch, n: s.misses });
+          setState("asking");
+          setMessage(`${ch}. The spirits refuse it. ${s.progress} of ${wordNow.length}.`);
+          return;
+        }
         s.done = true;
         s.mode = "slam";
         s.target = { x: g.x, y: g.y };
@@ -289,8 +356,8 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
         s.pos = { x: tx, y: ty };
         s.vel = { x: 0, y: 0 };
       } else {
-        const stiff = s.mode === "slam" ? 0.4 : s.mode === "drag" ? 0.15 : s.mode === "goodbye" ? 0.035 : s.mode === "glide" ? 0.07 : 0.09;
-        const damp = s.mode === "slam" ? 0.6 : s.mode === "goodbye" ? 0.86 : s.mode === "drag" ? 0.72 : 0.8;
+        const stiff = s.mode === "slam" ? 0.4 : s.mode === "drag" ? 0.15 : s.mode === "goodbye" ? 0.035 : s.mode === "glide" ? 0.07 : s.mode === "shove" ? 0.11 : 0.09;
+        const damp = s.mode === "slam" ? 0.6 : s.mode === "goodbye" ? 0.86 : s.mode === "drag" ? 0.72 : s.mode === "shove" ? 0.76 : 0.8;
         s.vel.x = (s.vel.x + (tx - s.pos.x) * stiff * f) * Math.pow(damp, f);
         s.vel.y = (s.vel.y + (ty - s.pos.y) * stiff * f) * Math.pow(damp, f);
         s.pos.x += s.vel.x * f;
@@ -298,7 +365,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
       }
       const speed = Math.hypot(s.vel.x, s.vel.y);
       const dist = Math.hypot(s.target.x - s.pos.x, s.target.y - s.pos.y);
-      if (s.mode === "glide" && dist < 2 && speed < 0.4) s.mode = "rest";
+      if ((s.mode === "glide" || s.mode === "shove") && dist < 2 && speed < 0.4) s.mode = "rest";
       if (s.mode === "goodbye" && dist < 3 && speed < 0.5) send("right");
 
       // Draw: the lens center sits at (0.5, 0.62) of the planchette.
@@ -319,13 +386,13 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
       const root = rootRef.current;
       if (root) {
         const lean = (cx: number) => Math.max(-1, Math.min(1, (s.pos.x - cx) / 420));
-        const amount = 10 + 16 * (s.progress / Math.max(1, props.current.target.length)) + 18 * tremble;
+        const amount = 10 + 16 * (s.progress / Math.max(1, props.current.target.length)) + 18 * tremble + 6 * s.misses;
         root.style.setProperty("--lean-l", `${(lean(lay.candles.left.x) * amount + s.vel.x * 0.8).toFixed(2)}deg`);
         root.style.setProperty("--lean-r", `${(lean(lay.candles.right.x) * amount + s.vel.x * 0.8).toFixed(2)}deg`);
       }
 
       // The scrape of wood on wood.
-      if (speed > 1.3 && t - s.lastScrape > SCRAPE_GAP_MS && s.mode !== "slam") {
+      if (speed > 1.3 && t - s.lastScrape > SCRAPE_GAP_MS && s.mode !== "slam" && s.mode !== "shove") {
         s.lastScrape = t;
         props.current.sfx?.("scrape");
       }
@@ -357,18 +424,25 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
   useEffect(() => {
     if (reduced) return;
     const s = sim.current;
+    s.lastDriftAt = performance.now();
+    // Checked often; a pull starts once the drift interval has passed. Each wrong letter makes the spirits
+    // angrier: they pull sooner and harder.
     const id = window.setInterval(() => {
-      if (s.done || !s.awake || s.drift) return;
+      const now = performance.now();
+      const every = SPIRIT.driftEveryMs * Math.max(0.45, 1 - 0.2 * s.misses);
+      if (s.done || !s.awake || s.drift || s.mode === "shove" || now - s.lastDriftAt < every) return;
       const lay = layoutRef.current;
       const right = props.current.target[s.progress] ?? "";
       const near = wrongNear(lay, s.pos.x, s.pos.y, right, 4);
       const toward = near[Math.floor(Math.random() * Math.min(3, near.length))];
       if (!toward) return;
-      s.drift = { start: performance.now(), toward: { x: toward.x, y: toward.y }, strength: s.mode === "drag" ? 0.5 : 0.4 };
+      const anger = 1 + 0.32 * s.misses;
+      s.lastDriftAt = now;
+      s.drift = { start: now, toward: { x: toward.x, y: toward.y }, strength: Math.min(0.85, (s.mode === "drag" ? 0.5 : 0.4) * anger) };
       setPullAt(toward.ch);
       setState((st) => (st === "asking" ? "drifting" : st));
       props.current.sfx?.("whisper");
-    }, SPIRIT.driftEveryMs);
+    }, 250);
     return () => window.clearInterval(id);
   }, [reduced]);
 
@@ -387,13 +461,15 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
   useEffect(() => {
     const loops = loopsRef.current;
     const level = progress / target.length;
-    loops?.whisper?.setLevel?.(level);
-    loops?.heart?.setLevel?.(level);
+    // The whispers grow louder with every refused letter.
+    const anger = lives > 1 ? misses / (lives - 1) : 0;
+    loops?.whisper?.setLevel?.(Math.min(1, level * 0.7 + anger * 0.6));
+    loops?.heart?.setLevel?.(Math.min(1, level + anger * 0.3));
     if (state === "wrong" || state === "right") {
       loops?.whisper?.stop();
       loops?.heart?.stop();
     }
-  }, [progress, state, target.length]);
+  }, [progress, state, target.length, misses, lives]);
   useEffect(() => {
     if (sfxLoop || state === "wrong" || state === "right") return;
     const s = sim.current;
@@ -402,7 +478,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
       if (s.done) return;
       props.current.sfx?.("heartbeat");
       const level = s.progress / Math.max(1, props.current.target.length);
-      timer = window.setTimeout(beat, 1250 - 650 * level - (s.drift ? 200 : 0));
+      timer = window.setTimeout(beat, Math.max(420, 1250 - 650 * level - (s.drift ? 200 : 0) - 140 * s.misses));
     };
     timer = window.setTimeout(beat, 900);
     return () => window.clearTimeout(timer);
@@ -482,7 +558,32 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
       </div>
     );
   };
-  const tall = layout.name === "tall";
+  const tall = layout.name !== "wide";
+  const woodClass = ["spirit-wood", tall && "spirit-wood-tall", isLid && "spirit-wood-lid"].filter(Boolean).join(" ");
+  const rejectGlyph = reject && !wrongAt ? glyphOf(layout, reject.ch) : undefined;
+  const rejectMark = rejectGlyph ? (
+    <span
+      key={`reject-${reject?.n}`}
+      className="spirit-mark spirit-mark-reject"
+      aria-hidden="true"
+      style={{ left: rejectGlyph.x * scale, top: rejectGlyph.y * scale, fontSize: layout.letterSize * scale, transform: `translate(-50%, -50%) rotate(${rejectGlyph.rot}deg)` }}
+    >
+      {rejectGlyph.ch}
+    </span>
+  ) : null;
+  const spelled = (
+    <p className="spirit-spelled" data-testid="spirit-spelled">
+      {[...target].map((ch, i) =>
+        i < progress ? (
+          <span key={i} className="spirit-got">
+            {ch}
+          </span>
+        ) : (
+          <span key={i} className="spirit-slot" aria-hidden="true" />
+        ),
+      )}
+    </p>
+  );
   const markCh = wrongAt ?? pullAt;
   const markGlyph = markCh ? glyphOf(layout, markCh) : undefined;
   const mark = markGlyph ? (
@@ -499,35 +600,46 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
   return (
     <div
       ref={rootRef}
-      className={["spirit", `spirit-${layout.name}`, reduced && "spirit-reduced", lifted && "spirit-lifted"].filter(Boolean).join(" ")}
+      className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted"].filter(Boolean).join(" ")}
       data-testid="spirit-board"
       data-state={state}
       data-progress={progress}
+      data-misses={misses}
       data-layout={layout.name}
+      data-variant={variant}
       style={style}
     >
-      <div className="spirit-table" aria-hidden="true" />
+      {!isLid && <div className="spirit-table" aria-hidden="true" />}
       <div className="spirit-stack">
         <div ref={boardRef} className="spirit-board" style={{ width: boardW, height: boardH }}>
-          <div className={`spirit-wood ${tall ? "spirit-wood-tall" : ""}`} aria-hidden="true">
-            <BoardFace layout={layout} className="spirit-face" />
+          <div className={woodClass} aria-hidden="true">
+            <BoardFace layout={layout} className="spirit-face" variant={variant} />
             <span className="spirit-pool" />
           </div>
           {mark}
-          {candle("left")}
-          {candle("right")}
+          {rejectMark}
+          {!isLid && candle("left")}
+          {!isLid && candle("right")}
 
           <div className="spirit-clue-band" style={{ top: layout.clue.top * scale, height: layout.clue.height * scale }}>
             <p className="spirit-clue" data-testid="spirit-clue">
               {clue}
             </p>
             {/* On the smallest boards the rule would run into YES and NO: screen readers still get it. */}
-            <p className={boardW < 320 ? "visually-hidden" : "spirit-rule"}>The letter opens only when the spirits spell the word.</p>
+            <p className={boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
+              {isLid ? "The box opens only when the spirits spell the word." : "The letter opens only when the spirits spell the word."}
+            </p>
           </div>
 
+          {layout.slot && (
+            <div className="spirit-groove" style={{ top: layout.slot.y * scale, width: layout.slot.width * scale, height: layout.slot.height * scale }}>
+              {spelled}
+            </div>
+          )}
+
           {layout.letters.map((g) => {
-            const bw = Math.max(44, (tall ? 124 : 64) * scale);
-            const bh = Math.max(44, (tall ? 150 : 78) * scale);
+            const bw = Math.max(44, layout.hit.w * scale);
+            const bh = Math.max(44, layout.hit.h * scale);
             return (
               <button
                 key={g.ch}
@@ -585,30 +697,24 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
             </svg>
             <div className="spirit-lens" style={{ width: lensR * 2, height: lensR * 2, left: pw * 0.5 - lensR, top: pw * 0.62 - lensR }}>
               <div ref={lensRef} className="spirit-lens-view" style={{ width: boardW, height: boardH }}>
-                <div className={`spirit-wood ${tall ? "spirit-wood-tall" : ""}`}>
-                  <BoardFace layout={layout} className="spirit-face" />
+                <div className={woodClass}>
+                  <BoardFace layout={layout} className="spirit-face" variant={variant} />
                 </div>
                 {mark}
+                {rejectMark}
               </div>
               <span className="spirit-lens-dwell" />
+              {reject && <span key={reject.n} className="spirit-lens-reject" />}
               <span className="spirit-lens-glint" />
             </div>
           </div>
         </div>
 
-        <div className="spirit-strip" style={{ width: Math.min(boardW * 0.86, 520) }}>
-          <p className="spirit-spelled" data-testid="spirit-spelled">
-            {[...target].map((ch, i) =>
-              i < progress ? (
-                <span key={i} className="spirit-got">
-                  {ch}
-                </span>
-              ) : (
-                <span key={i} className="spirit-slot" aria-hidden="true" />
-              ),
-            )}
-          </p>
-        </div>
+        {!layout.slot && (
+          <div className="spirit-strip" style={{ width: Math.min(boardW * 0.86, 520) }}>
+            {spelled}
+          </div>
+        )}
       </div>
 
       <label className="visually-hidden" htmlFor="spirit-type">

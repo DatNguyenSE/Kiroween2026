@@ -1031,3 +1031,53 @@ Data: `cards.spirit_word` varchar(12) and `cards.spirit_clue` varchar(80), nulla
 | Default word | Sender name if 3 to 12 letters, else "BOO" | Always require a word | Publishing stays possible with no new required field; anonymous cards never use the name |
 | Old Dread Slots | Kept and validated as before | Drop them | No change to publish, uploads or the 30-second rule; reversible if the clips return |
 | Safety | Gore, shake and hidden Skip allowed during the Hand_Scare; flash and audio limits kept | Keep the stylized rule | Team decision for a real scare; the flash limit protects against seizures and the audio cap against hearing damage (48.3, 48.4) |
+
+## Gift box (Requirements 49 to 51)
+
+The envelope and the sealed letter screen are replaced by a gift box with a card on top. Before "Open the box" the markup is the same for both Moods (49.3): the Gift_Box component receives the mood but renders no mood attribute or mood-dependent text while its stage is `closed`. The Wish Rituals are no longer played; the box opening is the Wish gesture. The server, the publish rules and the 30-second check are unchanged.
+
+```mermaid
+flowchart TD
+  C["Gift_Box closed, Box_Card on top (identical in both Moods), --box-light 0.55"] -->|Open the box, sound on| M{Mood}
+  M -->|wish| WO[Lid lifts, light spills, --box-light to 1]
+  WO --> WS["Occasion surprise for BOX.wishSurpriseMs"]
+  WS --> WF[Final_Card: Make your own card]
+  M -->|dread| L["Locked: shudder and lock click for BOX.lockedMs"]
+  L --> P[View moves onto the lid, paper peels and burns away]
+  P --> B[Lid_Board with the Spirit_Clue]
+  B -->|Miss 1| M1["scratch + thud, --box-light 0.35, shake, a few letters bleed"]
+  M1 --> B
+  B -->|Miss 2| M2["rattle + knocking, --box-light 0.15, red ribbon, half the text is Ghost_Text"]
+  M2 --> B
+  B -->|Miss 3| M3["SPIRIT.silenceBeforeScareMs of silence, --box-light 0.03"]
+  M3 --> HW[Hand_Scare kind wrong bursts out of the box]
+  B -->|whole word right, any try| R["Lock opens, lid lifts, Box_Card for SPIRIT.tooEasyHoldMs"]
+  R --> HT[Hand_Scare kind tooEasy]
+  HW --> MW["Wrong, name. + Ghost_Text"]
+  HT --> MT["Did you really think it would be that easy, name?"]
+  MW -->|Try again: Misses reset, faster hand| B
+  MW -->|Read the letter| DF[Final_Card: Prank someone else]
+  MT -->|Read the letter| DF
+```
+
+### `--box-light` steps
+
+The Player root sets `--box-light` (0 to 1) and the background derives its amber glow and charcoal from it, so one number drives the mood of the room. Values come from `BOX` in `lib/config.ts`.
+
+| Moment | `--box-light` | Source |
+|---|---|---|
+| Closed box, both Moods | 0.55 | `BOX.startLight` |
+| Wish lid lifts | to 1 | `BOX.openLight` |
+| Dread Miss 1 | 0.35 | `BOX.missLight[0]` |
+| Dread Miss 2 | 0.15 | `BOX.missLight[1]` |
+| Dread Miss 3, before the Hand_Scare | 0.03 | `BOX.missLight[2]` |
+| Dread "Try again" | back to 0.55 | `BOX.startLight` |
+
+Components: the GiftBox component in `components/player/box/` (stages `closed`, `opening`, `open`, `locked`, `board`, `burst`, driven by `misses`) and the SpiritBoard with `variant="lid"`, `lives` and `onMiss`, rendered inside the lid panel. The contract is in the "Gift box sprint" section of `rituals-contract.md`.
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Sealed screen | Gift box with a card on top | Keep the envelope | A box can lock, rattle and burst, so the trap and the misses have a physical home |
+| Tries | 3 Misses, no visible counter | Scare on the first wrong letter | The rising dread across misses is the costume; a counter would break the spell |
+| Light | One CSS variable on the Player root | Separate background images per step | One value, smooth transitions, reduced motion only changes opacity |
+| Server | Unchanged duration and publish rules | Recompute for the box flow | Box playback is shorter than the stored upper bound, so the 30-second cap still holds |
