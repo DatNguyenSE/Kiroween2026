@@ -80,6 +80,11 @@
 .ritual-btn[aria-disabled="true"]:not(:focus-visible) {
   opacity: 0;
 }
+/* The shell focuses the control on mount, so :focus-visible can match after a mouse or touch gesture too.
+   After a pointer gesture the spent control is gone; after a keyboard gesture it stays dimmed and focused. */
+.ritual[data-input="pointer"] .ritual-btn[aria-disabled="true"] {
+  opacity: 0;
+}
 
 /* Drag rituals: only the control blocks scrolling, and it follows the pointer along one axis. */
 .ritual-drag-down .ritual-action,

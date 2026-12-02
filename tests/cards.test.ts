@@ -103,7 +103,7 @@ describe("occasion templates (Req 35, 36)", () => {
   });
   it("an old card whose video Template became an animated card does not throw", async () => {
     const up = await uploadFixture(store, "greeting", "short-greeting.webm");
-    const r = await publishCard(cardBody({ occasion: "halloween", greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1");
+    const r = await publishCard(cardBody({ occasion: "congrats", greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1");
     const db = await getDb();
     await db.update(cards).set({ scareSlot: { kind: "template", templateId: "halloween-dread" } }).where(eq(cards.token, r.token));
     const l = await lookupCard(r.token);

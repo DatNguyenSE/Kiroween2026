@@ -162,26 +162,57 @@
   text-shadow: 0 0 1px rgba(60, 0, 0, 0.6);
   transition: color 0.9s ease;
 }
+/* Each drip is a trail that tapers from the words down to a teardrop bead. The trail and the bead are the
+   two pseudo-elements, so the taper (clip-path) never clips the bead. Widths vary from 3 to 6 px. */
 .ac-drips i {
+  --w: 4px;
   position: absolute;
-  width: 1.6%;
-  min-width: 4px;
+  width: var(--w);
   height: var(--len, 10%);
-  border-radius: 0 0 8px 8px;
-  background: linear-gradient(180deg, #5e0a10, #a3121b);
   transform: translateX(-50%) scaleY(0);
   transform-origin: top;
   animation: ac-drip 1.6s cubic-bezier(0.5, 0, 0.8, 0.6) forwards;
 }
+.ac-drips i:nth-child(7n + 1) {
+  --w: 4px;
+}
+.ac-drips i:nth-child(7n + 2) {
+  --w: 6px;
+}
+.ac-drips i:nth-child(7n + 3) {
+  --w: 3px;
+}
+.ac-drips i:nth-child(7n + 4) {
+  --w: 5.5px;
+}
+.ac-drips i:nth-child(7n + 5) {
+  --w: 3.5px;
+}
+.ac-drips i:nth-child(7n + 6) {
+  --w: 5px;
+}
+.ac-drips i:nth-child(7n) {
+  --w: 3px;
+}
+.ac-drips i::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--w) * 0.9) 0;
+  background: linear-gradient(180deg, #5e0a10, #8c0f17 60%, #a3121b);
+  /* Full width where it leaves the words, a thin thread above the bead. */
+  clip-path: polygon(0 0, 100% 0, 78% 55%, 66% 100%, 34% 100%, 22% 55%);
+}
 .ac-drips i::after {
   content: "";
   position: absolute;
-  left: -30%;
-  bottom: -4px;
-  width: 160%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #a3121b;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--w) * 1.35);
+  height: calc(var(--w) * 1.9);
+  transform: translateX(-50%);
+  /* A teardrop: narrow at the top where the trail joins, round and heavy at the bottom. */
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 38% 62%, #c8202a, #a3121b 45%, #6e0b12);
 }
 .ac-drips-still i {
   animation: none;
@@ -374,15 +405,14 @@
 .ac-dark .ac-letter {
   filter: brightness(1.25) drop-shadow(0 0 30px rgba(120, 10, 10, 0.35));
 }
-/* The Ghost_Text (GHOST_RED) sits on a pale, candle-lit patch of the paper with soft edges, so the large
-   text keeps at least 3:1 (about 3.9:1) on the dark Halloween and Christmas letters. */
+/* The Ghost_Text is written in blood straight on the dark paper: a bright red (GHOST_RED_VIDEO in
+   AnimatedCard.tsx) with a tight black edge and a soft dark shadow, at least 4:1 against the dark letter.
+   It overrides the inline GHOST_RED, which is tuned for a pale background. */
 .ac-dark .stage-text {
-  padding: 0.2em 0.4em;
-  border-radius: 40%;
-  background: rgba(228, 214, 192, 0.84);
-  /* Same color and strength at the box edge, then a long soft fall-off: a glow, not a box. */
-  box-shadow: 0 0 40px 22px rgba(228, 214, 192, 0.84);
-  text-shadow: 0 0 1px rgba(70, 0, 0, 0.45);
+  color: #e3242b !important;
+  text-shadow:
+    0 0 2px #000,
+    0 2px 8px rgba(0, 0, 0, 0.9);
 }
 .ac-ash .ac-flake {
   background: #6b6561;

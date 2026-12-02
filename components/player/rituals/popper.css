@@ -65,9 +65,13 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  /* A warm, soft contact shadow, then a tight one so the edge stays crisp on video. */
-  filter: drop-shadow(0 14px 16px rgba(30, 12, 6, 0.5)) drop-shadow(0 2px 2px rgba(30, 12, 6, 0.45));
+  /* A warm, soft contact shadow, a tight one so the edge stays crisp on video, and a deep one that seats
+     the popper in the photo instead of floating on it like clip-art. */
+  filter: drop-shadow(0 14px 16px rgba(30, 12, 6, 0.5)) drop-shadow(0 2px 2px rgba(30, 12, 6, 0.45)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
   transform-origin: 50% 66%;
+  /* Larger, with its own property so the bob, recoil and slump transforms still compose with it. The origin
+     sits low, so it grows mostly upward and sideways and stays below the opening text. */
+  scale: 1.3;
   animation: pop-bob 3.6s ease-in-out infinite alternate;
 }
 @keyframes pop-bob {

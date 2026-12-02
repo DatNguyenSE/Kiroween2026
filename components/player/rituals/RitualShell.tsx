@@ -38,7 +38,9 @@
  *
  * Visual hooks: the root carries `--ritual-drag` (0 to 1) and `--ritual-pull` (px along the drag axis),
  * plus the `ritual-dragging` class while the pointer holds the control and `ritual-reduced` for reduced
- * motion. Use them for CSS-driven visuals; animate back with a transition when not dragging.
+ * motion. Use them for CSS-driven visuals; animate back with a transition when not dragging. `data-input`
+ * ("pointer" or "keyboard") records the last input inside the ritual: the spent control is hidden after a
+ * pointer gesture, and stays dimmed with its focus ring after a keyboard one (focus itself never moves).
  */
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { RITUAL, SPIDER } from "@/lib/config";
@@ -132,6 +134,8 @@ export function RitualShell({
   /** Bumps on every action, restarting the hint timer. */
   const [idle, setIdle] = useState(0);
   const [message, setMessage] = useState("");
+  /** The last input type, so CSS can hide the spent control from pointer users and dim it for keyboard users. */
+  const [input, setInput] = useState<"pointer" | "keyboard" | null>(null);
 
   // Handlers read these, so two gestures in one frame cannot both complete the ritual.
   const stepRef = useRef<RitualStep>("wait");
@@ -289,6 +293,9 @@ export function RitualShell({
       data-ritual={kind}
       data-step={step}
       data-count={count}
+      data-input={input ?? undefined}
+      onPointerDownCapture={() => setInput("pointer")}
+      onKeyDownCapture={() => setInput("keyboard")}
       style={{ ["--ritual-drag" as string]: progress.toFixed(3), ["--ritual-pull" as string]: `${offset}px` }}
     >
       <div className="ritual-visual" aria-hidden="true">

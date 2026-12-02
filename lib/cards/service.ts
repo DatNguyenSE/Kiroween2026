@@ -25,12 +25,14 @@ interface ResolvedSlot {
 }
 
 /** Resolve a slot to verified durations: manifest or server-probed media only (Requirement 6.1). */
-async function resolveSlot(slot: Slot, input: SlotInput, mood: Mood): Promise<ResolvedSlot> {
+async function resolveSlot(slot: Slot, input: SlotInput, mood: Mood, theme?: string): Promise<ResolvedSlot> {
   const label = slot === "greeting" ? "greeting clip" : "jumpscare clip";
   if (input.kind === "template") {
     const t = getTemplate(input.templateId);
     if (!t) throw new AppError(400, "unknown_template", `The built-in ${label} is not available. Choose it again.`);
     if (t.mood !== mood) throw new AppError(400, "wrong_mood", `The built-in ${label} belongs to the other mood. Choose it again from this page.`);
+    // A Template belongs to one occasion, so its ritual and look match the card (35.3, 41).
+    if (theme && t.occasion !== theme) throw new AppError(400, "wrong_occasion", `The built-in ${label} belongs to another occasion. Choose the occasion again, then publish.`);
     const choice: SlotChoice = { kind: "template", templateId: t.id };
     if (t.kind === "card") {
       // Animated cards carry durations only: the letter, then (Dread) the burn and the scare (36.2, 36.5).
@@ -77,9 +79,9 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
   if (existing) return { token: existing.token, expiryAt: existing.expiryAt.toISOString(), reused: true };
 
   await enforce("publish", client, RATE_LIMITS.publishPerClientPerHour, HOUR, "cards published");
-  const greeting = await resolveSlot("greeting", input.greeting, input.mood);
+  const greeting = await resolveSlot("greeting", input.greeting, input.mood, themeOf(input.occasion));
   // Wish cards have no jumpscare, so their timed playback is the greeting alone (31.5).
-  const scare = input.scare ? await resolveSlot("scare", input.scare, input.mood) : null;
+  const scare = input.scare ? await resolveSlot("scare", input.scare, input.mood, themeOf(input.occasion)) : null;
   // An Animated_Card is one piece: a Dread card uses the same card for both parts (35.3).
   const cardT = greeting.card ?? scare?.card;
   if (cardT && (greeting.card?.id !== cardT.id || (scare && scare.card?.id !== cardT.id))) {

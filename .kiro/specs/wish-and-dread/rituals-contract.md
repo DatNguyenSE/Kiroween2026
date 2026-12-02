@@ -13,8 +13,8 @@ A teammate has uncommitted edits in `components/creator/Creator.tsx`, `component
 - Wish: gesture -> reward (RITUAL.rewardMs, warm: golden light / friendly ghost with a candy basket saying "Trick or treat!" / confetti) -> Final_Card.
 - Dread: gesture -> fake-out (RITUAL.fakeoutMs: box lid opens on darkness / door creaks open on an empty hallway / the popper fizzles "pfft" and one streamer droops) -> a second button ("Look inside" / "Close the door" / "Pull it again") -> the scare starts INSIDE that click handler -> Final_Card.
 - Until the first gesture, the ritual screen is identical for Wish and Dread (same markup, same text). The recipient never picks the mood.
-- Dread animated cards after the second gesture: the words bleed into the Ghost_Text, the Card_Jumpscare lunges within 1.5 s of the gesture, the paper burns black, then the dark letter shows the Ghost_Text in blood. Order: bleed -> scare -> burn -> dark (total stays card.transitionMs).
-- Halloween Dread becomes an animated card (kind `card`, theme `halloween`) with its own scare art (a pumpkin-headed ghost) and dark letter. Congrats stays video in both moods.
+- Dread animated cards after the second gesture: the words bleed into the Ghost_Text, the Card_Jumpscare lunges within 1.5 s of the gesture, the paper burns black, then the dark letter shows the Ghost_Text in blood. Order: scare -> bleed -> burn -> dark (total stays card.transitionMs).
+- Halloween Dread becomes an animated card (kind `card`, theme `halloween`) with its own scare art (a carved jack-o'-lantern) and dark letter. Congrats stays video in both moods.
 - Ghost_Text: `ghostTwin(text, theme, recipientName)` in `lib/cards/ghost.ts`, rule-based, pure. Shown only during Dread playback and in the Dread Creator. Never in the envelope, email, page title or link preview.
 - Timed_Duration (server, Creator meter and check:templates must agree; one helper `lib/cards/duration.ts`):
   - Wish: greeting + RITUAL.rewardMs

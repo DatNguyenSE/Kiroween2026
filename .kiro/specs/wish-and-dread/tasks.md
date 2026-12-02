@@ -505,7 +505,7 @@ Conventions:
   - [ ] 16.5 Christmas Animated_Card, Wish and Dread (Burn_Transform, Card_Jumpscare, dark letter)
     - _Requirements: 36.1 to 36.7, 39.2 to 39.4_
     - **Check:** frame captures of each phase reviewed by the team; `npx playwright test e2e/cards.spec.ts`
-  - [ ] 16.6 Halloween: cute Wish Animated_Card and dark Dread Animated_Card (pumpkin-headed ghost and dark letter)
+  - [ ] 16.6 Halloween: cute Wish Animated_Card and dark Dread Animated_Card (carved jack-o'-lantern and dark letter)
     - Changed 2026-12-01: the Halloween Dread Template is an Animated_Card, not a video pair (35.4). The Card_Fly_In is covered by the Congrats video Templates. The Dread card art is built in task 17.8
     - _Requirements: 35.4, 36.1 to 36.7, 39.3_
     - **Check:** `npm run check:templates`; `npx playwright test e2e/cards.spec.ts`
@@ -543,7 +543,7 @@ Conventions:
     - _Requirements: 41.16, 39.2, 24.6_
     - **Check:** `npm run sfx:generate`
   - [ ] 17.6 Player integration, shared duration helper, Halloween Dread card
-    - The Ritual inside the Player stage; the scare started inside the second gesture; the Dread card order bleed, Card_Jumpscare, burn, dark letter with the Ghost_Text; `lib/cards/duration.ts` used by the server, the Creator meter and the manifest check; card letters at 6 s; `halloween-dread` as `kind: "card"`
+    - The Ritual inside the Player stage; the scare started inside the second gesture; the Dread card order Card_Jumpscare, bleed, burn, dark letter with the Ghost_Text; `lib/cards/duration.ts` used by the server, the Creator meter and the manifest check; card letters at 6 s; `halloween-dread` as `kind: "card"`
     - _Requirements: 35.4, 36.2 to 36.5, 41.1, 41.6, 41.12 to 41.18, 42.6, 42.7_
     - **Check:** `npm run test -- cards templates player-machine && npm run check:templates`
   - [ ] 17.7 Unwrap ritual (Christmas)
@@ -551,7 +551,7 @@ Conventions:
     - _Requirements: 41.2 to 41.11, 41.13, 41.16_
     - **Check:** `npx playwright test e2e/rituals.spec.ts`
   - [ ] 17.8 Knock ritual and Halloween Dread art
-    - Three knocks; "Trick or treat!" ghost Reward; empty-hallway Fake_Out and "Close the door"; the pumpkin-headed ghost Card_Jumpscare and the dark Halloween letter
+    - Three knocks; "Trick or treat!" ghost Reward; empty-hallway Fake_Out and "Close the door"; the carved jack-o'-lantern Card_Jumpscare and the dark Halloween letter
     - _Requirements: 35.4, 36.3, 39.3, 41.2 to 41.11, 41.13, 41.16_
     - **Check:** `npx playwright test e2e/rituals.spec.ts`
   - [ ] 17.9 Popper ritual (Congrats)

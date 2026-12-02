@@ -296,3 +296,12 @@
     display: none;
   }
 }
+
+/* ---------- Wizard rail: locked steps stay readable (22.5) ----------
+   creator.css dims a locked step to 55% opacity, about 3.9:1 on the Dread red. Here the step keeps full
+   opacity and a muted bone color instead: #a99f90 on the lightest rail background (#5c0a10) is about 5.3:1.
+   The faint wax seal (creator.css) already marks the step as ahead; its number (#b9ab98) is about 6:1. */
+.cr[data-mood="dread"] .wz-step:disabled {
+  opacity: 1;
+  color: #a99f90;
+}

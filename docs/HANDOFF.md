@@ -61,8 +61,8 @@ The spec is the source of truth: `.kiro/specs/wish-and-dread/requirements.md` (R
 | Wave 4 UI review fixes (identical greeting in both moods, plain demo header, ghost text contrast, Wish final page, photo regrade, Halloween photo fixes, Safari spider spring) | done | `c3ba204` |
 
 Open checks for the user: confirm the two Congrats Pexels video licenses in a browser (pexels.com/video/3402381 and 6589023) and add the creator names to `docs/attributions/congrats.md`; listen to the six ritual sounds.
-| 17.14 Docs and the Kiro story | open (wave 5) | |
-| 17.15 Final verification and QA review | open (wave 6) | |
+| 17.14 Docs and the Kiro story | done | `adf4103` |
+| 17.15 Final verification and QA review | done: full suite 163/164 then the one WebKit focus check fixed (10/10); QA review no blockers; second UI review fixes applied; Requirement 33 link preview image added | `adf4103` and the final polish commit |
 
 Known gaps: the Wish/Dread duration e2e has a small margin (check `e2e/duration.spec.ts` after any clip change). `burn.m4a` is 3.4 s (allowed, it is not a ritual sound). The `open` sound's paper rustle is almost silent.
 

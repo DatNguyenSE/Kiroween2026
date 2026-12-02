@@ -94,3 +94,5 @@ The WebKit projects first failed the `/demo` held-frame check (WebKit ignored a 
 | Visual review against the Costume Contest goal | 41, 43 | `ui-costume-reviewer` agent with `npm run review:tour` (112 screenshots) | findings fixed | 2 blockers (mood visible before the first gesture) and 9 should-fix items fixed in commit `c3ba204` | screenshots in `.local-shots/review/` (local only) |
 
 Not verified in this run: real email delivery (mock mailbox only), the deployed app, the two Congrats Pexels video licenses (Pexels blocks automated reads; confirm in a browser), listening to the six ritual sounds, and a real iPhone.
+
+| Final polish re-run (rituals, preview image, landing, haunted creator, story, a11y) | 33, 41, 43, 27.3 | `npx playwright test` on those six specs, chromium-desktop and webkit-mobile | all pass | 51 passed, 1 skipped (the preview check runs on one project only) | `docs/evidence/e2e-polish.txt` |

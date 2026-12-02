@@ -600,8 +600,8 @@ Anniversary and Birthday were removed on 2026-12-01 so the team can polish fewer
 - **Occasion_Theme**: One of `christmas`, `halloween`, `congrats`. `custom` ("Something else") uses the `congrats` theme. Congrats celebrates any new achievement in a cheerful way, not only a graduation. (Changed 2026-12-01: `anniversary` and `birthday` were removed.)
 - **Template_Kind**: `video` (a Greeting_Clip, plus a Scare_Clip in Dread) or `card` (an Animated_Card).
 - **Animated_Card**: A letter on cream or white paper with occasion decoration, animated in the browser with the Sender's opening text. It has no video file.
-- **Burn_Transform**: In a Dread Animated_Card, after the Ritual: the opening text bleeds into the Ghost_Text, the Card_Jumpscare lunges, the paper burns in spreading patches with glowing edges until it is black, and then the dark letter shows the Ghost_Text in blood (order changed 2026-12-01, 36.3).
-- **Card_Jumpscare**: A stylized face or ghost that lunges toward the screen with a sound, about 1 second long, inside the Burn_Transform. The Halloween Dread card uses a pumpkin-headed ghost.
+- **Burn_Transform**: In a Dread Animated_Card, after the Ritual: the Card_Jumpscare lunges, the opening text bleeds into the Ghost_Text, the paper burns in spreading patches with glowing edges until it is black, and then the dark letter shows the Ghost_Text in blood (order changed 2026-12-01, 36.3).
+- **Card_Jumpscare**: A stylized face or ghost that lunges toward the screen with a sound, about 1 second long, inside the Burn_Transform. The Halloween Dread card uses a menacing carved jack-o'-lantern photographed in the dark.
 - **Card_Fly_In**: For a video Template, the card rises out of the opened envelope and flies toward the screen until it fills the view, then the video plays inside the card frame.
 - **Theme_Envelope**: The sealed envelope drawn for one Occasion_Theme. The Wish and Dread Templates of an occasion share it.
 - **Envelope_Hint**: A subtle invitation to open: the envelope wiggles once, the seal glints once, and a short line reads "Break the seal to open".
@@ -620,7 +620,7 @@ Anniversary and Birthday were removed on 2026-12-01 so the team can polish fewer
 | Occasion | Wish | Dread |
 |---|---|---|
 | Christmas | card | card |
-| Halloween | card (cute: smiling pumpkins, small friendly ghosts) | card (dark: a pumpkin-headed ghost as the Card_Jumpscare, then a dark letter) |
+| Halloween | card (cute: smiling pumpkins, small friendly ghosts) | card (dark: a carved jack-o'-lantern as the Card_Jumpscare, then a dark letter) |
 | Congrats | video (confetti, cheerful) | video |
 
 (Changed 2026-12-01: the Anniversary and Birthday rows were removed, and the Halloween Dread Template changed from a video to an Animated_Card.)
@@ -636,8 +636,8 @@ Anniversary and Birthday were removed on 2026-12-01 so the team can polish fewer
 
 1. WHEN an Animated_Card plays, THE Player SHALL draw the letter on cream or white paper with the occasion decoration (for example falling snow and a fir tree for Christmas, cute pumpkins and ghosts for Halloween Wish) and the Overlay_Text in the Sender's style.
 2. THE Template_Manifest SHALL give each Animated_Card letter a fixed duration of 6 s (`card.durationMs = 6000` for all four card Templates), and THE App SHALL count it as the greeting duration in the Timed_Duration. (Changed 2026-12-01: one fixed length for every letter.)
-3. WHEN a Dread Animated_Card plays, THE Player SHALL start with the same letter as the Wish card of that occasion, then run the Ritual (Requirement 41), and after the second ritual gesture SHALL run, in this order: the bleed (the words turn into the Ghost_Text, Requirement 42), the Card_Jumpscare within 1.5 s of the second gesture, the burn to black, and the dark letter showing the Ghost_Text; then it SHALL show the Final_Card. (Changed 2026-12-01: the original order was bleed, burn, Card_Jumpscare, dark letter, with no Ritual.)
-4. THE Burn_Transform SHALL make the text bleed, then, after the Card_Jumpscare, spread the burn across the paper in irregular patches with glowing edges until the whole letter is black, and THE Player SHALL keep the mood dark and ominous afterward.
+3. WHEN a Dread Animated_Card plays, THE Player SHALL start with the same letter as the Wish card of that occasion, then run the Ritual (Requirement 41), and after the second ritual gesture SHALL run, in this order: the Card_Jumpscare within 1.5 s of the second gesture, the bleed (the words turn into the Ghost_Text, Requirement 42), the burn to black, and the dark letter showing the Ghost_Text; then it SHALL show the Final_Card. (Changed 2026-12-01: the original order was bleed, burn, Card_Jumpscare, dark letter, with no Ritual.)
+4. THE Burn_Transform SHALL, after the Card_Jumpscare, make the text bleed, then spread the burn across the paper in irregular patches with glowing edges until the whole letter is black, and THE Player SHALL keep the mood dark and ominous afterward.
 5. THE Player SHALL count the bleed, the Card_Jumpscare, the burn and the dark letter together as `card.transitionMs` in the Timed_Duration; the new order does not change that total.
 6. WHERE Reduced_Motion is active, THE Player SHALL replace the burn spread and the lunge with opacity-only changes and a static image of the Card_Jumpscare.
 7. THE Player SHALL render Animated_Cards with the same Player in Preview, Recipient_View and Judge_Demo (4.2).
@@ -785,7 +785,7 @@ Every card now asks the Recipient to do one small thing between the greeting and
 1. WHILE the Demo_Switch is on, THE Judge_Demo at `/demo` SHALL play the Christmas Dread Animated_Card addressed "For the Kiroween judges" from "the Wish & Dread team".
 2. THE Judge_Demo opening text SHALL be "Merry Kiroween, judges!", and its final message SHALL be a sincere thank-you to the judges.
 3. THE Judge_Demo SHALL follow the Envelope rules of every Card: the Christmas Theme_Envelope with twist-free wording, page title and metadata (8.2, 8.11, 38.1).
-4. THE Judge_Demo SHALL include the unwrap Ritual with its Fake_Out and second control, followed by the bleed into the Ghost_Text, the Card_Jumpscare, the burn and the dark letter (36.3, 42.6).
+4. THE Judge_Demo SHALL include the unwrap Ritual with its Fake_Out and second control, followed by the Card_Jumpscare, the bleed into the Ghost_Text, the burn and the dark letter (36.3, 42.6).
 5. THE Judge_Demo SHALL create no Card row, SHALL accept no Upload (18.3), and SHALL ignore the Expiry_Time (18.4).
 6. THE Judge_Demo SHALL be controlled only by `DEMO_ENABLED` (18.5, 18.6).
 
@@ -806,9 +806,9 @@ Every card now asks the Recipient to do one small thing between the greeting and
 | 26.5 | The demo video tells one Christmas greeting story |
 | 27.3 | The story scenario uses the Congrats Dread video Template, in `e2e/story.spec.ts` |
 | 32.3, 32.4 | A Ritual sits between the greeting and the ending |
-| 35.2, 35.4 | Six Templates; the Halloween Dread Template is an Animated_Card with a pumpkin-headed ghost |
+| 35.2, 35.4 | Six Templates; the Halloween Dread Template is an Animated_Card with a carved jack-o'-lantern scare |
 | 36.2 | Every Animated_Card letter lasts 6 s |
-| 36.3, 36.4, 36.5 | The Dread card runs after the Ritual in the order bleed, Card_Jumpscare, burn, dark letter; the bleed and the dark letter show the Ghost_Text (42.6); the total stays `card.transitionMs` |
+| 36.3, 36.4, 36.5 | The Dread card runs after the Ritual in the order Card_Jumpscare, bleed, burn, dark letter; the bleed and the dark letter show the Ghost_Text (42.6); the total stays `card.transitionMs` |
 | 40.1, 40.2 | Three banners: Christmas wide, then Halloween and Congrats; 40.2 is retired |
 | 10.4, 10.5, 32.6, 32.7 | Unchanged: exactly one onward action per Mood |
 

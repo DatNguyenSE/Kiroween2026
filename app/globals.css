@@ -889,6 +889,13 @@ input[type="range"] {
     0 30px 70px rgba(0, 0, 0, 0.55);
   animation: fly-in 1.05s cubic-bezier(0.16, 0.84, 0.3, 1) both;
   transform-origin: 50% 80%;
+  transition: border-color 0.15s ease;
+}
+/* Dread: the white card edge goes dark at the fake-out (the stage gets `mood-dread` only after the first
+   ritual gesture, so the wait screen is the same in both moods) and stays dark through the scare clip. */
+.stage.fly-in.mood-dread,
+.player[data-mood="dread"][data-scene="jumpscare"] .stage.fly-in {
+  border-color: #140607;
 }
 @keyframes fly-in {
   0% {
