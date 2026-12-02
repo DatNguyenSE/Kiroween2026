@@ -54,9 +54,13 @@ The spec is the source of truth: `.kiro/specs/wish-and-dread/requirements.md` (R
 | 17.9 Popper ritual art | done as drawn SVG and confetti; to be redone with real photos | `0711a63` |
 | 17.10 E2E for rituals | written (`e2e/rituals.spec.ts`, all specs updated); checkpoint 2 run in progress | `0711a63` |
 | UI review agent and tour | done | `0711a63` |
-| 17.11 Haunted Dread Creator | open (wave 3) | |
-| 17.12 Landing with three occasions | open (wave 3); only the Congrats banner exists | |
-| 17.13 Judges' letter | open (wave 3); `/demo` shows the Congrats Dread video for now | |
+| 17.11 Haunted Dread Creator | done | `932af30` |
+| 17.12 Landing with three occasions | done, real photos | `dff80b7`, `c3ba204` |
+| 17.13 Judges' letter | done | `932af30` |
+| Wave 3 real photos (Christmas, Halloween, Congrats footage, banners) | done | `dff80b7` |
+| Wave 4 UI review fixes (identical greeting in both moods, plain demo header, ghost text contrast, Wish final page, photo regrade, Halloween photo fixes, Safari spider spring) | done | `c3ba204` |
+
+Open checks for the user: confirm the two Congrats Pexels video licenses in a browser (pexels.com/video/3402381 and 6589023) and add the creator names to `docs/attributions/congrats.md`; listen to the six ritual sounds.
 | 17.14 Docs and the Kiro story | open (wave 5) | |
 | 17.15 Final verification and QA review | open (wave 6) | |
 

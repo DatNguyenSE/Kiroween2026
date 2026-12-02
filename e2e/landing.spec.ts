@@ -65,7 +65,8 @@ test("Enter on the spider does the same as a pull (30.6)", async ({ page }) => {
   await page.getByTestId("spider").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "dread", { timeout: 8_000 });
-  await expect(page.getByTestId("create-dread")).toBeFocused();
+  // Check the element itself: headless WebKit sometimes reports the window as inactive to toBeFocused().
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("create-dread");
   await page.keyboard.press("Enter");
   await page.waitForURL(/mood=dread/);
 });

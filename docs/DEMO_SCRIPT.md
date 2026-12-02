@@ -1,43 +1,55 @@
-# Demo video script (2:45)
+# Demo video script (2:50)
 
-One story: **Riley makes an anniversary letter for Jordan.** Record at 1280×800 (desktop) plus one phone capture. Every visual and sound is from the app's own original clips. If you add background music, use a track licensed for YouTube and note it in [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
+One story: **Riley sends Jordan a Christmas card with a trap inside.** Record at 1280×800 (desktop) plus one phone capture. Everything on screen is the app itself. Its photos, footage and sounds are licensed and credited in [ATTRIBUTIONS.md](ATTRIBUTIONS.md). If you add background music, use a track licensed for YouTube and add it there.
 
-## Prepare (before recording, off camera)
+## Prepare (off camera)
 
-- `npm run dev`, or use the live URL. Close other tabs and use 110% browser zoom.
-- Pre-fill nothing. Type quickly, or paste the values below.
-  - Recipient: `Jordan`. Occasion: Anniversary. Sender: `Riley`.
-  - Opening text: `Happy anniversary, Jordan! Five years!`
-  - Final message: `Five years of you. Sorry for the scare. I love you more every day.`
-- Publish one card in advance, keep its link in a private window, and cut to it so there is no waiting.
-- Open `.kiro/specs/wish-and-dread/tasks.md` and `.kiro/hooks/template-manifest-check.json` in Kiro.
-- Phone: open the same link in mobile Safari or Chrome for one shot.
+- `npm run dev`, or use the live URL. Close other tabs and use 110% browser zoom. Turn system sound on: the card's sound starts with the Open Letter tap.
+- Values to type or paste in the Dread Creator:
+  - Recipient: `Jordan`. Occasion: Christmas. Sender: `Riley`.
+  - Opening text: `Merry Christmas, Jordan!` (the default). The Ghost_Text line under it reads "Buried Christmas, Jordan! He knows where you sleep."
+  - Final message: `Merry Christmas, Jordan. Sorry about the fright. You are on my nice list, always.` (the default)
+- Publish one Christmas Dread card in advance and keep its link open in a private window, so there is no waiting on camera.
+- Publish one Halloween Wish card in advance for the contrast shot.
+- In Kiro, open `.kiro/specs/wish-and-dread/requirements.md` at Requirement 41, `.kiro/hooks/template-manifest-check.json`, and the `ui-costume-reviewer` chat with its scorecard. Have `git log --oneline -8` ready in a terminal.
+- Phone: open the Christmas link in mobile Safari or Chrome for one shot.
 
 ## Shot list
 
 | Time | Screen | Voice-over (English) |
 |---|---|---|
-| 0:00–0:12 | Private window: sealed letter "For Jordan". Click **Open Letter**, then **Sound On**. Confetti, then the drips, the jumpscare, and the final card | "This is a letter Riley sent Jordan. It looks sweet. It is, mostly." |
-| 0:12–0:20 | Hold on the final card, cursor on **Prank someone else** | "Wish & Dread: a little wish, a little terror. A personalized horror greeting for any celebration." |
-| 0:20–0:50 | `/create`: type the name, pick Anniversary (defaults appear), edit both texts, type Riley | "You pick the occasion and write two things: the opening line, and what you really mean." |
-| 0:50–1:15 | Clips: built-in pair. Then briefly choose **Upload my own** for the jumpscare and show the limits and **Ready · turned down 9.0 dB** (pre-recorded) | "Use the built-in clips, or upload your own. Every clip is checked and its sound measured. Anything too loud is turned down, and the whole thing stays under 30 seconds." |
-| 1:15–1:35 | Style: drag the text, press the arrow keys, switch to Customize, change the font and color | "Drag your words onto the video with a mouse, a finger or the keyboard. It keeps its place on any screen." |
-| 1:35–1:50 | **Preview jumpscare**, then close | "Previews use the exact same player as the real letter, and they never send anything." |
-| 1:50–2:10 | **Seal & publish** → share panel. **Copy Link**, then type an email → **Send by Email** → result message. Cut to the inbox (or the labeled mock mailbox) showing "You have a surprise from Riley" | "Copy the link or email it. The email keeps the secret." |
-| 2:10–2:20 | Phone capture: sealed letter, Open Letter, Skip to Message, final card | "It works on a phone, starts muted, and anyone can skip straight to the message." |
-| 2:20–2:40 | Kiro: `tasks.md` with requirement IDs and checks, the steering folder, then the hook JSON and its output after saving `templates/manifest.json` | "We built it with Kiro: a spec with 28 requirements, steering, two Agent Skills, a QA agent, and hooks that re-check our clips on save." |
-| 2:40–2:45 | Landing page with the tagline | "Wish & Dread. Prank someone you love." |
+| 0:00–0:12 | `/`: a plain white card maker, the spider swaying in the corner, "psst… don't pull the spider". Drag the spider down and let go: the page unmasks into night and "Create a card" becomes "Plan the scare" | "This looks like an ordinary card maker. Except for the spider." |
+| 0:12–0:20 | Hold on the Dread landing, then select **Plan the scare** | "Wish & Dread: a little wish, a little terror. Every card hides a costume." |
+| 0:20–0:45 | Dread Creator: the spider cursor, ink bleeding under the focused field. Type Jordan, pick Christmas, keep the default opening text. The Ghost_Text line appears under it | "Riley writes Jordan a Christmas card. Underneath, the card writes its own version." |
+| 0:45–0:55 | **Seal & publish**: press and hold, the ring fills from wax to blood red, the share panel appears. **Copy Link** | "You don't click publish. You hold to seal." |
+| 0:55–1:10 | Private window: the Christmas envelope "For Jordan". **Open Letter**. The letter rises with "Merry Christmas, Jordan!" | "Jordan gets a lovely envelope. Nothing in it warns him." |
+| 1:10–1:25 | The gift. Drag to tear the paper. The lid opens on darkness. Then **Look inside** | "Every card ends with something the recipient does. Here, unwrap the gift. It's empty. So you look closer." |
+| 1:25–1:40 | The words bleed into "Buried Christmas, Jordan!", the Santa scare lunges, the paper burns black, the dark letter shows the Ghost_Text in blood | "He sets off the scare himself. His own sweet words come back wrong." |
+| 1:40–1:50 | The final card: Riley's real message and **Prank someone else** | "Then the real message. The one Riley meant." |
+| 1:50–2:05 | Quick contrast, a Wish card: the Halloween letter, knock 3 times, the door opens and a little ghost says "Trick or treat!", then the final card with **Make your own card** | "The same ritual in a Wish card is just a gift. Until the first knock, the two look exactly the same." |
+| 2:05–2:15 | Phone capture: the Christmas card with **Mute** and **Skip to Message** visible during the ritual. Tap Skip | "Mute and Skip are always there. No strobes, capped sound, reduced motion, and every drag works with a tap or a key." |
+| 2:15–2:30 | Kiro: `requirements.md` at Requirements 41 to 44 with the "Criteria changed" table, then `tasks.md` task 17 | "We built it spec first with Kiro. The spec grew from 28 requirements to 44 as the costume grew." |
+| 2:30–2:38 | Kiro: change a `durationMs` in `templates/manifest.json`, save, and show the hook output naming the broken entry. Undo | "A hook re-checks every clip when the manifest is saved." |
+| 2:38–2:46 | Kiro: the `ui-costume-reviewer` screenshots and scorecard, then `git log` with the wave commits `9c808c8` to `c3ba204` | "A review agent screenshots the app and scores it. A lead agent and parallel workers built it in waves, one owner per file." |
+| 2:46–2:50 | `/` back in its Wish costume, the spider swaying | "Wish & Dread. Pull the spider." |
 
-Say the Kiro features out loud: **specs, steering, Agent Skills, a custom agent, hooks**.
+Say the Kiro features out loud: **specs, steering, Agent Skills, custom agents, a hook**.
 
 ## Subtitles
 
-Upload an English `.srt` made from the voice-over column. YouTube auto-captions miss "Wish & Dread". Keep each line to 2 lines of 42 characters or fewer.
+Upload an English `.srt` made from the voice-over column. YouTube auto-captions miss "Wish & Dread" and "Ghost_Text". Keep each line to 2 lines of 42 characters or fewer.
+
+## Audio and visuals
+
+- Card sounds are original, generated by `scripts/generate-sfx.ts` and `scripts/generate-unmask-sound.ts`. The Congrats clips are not shown in this video.
+- Photos are Pexels and Wikimedia Commons images credited in [ATTRIBUTIONS.md](ATTRIBUTIONS.md). The Christmas landing banner is CC BY-SA 4.0: keep its credit line in the video description.
+- No third-party music unless licensed for YouTube and credited.
 
 ## Checklist
 
 - [ ] Under 3:00
-- [ ] Product working within the first 12 seconds
-- [ ] Kiro spec or hook visible on screen
-- [ ] No third-party audio, or licensed and credited
+- [ ] Product working within the first 15 seconds (the spider pull at 0:00)
+- [ ] Kiro spec and hook visible on screen
+- [ ] Licensed audio and visuals, credits in the video description
+- [ ] English subtitles uploaded
 - [ ] Uploaded as **Public** on YouTube (needs team authorization)
