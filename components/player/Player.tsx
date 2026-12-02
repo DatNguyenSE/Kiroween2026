@@ -15,7 +15,7 @@ import { FinalCard } from "./FinalCard";
 import { playerReducer, playerStateFor, type Scene } from "./player-machine";
 import { Ritual, type RitualStep } from "./rituals";
 import { IMPACT_MS, ImpactOverlay } from "./scare/ImpactOverlay";
-import { ENVELOPE_ART, SealedLetter } from "./SealedLetter";
+import { EnvelopePaper, SealedLetter, WAX_TONE } from "./SealedLetter";
 import { SpiritBoard, type SpiritResult } from "./spirit/SpiritBoard";
 import { StageText } from "./StageText";
 import { useFrame, usePrefersReducedMotion } from "./useFrame";
@@ -43,12 +43,10 @@ const RETRY_SPEED = 1.4;
 
 /** The small sealed envelope on the seance table, or the opened one with the broken seal. */
 function TableEnvelope({ theme, open }: { theme: PlayableCard["theme"]; open: boolean }) {
-  const art = ENVELOPE_ART.has(theme);
   return (
-    <div className={`envelope env-${theme}${art ? " env-art" : ""} seance-envelope${open ? " is-open" : ""}`} aria-hidden="true" data-testid="seance-envelope">
-      {!art && <div className="env-pattern" />}
-      {!art && <div className="flap" />}
-      <WaxSeal className="wax-seal" broken={open} />
+    <div className={`envelope env-photo env-${theme} seance-envelope${open ? " is-open" : ""}`} aria-hidden="true" data-testid="seance-envelope">
+      <EnvelopePaper theme={theme} open={open} />
+      <WaxSeal className="wax-seal" tone={WAX_TONE[theme]} broken={open} />
     </div>
   );
 }
