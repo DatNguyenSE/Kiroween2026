@@ -324,3 +324,69 @@ Ownership (wave 2):
 |---|---|
 | Player | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `app/globals.css` (player and page background rules), `components/player/box/box.css` (layout fixes only) |
 | E2E | `e2e/**` |
+
+
+---
+
+# Wooden box and the lying demon (decided 2026-12-03, replaces the paper gift box flow)
+
+Skills: every visual worker loads `skill::frontend-design` and `skill::ui-ux-pro-max` (style "skeuomorphism": real materials, multi-layer shadows, grain, tactile motion 300 to 500 ms). The user's bar: it must look like a real photographed object, never AI slop.
+
+## The scene (both moods)
+
+- A dark wooden table seen from above at a slight angle, lit by two candles (the look of `public/photo/spirit/table.webp` with the candles of the spirit board). Background, box and board all live on this one table.
+- On the table: a **3D wooden box** (three.js) with the **card lying on its lid**. Before the first tap the scene is identical in both moods.
+- Box per occasion (CC0 materials from Poly Haven; record them in `docs/attributions/box3d.md`):
+  - Christmas: dark walnut, carved fir branches and pine cones, brass corners, red velvet lining.
+  - Halloween: black ebony, carved pumpkins and bats, rusted iron hinges, plum velvet lining.
+  - Congrats: light oak, carved laurel wreath, gold inlay border, cream silk lining.
+- Lighting: the two candles are the key lights (warm, flickering gently, soft shadows of the box on the table through a shadow-catcher plane), a faint cool fill. Real PBR wood (albedo, normal, roughness), carved detail through normal or displacement maps, brass and iron metalness, velvet with sheen. Film grain and slight vignette. No flat light, no plastic look.
+
+## Wish
+
+Tap "Open the box" -> the lid swings open on its hinges with a real wood creak, warm light from inside, the room brightens (`--box-light` 0.6 -> 1), a realistic surprise rises from the box (Christmas: real-looking snowflakes with depth and a small star ornament; Halloween: wrapped candies tumbling and a small friendly sheet ghost; Congrats: paper confetti with physics, curling and catching light) -> the final card. Physically believable motion only (gravity, drag, depth of field), never cartoon.
+
+## Dread
+
+1. Tap "Open the box" -> the lid jolts but stays shut (a lock clicks), the room slowly grows gloomy over about 2 s (candles burn lower, light 0.6 -> 0.3, deeper vignette, cold tint).
+2. The **KeyModal** opens in its `locked` state: "This box needs a key.", a key input that is blurred and disabled (it cannot be used yet), and one button "Summon the demon". No Skip anywhere in the Dread flow; Mute stays.
+3. "Summon the demon" -> the modal closes and the spirit board slides onto the table between the candles (the original table board, `variant="table"`).
+4. The **demon spells the password REVERSED**: the planchette moves by itself, letter by letter (for "POD" it goes D, O, P), about 900 ms per letter, each letter glows, a whisper per letter. Two small blood-ink hints on the board: "Don't trust the demon." and "The opposite of a lie is the truth.". During the spelling the board's entry strip is blurred and locked.
+5. Then the strip unlocks and the recipient enters exactly N letters (N = word length) by tapping letters, dragging the planchette or typing. When N letters are in: equal to the word -> right; otherwise -> wrong (entering the demon's reversed word is the trap).
+6. Wrong (on the board, or later in the modal): silence `SPIRIT.silenceBeforeScareMs`, the Hand_Scare, the ImpactOverlay with ONLY "Try again" (no Skip, no Read the letter). Try again -> back to step 3 (the board, the demon spells again); the next hand is faster.
+7. Right on the board -> the KeyModal opens in its `unlocked` state (input enabled, focused, button "Open the box"). Wrong key -> step 6. Right key -> the lid swings open, the card rises with the opening text for `SPIRIT.tooEasyHoldMs`, then the Hand_Scare `tooEasy` -> the ImpactOverlay with only "Read the letter" -> the final card ("Prank someone else").
+8. The password is the Sender's secret word (`card.spirit.word`), the clue is shown on the board as now.
+
+## Contracts (wave 1)
+
+`components/player/box3d/WoodBox.tsx` (Box3D agent), loaded with `next/dynamic` and `ssr: false`:
+```tsx
+<WoodBox theme mood stage="closed" | "locked" | "opening" | "open" | "lettered" | "burst"
+  light={0..1} recipientName senderName cardText reduced sfx onOpenRequest onOpened />
+```
+- Root `data-testid="wood-box"` with `data-stage`, `data-theme`, `data-render` (3d or 2d). The card on the lid is DOM text projected onto the lid or a texture; it must stay readable at 360 px (`data-testid="box-card"` on an accessible DOM copy of the card text). Button `open-box` "Open the box" (DOM, at least 44 px, autofocus, only at `closed`).
+- `opening`/`open` (Wish surprise, `onOpened` after `BOX.wishSurpriseMs`), `locked` (lid jolt and lock click, `onOpened` after `BOX.lockedMs`), `lettered` (Dread: lid open, the card raised with the opening text), `burst` (lid blown open for the hand).
+- `preloadWoodBox()` export. WebGL failure: a 2D fallback with the same testids built from a real photo of a wooden box. Reduced motion: no swinging, opacity only.
+- The table and candles background: `components/player/box3d/Table.tsx` (`<Table light={0..1}>{children}</Table>`), used by the Player for every box and board scene, so the box and the board share one table.
+
+`components/player/key/KeyModal.tsx` (Key agent):
+```tsx
+<KeyModal state="locked" | "unlocked" length={number} reduced sfx onSummon onSubmit={(value: string) => void} />
+```
+- A real modal (`role="dialog"`, `aria-modal`, focus trapped, returns focus). Looks like an old brass padlock plate or a carved wooden plaque with a keyhole, not a web form. Testids `key-modal` with `data-state`, `key-input` (disabled and blurred when locked), `key-summon` ("Summon the demon", only when locked), `key-submit` ("Open the box", only when unlocked). The input accepts letters only, uppercases, max `length`; submit on Enter.
+
+`components/player/spirit/SpiritBoard.tsx` changes (Board agent):
+- New props `demonWord` (the word to spell reversed), `entry="free" | "after-demon"` (default free = current behavior), `onEntered={(value: string) => void}` (fires once when N letters are in; with `entry="after-demon"` the board no longer judges letters one by one).
+- Demon phase: the planchette moves by itself to each letter of the reversed word (about 900 ms per letter, whisper and knock), the letters light up in the strip as the demon's answer, then clear. Two small blood-ink hints: "Don't trust the demon." and "The opposite of a lie is the truth.". The strip `spirit-spelled` is blurred and locked during the demon phase (`data-phase="demon" | "entry"`).
+- Entry phase: the recipient enters exactly N letters; then `onEntered(value)`.
+- Keep all testids. Table variant look is the reference look (the user likes it).
+
+## Ownership (wave 1)
+
+| Agent | Owns |
+|---|---|
+| Box3D | `components/player/box3d/**`, `public/models/box/**`, `public/textures/box/**`, `scripts/prepare-box-assets.ts`, `app/dev/box3d/**`, `docs/attributions/box3d.md`, `package.json` (dependencies only, if needed) |
+| Key | `components/player/key/**`, `app/dev/key/**` |
+| Board | `components/player/spirit/**`, `app/dev/spirit/**` |
+
+Wave 2 (lead): Player integration and machine, spec and docs, e2e, UI review.
