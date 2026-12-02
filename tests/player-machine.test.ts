@@ -349,3 +349,136 @@ describe("Dread spirit board flow (Req 45 to 48)", () => {
     expect(run(["OPEN"], s)).toMatchObject({ scene: "refuse", run: 2, attempts: 0 });
   });
 });
+
+describe("gift box flow (Req 49 to 51)", () => {
+  // Every card starts at the closed box when the box flag is on. Wish has no spirit challenge; Dread does.
+  const wish = playerStateFor(false, "card", "unwrap", { box: true });
+  const wishVideo = playerStateFor(false, "video", "popper", { box: true });
+  const dread = playerStateFor(true, "card", "unwrap", { spirit: true, box: true });
+  const dreadVideo = playerStateFor(true, "video", "popper", { spirit: true, box: true });
+  const board = run(["BOX_OPEN", "BOX_OPENED"], dread);
+
+  it("starts at the closed box, silent, with no misses, and plays nothing", () => {
+    for (const s of [wish, wishVideo, dread, dreadVideo]) expect(s).toMatchObject({ scene: "box", box: true, soundOn: false, misses: 0, run: 0 });
+    expect(scenePlaysMedia("box")).toBeNull();
+    // Old states keep the envelope.
+    expect(initialPlayerState).toMatchObject({ scene: "sealed", box: false, misses: 0 });
+  });
+
+  it("ignores the envelope and media events at the closed box", () => {
+    expect(run(["OPEN", "GREETING_ENDED", "SCARE_ENDED", "CARD_ENDED", "MEDIA_ERROR", "BOX_OPENED", "SPIRIT_MISS", "SKIP"], wish)).toEqual(wish);
+    expect(run(["OPEN", "REFUSED_DONE", "BOX_OPENED", "SPIRIT_MISS", "SPIRIT_WRONG", "SKIP"], dread)).toEqual(dread);
+  });
+
+  it("BOX_OPEN is ignored outside the box flow and outside the box scene", () => {
+    expect(run(["BOX_OPEN"], initialPlayerState)).toEqual(initialPlayerState);
+    const opening = run(["BOX_OPEN"], wish);
+    expect(run(["BOX_OPEN"], opening)).toEqual(opening);
+  });
+
+  describe("Wish", () => {
+    it("box -> opening (sound on) -> BOX_OPENED -> final, for card and video templates", () => {
+      for (const from of [wish, wishVideo]) {
+        const s = run(["BOX_OPEN"], from);
+        expect(s).toMatchObject({ scene: "opening", soundOn: true, run: 1 });
+        expect(scenePlaysMedia("opening")).toBeNull();
+        expect(run(["BOX_OPENED"], s).scene).toBe("final");
+      }
+    });
+    it("never plays the greeting, a ritual or a scare", () => {
+      const s = run(["BOX_OPEN"], wish);
+      expect(run(["GREETING_ENDED", "LETTER_ENDED", "RITUAL_DONE", "CARD_ENDED", "SPIRIT_MISS", "SPIRIT_WRONG", "SPIRIT_RIGHT"], s)).toEqual(s);
+      expect(run(["OPEN_AT_SCARE"], wish)).toEqual(wish);
+    });
+    it("Skip from the opening goes to the final card", () => {
+      expect(run(["BOX_OPEN", "SKIP"], wish).scene).toBe("final");
+    });
+  });
+
+  describe("Dread", () => {
+    it("box -> locked (sound on) -> BOX_OPENED -> board", () => {
+      const l = run(["BOX_OPEN"], dread);
+      expect(l).toMatchObject({ scene: "locked", soundOn: true, run: 1, misses: 0, attempts: 0, scareKind: null });
+      expect(run(["SPIRIT_MISS", "SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT", "REFUSED_DONE"], l)).toEqual(l);
+      expect(run(["BOX_OPENED"], l)).toMatchObject({ scene: "board", misses: 0 });
+      expect(run(["BOX_OPEN", "BOX_OPENED"], dreadVideo).scene).toBe("board");
+    });
+
+    it("each wrong letter adds a miss and keeps the board; the third ends in the hand", () => {
+      const m1 = run(["SPIRIT_MISS"], board);
+      expect(m1).toMatchObject({ scene: "board", misses: 1 });
+      const m2 = run(["SPIRIT_MISS"], m1);
+      expect(m2).toMatchObject({ scene: "board", misses: 2 });
+      // The board calls onMiss(3) and then onResult("wrong") in the same handler.
+      const m3 = run(["SPIRIT_MISS"], m2);
+      expect(m3).toMatchObject({ scene: "board", misses: 3 });
+      const hand = run(["SPIRIT_WRONG"], m3);
+      expect(hand).toMatchObject({ scene: "hand", scareKind: "wrong", misses: 3 });
+      expect(run(["HAND_IMPACT"], hand)).toMatchObject({ scene: "aftermath", scareKind: "wrong" });
+    });
+
+    it("misses never pass the number of lives", () => {
+      expect(run(["SPIRIT_MISS", "SPIRIT_MISS", "SPIRIT_MISS", "SPIRIT_MISS", "SPIRIT_MISS"], board).misses).toBe(3);
+    });
+
+    it("SPIRIT_WRONG always reaches the darkest step", () => {
+      expect(run(["SPIRIT_WRONG"], board)).toMatchObject({ scene: "hand", misses: 3 });
+    });
+
+    it("Try again resets the misses, keeps the run, and counts the attempt", () => {
+      const after = run(["SPIRIT_MISS", "SPIRIT_MISS", "SPIRIT_MISS", "SPIRIT_WRONG", "HAND_IMPACT"], board);
+      const again = run(["RETRY"], after);
+      expect(again).toMatchObject({ scene: "board", misses: 0, attempts: 1, scareKind: null, run: after.run });
+      expect(run(["READ"], after).scene).toBe("final");
+    });
+
+    it("the right word: board -> opened -> hand (tooEasy) -> aftermath -> final only", () => {
+      let s = run(["SPIRIT_MISS", "SPIRIT_RIGHT"], board);
+      expect(s).toMatchObject({ scene: "opened", scareKind: "tooEasy", misses: 1 });
+      s = run(["OPENED_DONE"], s);
+      expect(s).toMatchObject({ scene: "hand", scareKind: "tooEasy" });
+      s = run(["HAND_IMPACT"], s);
+      expect(s).toMatchObject({ scene: "aftermath", scareKind: "tooEasy" });
+      expect(run(["RETRY"], s)).toEqual(s);
+      expect(run(["READ"], s).scene).toBe("final");
+    });
+
+    it("SPIRIT_MISS is ignored outside the board and in the old spirit flow", () => {
+      const opened = run(["SPIRIT_RIGHT"], board);
+      expect(run(["SPIRIT_MISS"], opened)).toEqual(opened);
+      const hand = run(["SPIRIT_WRONG"], board);
+      expect(run(["SPIRIT_MISS"], hand)).toEqual(hand);
+      const oldBoard = run(["OPEN", "REFUSED_DONE"], playerStateFor(true, "card", null, { spirit: true }));
+      expect(run(["SPIRIT_MISS"], oldBoard)).toEqual(oldBoard);
+    });
+
+    it("Skip works in locked, board and opened, never during the hand or the overlay", () => {
+      expect(run(["BOX_OPEN", "SKIP"], dread).scene).toBe("final");
+      expect(run(["SPIRIT_MISS", "SKIP"], board).scene).toBe("final");
+      expect(run(["SPIRIT_RIGHT", "SKIP"], board).scene).toBe("final");
+      const hand = run(["SPIRIT_WRONG"], board);
+      expect(run(["SKIP"], hand)).toEqual(hand);
+      const after = run(["HAND_IMPACT"], hand);
+      expect(run(["SKIP"], after)).toEqual(after);
+    });
+
+    it("mute and sound on keep the scene and the misses", () => {
+      const m = run(["SPIRIT_MISS", "MUTE"], board);
+      expect(m).toMatchObject({ scene: "board", misses: 1, soundOn: false });
+      expect(run(["SOUND_ON"], m)).toMatchObject({ scene: "board", misses: 1, soundOn: true });
+    });
+
+    it("the jumpscare preview goes from the box straight to the hand, kind wrong, at the darkest step", () => {
+      const s = run(["OPEN_AT_SCARE"], dread);
+      expect(s).toMatchObject({ scene: "hand", scareKind: "wrong", misses: 3, soundOn: true, run: 1 });
+      expect(run(["HAND_IMPACT", "READ"], s).scene).toBe("final");
+    });
+
+    it("reset returns to the closed box with no misses", () => {
+      const s = run(["SPIRIT_MISS", "SPIRIT_MISS", "RESET"], board);
+      expect(s).toMatchObject({ scene: "box", box: true, spirit: true, misses: 0, attempts: 0, scareKind: null, run: 1 });
+      expect(run(["BOX_OPEN"], s)).toMatchObject({ scene: "locked", run: 2 });
+      expect(run(["BOX_OPEN", "SKIP", "RESET"], wish)).toMatchObject({ scene: "box", box: true, spirit: false });
+    });
+  });
+});

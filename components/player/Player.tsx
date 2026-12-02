@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dbToLinear } from "@/lib/audio-rules";
 import { ghostTwin } from "@/lib/cards/ghost";
-import { LIMITS, SPIRIT } from "@/lib/config";
+import { BOX, LIMITS, SPIRIT } from "@/lib/config";
 import type { PlayableCard, TextStyle } from "@/lib/cards/types";
 import { ritualFor } from "@/lib/rituals";
 import { Drips, WaxSeal } from "../decor";
 import { AnimatedCard, GHOST_RED_VIDEO } from "./AnimatedCard";
+import { GiftBox, type BoxStage } from "./box/GiftBox";
 import { HandScare, preloadHand } from "./hand/HandScare";
 import { createSfx, isSfxName, type Sfx, type SfxLoop } from "./sfx";
 import { FinalCard } from "./FinalCard";
-import { playerReducer, playerStateFor, type Scene } from "./player-machine";
+import { playerReducer, playerStateFor, type PlayerState, type Scene } from "./player-machine";
 import { Ritual, type RitualStep } from "./rituals";
 import { IMPACT_MS, ImpactOverlay } from "./scare/ImpactOverlay";
 import { EnvelopePaper, SealedLetter, WAX_TONE } from "./SealedLetter";
@@ -40,6 +41,35 @@ export const REFUSE_MS = 900;
 export const OPEN_RISE_MS = 700;
 /** The Hand_Scare runs faster after a Try again. */
 const RETRY_SPEED = 1.4;
+
+/**
+ * The gift box flow (Requirements 49 to 51) is on for every card. The envelope, video, ritual and seance
+ * code further down stays compiling but is unreachable while this is true; it is kept for the old machine
+ * paths and their tests.
+ */
+const BOX_FLOW = true;
+/** A Dread card always has a word (the server fills one); this only guards older rows. */
+const FALLBACK_SPIRIT = { word: SPIRIT.fallbackWord, clue: SPIRIT.clueDefault };
+
+/** `--box-light` for a scene (0 dark to 1 bright): the street-light tone, brighter when a lid lifts, darker with each miss. */
+export function boxLightFor(state: Pick<PlayerState, "scene" | "misses" | "scareKind">, mood: "wish" | "dread"): number {
+  switch (state.scene) {
+    case "opening":
+      return BOX.openLight;
+    case "final":
+      return mood === "wish" ? BOX.openLight : BOX.startLight;
+    case "board":
+      return state.misses > 0 ? BOX.missLight[Math.min(state.misses, BOX.missLight.length) - 1] : BOX.startLight;
+    case "opened":
+      // The lock gives, the lid lifts: a moment of relief before the hand.
+      return BOX.openLight;
+    case "hand":
+    case "aftermath":
+      return BOX.missLight[BOX.missLight.length - 1];
+    default:
+      return BOX.startLight;
+  }
+}
 
 /** The small sealed envelope on the seance table, or the opened one with the broken seal. */
 function TableEnvelope({ theme, open }: { theme: PlayableCard["theme"]; open: boolean }) {
@@ -85,10 +115,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // Dread cards with a spirit challenge run the spirit board flow (45 to 48). Their template clips and the
   // Dread ritual stay in the data but are no longer played: the Dread branches of the video, ritual and
   // animated-card code below are unreachable for them and kept only for older cards and Wish.
-  const spirit = card.mood === "dread" ? card.spirit : null;
+  // In the box flow every Dread card spells a word on the lid (51).
+  const spirit = card.mood === "dread" ? (card.spirit ?? (BOX_FLOW ? FALLBACK_SPIRIT : null)) : null;
   const spiritFlow = spirit !== null;
   const [state, dispatch] = useReducer(playerReducer, undefined, () =>
-    playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme), { spirit: spiritFlow }),
+    playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme), { spirit: spiritFlow, box: BOX_FLOW }),
   );
   const reduced = usePrefersReducedMotion();
   // The ritual's step, reported by the ritual itself. Only `dud` and `again` (the Dread fake-out) change the stage.
@@ -219,6 +250,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       return;
     }
     beginGreeting();
+  };
+  /** The "Open the box" tap: unlocks sound (49.7). GiftBox plays the lid and lock sounds itself. */
+  const openBox = () => {
+    const fx = getSfx();
+    fx.unlock();
+    fx.setMuted(false);
+    if (spiritFlow && startAt === "jumpscare") {
+      void preloadHand();
+      dispatch({ type: "OPEN_AT_SCARE" });
+      return;
+    }
+    dispatch({ type: "BOX_OPEN" });
   };
   const scene = state.scene;
   const scareMuted = !state.soundOn || scareForcedMute;
@@ -357,6 +400,26 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     sfx.current?.play("scream");
     dispatch({ type: "HAND_IMPACT" });
   };
+  // Box flow: each refused letter. GiftBox answers from inside the box (scratch, thud, rattle) and the room darkens.
+  const onMiss = useCallback(() => dispatch({ type: "SPIRIT_MISS" }), []);
+  const boxSfx = useCallback((n: string) => {
+    if (isSfxName(n)) sfx.current?.play(n);
+  }, []);
+  const onBoxOpened = useCallback(() => dispatch({ type: "BOX_OPENED" }), []);
+
+  // The street-light tone (49.5): the Player root carries --box-light, and outside the creator preview the page
+  // around it reads the same value from <html>, so the whole screen dims and brightens together.
+  const light = boxLightFor(state, card.mood);
+  useEffect(() => {
+    if (!state.box || mode === "preview") return;
+    document.documentElement.style.setProperty("--box-light", String(light));
+  }, [light, mode, state.box]);
+  useEffect(
+    () => () => {
+      document.documentElement.style.removeProperty("--box-light");
+    },
+    [],
+  );
 
   // refuse: the seal holds, then the board slides onto the table.
   useEffect(() => {
@@ -384,10 +447,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // opened: the seal cracks and the letter rises, then the hand anyway.
   useEffect(() => {
     if (scene !== "opened") return;
-    sfx.current?.play("open");
+    let lift: number | undefined;
+    if (state.box) {
+      // The lock gives, then the lid lifts off the card.
+      sfx.current?.play("lockclick");
+      lift = window.setTimeout(() => sfx.current?.play("lidlift"), 220);
+    } else sfx.current?.play("open");
     const id = window.setTimeout(() => dispatch({ type: "OPENED_DONE" }), (reduced ? 300 : OPEN_RISE_MS) + SPIRIT.tooEasyHoldMs);
-    return () => window.clearTimeout(id);
-  }, [scene, reduced]);
+    return () => {
+      window.clearTimeout(id);
+      window.clearTimeout(lift);
+    };
+  }, [scene, reduced, state.box]);
 
   // hand: after a wrong letter, a held breath of silence, then the Hand_Scare.
   useEffect(() => {
@@ -407,7 +478,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
 
   // Leaving the flow (Skip, Read) never leaves a loop running.
   useEffect(() => {
-    if (scene === "final" || scene === "sealed") stopLoops(250);
+    if (scene === "final" || scene === "sealed" || scene === "box") stopLoops(250);
   }, [scene, stopLoops]);
 
   const onMeta = (v: HTMLVideoElement) => {
@@ -452,6 +523,32 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const showOpened = scene === "opened" || ((scene === "hand" || scene === "aftermath") && state.scareKind === "tooEasy");
   // The hand stays, frozen on its impact frame, under the cracked glass until the cut to black.
   const handMounted = state.scareKind !== null && ((scene === "hand" && handOn === handKey) || (scene === "aftermath" && handOff !== handKey));
+  // The Hand_Scare and the cracked glass portal over the whole screen, in the box flow and the old seance alike.
+  const scareLayers = (
+    <>
+      {handMounted && state.scareKind && (
+        <HandScare
+          key={`hand-${handKey}`}
+          kind={state.scareKind}
+          speed={state.attempts === 0 ? 1 : RETRY_SPEED}
+          reduced={reduced}
+          sfx={spiritSfx}
+          onImpact={onHandImpact}
+        />
+      )}
+      {scene === "aftermath" && state.scareKind && (
+        <ImpactOverlay
+          key={`impact-${handKey}`}
+          kind={state.scareKind}
+          recipientName={card.recipientName}
+          ghostText={ghost ?? ""}
+          reduced={reduced}
+          onTryAgain={() => dispatch({ type: "RETRY" })}
+          onRead={() => dispatch({ type: "READ" })}
+        />
+      )}
+    </>
+  );
   const seance = spiritFlow ? (
     <>
       {seanceScene && (
@@ -499,33 +596,101 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           </button>
         </div>
       )}
-      {handMounted && state.scareKind && (
-        <HandScare
-          key={`hand-${handKey}`}
-          kind={state.scareKind}
-          speed={state.attempts === 0 ? 1 : RETRY_SPEED}
-          reduced={reduced}
-          sfx={spiritSfx}
-          onImpact={onHandImpact}
-        />
-      )}
-      {scene === "aftermath" && state.scareKind && (
-        <ImpactOverlay
-          key={`impact-${handKey}`}
-          kind={state.scareKind}
-          recipientName={card.recipientName}
-          ghostText={ghost ?? ""}
-          reduced={reduced}
-          onTryAgain={() => dispatch({ type: "RETRY" })}
-          onRead={() => dispatch({ type: "READ" })}
-        />
-      )}
+      {scareLayers}
     </>
   ) : null;
 
+  // ---------- Gift box flow (Requirements 49 to 51) ----------
+  const boxScene = scene === "box" || scene === "opening" || scene === "locked" || seanceScene;
+  const giftStage: BoxStage =
+    scene === "box"
+      ? "closed"
+      : scene === "opening"
+        ? "opening"
+        : scene === "locked"
+          ? "locked"
+          : scene === "board"
+            ? "board"
+            : scene === "opened"
+              ? "open"
+              : // hand: during the held silence the board stays, dark; the lid blows when the hand comes.
+                scene === "hand" && !handMounted
+                ? state.scareKind === "tooEasy"
+                  ? "open"
+                  : "board"
+                : "burst";
+  // Mute and Skip while the box opens and on the board (49.7); never during the hand or the overlay.
+  const boxControls = scene === "opening" || scene === "locked" || scene === "board" || scene === "opened";
+  const lidBoard =
+    spirit && showBoard ? (
+      <SpiritBoard
+        key={`board-${state.run}-${state.attempts}`}
+        variant="lid"
+        lives={SPIRIT.lives}
+        onMiss={onMiss}
+        word={spirit.word}
+        clue={spirit.clue}
+        reduced={reduced}
+        sfx={spiritSfx}
+        sfxLoop={spiritLoop}
+        onResult={onSpirit}
+      />
+    ) : null;
+  const boxView = boxScene ? (
+    <div ref={seanceRef} className="box-stage" data-testid="box-stage" data-scene={scene}>
+      <GiftBox
+        theme={card.theme}
+        mood={card.mood}
+        stage={giftStage}
+        misses={Math.max(0, Math.min(3, state.misses)) as 0 | 1 | 2 | 3}
+        recipientName={card.recipientName}
+        senderName={card.senderName}
+        cardText={card.openingText}
+        ghostText={ghost ?? ""}
+        reduced={reduced}
+        sfx={boxSfx}
+        onOpenRequest={openBox}
+        onOpened={onBoxOpened}
+        board={lidBoard}
+      />
+    </div>
+  ) : null;
+  // Under the stage, so they never cover the lid or the board. The row keeps its height while empty, so the box
+  // does not move when they appear.
+  const boxControlRow = boxScene ? (
+    <div className="player-controls box-controls" data-testid="box-controls">
+      {boxControls && (
+        <>
+          <button type="button" className="btn btn-ghost" onClick={toggleSound} aria-pressed={state.soundOn} data-testid="sound-toggle">
+            {state.soundOn ? "Mute" : "Sound On"}
+          </button>
+          <button ref={skipRef} type="button" className="btn btn-ghost" onClick={() => dispatch({ type: "SKIP" })} data-testid="skip">
+            Skip to Message
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+
   return (
-    <div className="player" data-scene={scene} data-mood={card.mood} data-testid="player">
+    <div
+      className={`player${state.box ? " player-box" : ""}`}
+      data-scene={scene}
+      data-mood={card.mood}
+      data-mode={mode}
+      data-testid="player"
+      style={state.box ? ({ "--box-light": light } as CSSProperties) : undefined}
+    >
       {banner}
+      {state.box && (
+        <>
+          {boxView}
+          {boxControlRow}
+          {scareLayers}
+        </>
+      )}
+      {!state.box && (
+      <>
       {(scene === "sealed" || (spiritFlow && scene === "refuse")) && (
         <SealedLetter
           recipientName={card.recipientName}
@@ -651,6 +816,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           </p>
         )}
       </div>
+      )}
+      </>
       )}
 
       {scene === "error" && (

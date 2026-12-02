@@ -304,3 +304,23 @@ Sounds (Box agent adds to `scripts/generate-sfx.ts` and `components/player/sfx.t
 | Spec | `.kiro/specs/wish-and-dread/requirements.md`, `design.md`, `tasks.md`, `.kiro/steering/product.md`, `lib/config.ts` (SPIRIT.lives and the BOX block only), `docs/HANDOFF.md` (START HERE section only) |
 
 Wave 2 (lead, after wave 1): Player integration and the machine (scenes for the box flow and `misses`), `--box-light` background, e2e updates, UI review, docs.
+
+
+## Gift box sprint, wave 2 (lead)
+
+Built in wave 1 (commit `e23fe85`): `GiftBox` (`components/player/box/GiftBox.tsx`, testids `gift-box` with `data-stage`, `data-theme`, `data-misses`; `box-card`; `open-box` "Open the box", autofocus, only at `closed`; `onOpened` fires `BOX.wishSurpriseMs` after `opening` for Wish and `BOX.lockedMs` after `locked` for Dread; the board children fade in 1.45 s into `board`; GiftBox fills its parent, min height 480 px) and `SpiritBoard` with `lives`, `onMiss`, `variant="lid"` (`data-misses`; it follows `--box-light`).
+
+Player flow to build (Player agent):
+- Every card (Wish and Dread, all kinds) starts at scene `box` (GiftBox `closed`) instead of the envelope. Nothing plays before "Open the box"; the tap unlocks sound.
+- Wish: tap -> GiftBox `opening` -> `onOpened` -> `final`. `--box-light` 0.55 -> 1 during the opening. Wish no longer plays the greeting clip or a ritual.
+- Dread: tap -> `locked` -> `onOpened` -> `board` (SpiritBoard `variant="lid"`, `lives={SPIRIT.lives}`, in the `board` prop) -> `onMiss(n)`: GiftBox `misses=n`, `--box-light` = `BOX.missLight[n-1]` -> at the third miss (`onResult("wrong")`): stop loops, `--box-light` `BOX.missLight[2]`, silence `SPIRIT.silenceBeforeScareMs`, GiftBox `burst`, HandScare `wrong` -> ImpactOverlay -> Try again (fresh board, misses 0, light 0.55, the next hand faster) or Read the letter -> `final`. Right word -> GiftBox shows the card with the opening text (`opened` scene, `SPIRIT.tooEasyHoldMs`) -> `burst` + HandScare `tooEasy` -> overlay -> `final`.
+- The jumpscare preview in the Creator jumps to the hand as now.
+- Background: the Player root sets `--box-light` and paints a warm street-light tone: `radial-gradient(ellipse at 50% -10%, rgba(255,170,90,calc(var(--box-light)*0.55)), transparent 60%), linear-gradient(#1d1611, #0d0a08)` with a smooth transition (600 ms), for both moods; the page around the Player uses the same tone.
+- Mute and Skip visible at `board` and `opened`, hidden during `burst`, the hand and the overlay. Skip from `box` is not offered (nothing plays); from `board` it goes to `final`.
+- Keep the old envelope, ritual and video code compiling but unreachable; leave a comment.
+
+Ownership (wave 2):
+| Agent | Owns |
+|---|---|
+| Player | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `app/globals.css` (player and page background rules), `components/player/box/box.css` (layout fixes only) |
+| E2E | `e2e/**` |

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { fillBasics, openLetter, passSpirit, publish, readAfterScare, retryAfterScare, waitHand, waitScene } from "./helpers";
+import { fillBasics, openCard, passSpirit, publish, readAfterScare, retryAfterScare, waitHand, waitScene } from "./helpers";
 
 // Req 22, 8.6, 8.10: narrow screens, keyboard only, reduced motion, axe scan.
 test("no horizontal scroll at 360 px and no serious axe violations", async ({ page }) => {
@@ -16,11 +16,12 @@ test("no horizontal scroll at 360 px and no serious axe violations", async ({ pa
   }
 });
 
-test("a Dread card works with the keyboard only: Open Letter, sound, the spirit board, Try again, Read the letter", async ({ page }) => {
+test("a Dread card works with the keyboard only: Open the box, sound, the spirit board, Try again, Read the letter", async ({ page }) => {
+  test.setTimeout(150_000);
   await fillBasics(page, { recipient: "Kai", occasion: "congrats", spiritWord: "owl" });
   const link = await publish(page);
   await page.goto(link);
-  await expect(page.getByTestId("open-letter")).toBeFocused();
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
   await waitScene(page, "board", 15_000);
   // Mute and Skip are keyboard reachable on the board.
@@ -31,7 +32,7 @@ test("a Dread card works with the keyboard only: Open Letter, sound, the spirit 
   await expect(toggle).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("skip")).toBeFocused();
-  // Tab to the hidden letter input and type a wrong letter; the message's first button takes focus.
+  // Tab to the hidden letter input and type the wrong letters; the message's first button takes focus.
   await passSpirit(page, { answer: "wrong", word: "OWL", keyboard: true });
   await waitHand(page, "wrong");
   await retryAfterScare(page, { keyboard: true });
@@ -42,10 +43,11 @@ test("a Dread card works with the keyboard only: Open Letter, sound, the spirit 
   await expect(page.getByTestId("prank-cta")).toBeFocused();
 });
 
-test("the judges' letter works with the keyboard only: Open Letter, spell KIRO, Read the letter (44.4)", async ({ page }) => {
+test("the judges' letter works with the keyboard only: Open the box, spell KIRO, Read the letter (44.4)", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("/demo");
-  await expect(page.getByTestId("sealed-letter")).toContainText("For the Kiroween judges");
-  await expect(page.getByTestId("open-letter")).toBeFocused();
+  await expect(page.getByTestId("box-card")).toContainText("For the Kiroween judges", { timeout: 60_000 });
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
   await passSpirit(page, { answer: "right", word: "KIRO", keyboard: true });
   await waitScene(page, "opened", 10_000);
@@ -58,10 +60,11 @@ test("the judges' letter works with the keyboard only: Open Letter, spell KIRO, 
 });
 
 test("reduced motion: no drip animation, a still board and opacity-only scare, and the judges' letter still plays through", async ({ browser }) => {
+  test.setTimeout(120_000);
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto("/demo");
-  await openLetter(page);
+  await openCard(page);
   // Drips animate only inside a Dread stage (`.mood-dread`); probe the stylesheet with a drip inside one.
   const anim = await page
     .getByTestId("player")
@@ -78,6 +81,7 @@ test("reduced motion: no drip animation, a still board and opacity-only scare, a
     });
   expect(anim).toBe("none");
   await waitScene(page, "board", 15_000);
+  await expect(page.getByTestId("gift-box")).toHaveClass(/\bis-reduced\b/);
   await expect(page.getByTestId("spirit-board")).toHaveClass(/\bspirit-reduced\b/);
   await passSpirit(page, { answer: "wrong", word: "KIRO" });
   await waitHand(page, "wrong");

@@ -1083,3 +1083,69 @@ input[type="range"] {
     animation: fade-in 0.3s ease both;
   }
 }
+
+/* ---------- the gift box flow (Requirements 49 to 51) ---------- */
+/* --box-light (0 dark to 1 bright) is registered so the street-light tone fades instead of jumping. */
+@property --box-light {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.55;
+}
+.player-box {
+  transition: --box-light 0.6s ease;
+}
+/* The page around the box: sodium-amber glow from above fading into warm charcoal (49.5), the same in both
+   moods. The Player copies --box-light to <html>. The Wish ending keeps its own light page (above). */
+html:has(.player-box:not([data-mode="preview"])) {
+  transition: --box-light 0.6s ease;
+}
+body:has(.player-box:not([data-mode="preview"])) {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 170, 90, calc(var(--box-light, 0.55) * 0.55)), transparent 60%),
+    linear-gradient(#1d1611, #0d0a08);
+  background-color: #0d0a08;
+}
+/* The stage the box fills: on phones the full width of the screen, on desktop centered with room around it.
+   Its height leaves the page header, the hint and the Mute and Skip row on screen (360 x 740 and up). */
+.box-stage {
+  position: relative;
+  width: min(100%, 1040px);
+  height: clamp(480px, calc(100dvh - 210px), 860px);
+}
+.box-stage > .gbx {
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 600px) {
+  .box-stage {
+    /* Out to the screen edges through the 16 px page padding; the box is transparent around its edges. */
+    justify-self: stretch;
+    width: auto;
+    margin-inline: -16px;
+  }
+}
+/* In the creator preview the page is not ours: the stage paints the tone itself. */
+.player-box[data-mode="preview"] .box-stage {
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255, 170, 90, calc(var(--box-light, 0.55) * 0.55)), transparent 60%),
+    linear-gradient(#1d1611, #0d0a08);
+}
+/* Mute and Skip under the stage. The row keeps its height while empty, so the box never jumps. */
+.box-controls {
+  min-height: 44px;
+  margin-top: -4px;
+}
+.box-controls > .btn {
+  min-height: 44px;
+  animation: fade-in 0.4s ease both;
+  background: rgba(16, 11, 8, 0.62);
+  border-color: rgba(255, 226, 190, 0.35);
+  color: #fff3e2;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.box-controls > .btn:hover:not(:disabled) {
+  background: rgba(30, 20, 14, 0.78);
+}

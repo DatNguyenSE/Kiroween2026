@@ -1,11 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SPIRIT } from "../lib/config";
 import { spiritDefaults } from "../lib/cards/spirit";
-import { impactLineFor, openLetter, openSample, passSpirit, playingVideos, readAfterScare, retryAfterScare, waitHand, waitScareMessage, waitScene } from "./helpers";
+import {
+  impactLineFor,
+  missLetters,
+  openCard,
+  openSample,
+  passSpirit,
+  playingVideos,
+  readAfterScare,
+  retryAfterScare,
+  showsLivesIndicator,
+  waitHand,
+  waitScareMessage,
+  waitScene,
+} from "./helpers";
 
-// Requirements 45 to 48: the Dread spirit board and the Hand_Scare, through the shared Player.
-// Most tests use the dev review page /dev/cards (`next dev` only): a sample card for Mia from Alex, so the
-// default rule gives the word ALEX and the "sender" clue. The judges' letter (/demo) spells KIRO.
+// Requirements 45 to 48 and 51: the Dread spirit board in the gift box lid and the Hand_Scare, through the
+// shared Player. Most tests use the dev review page /dev/cards (`next dev` only): a sample card for Mia
+// from Alex, so the default rule gives the word ALEX and the "sender" clue. The judges' letter (/demo)
+// spells KIRO. The board has SPIRIT.lives lives: only the last wrong letter brings the hand.
 
 const SAMPLE = spiritDefaults("Alex", "", "");
 const DEMO = { word: "KIRO", clue: "Spell the name of the spirit who helped build this.", name: "the Kiroween judges" };
@@ -16,6 +30,7 @@ interface Mark {
 }
 interface Seen {
   scene: Mark[];
+  stage: Mark[];
   board: Mark[];
   hand: Mark[];
   overlay: Mark[];
@@ -24,12 +39,12 @@ interface Seen {
 }
 
 /**
- * Runs in the page before any script: records the Player scene, the board state, the hand phase and the
- * overlay phase with page timestamps, so short phases (refuse, impact, black) are never missed, and notes
- * any moment the Player controls are visible during the scare.
+ * Runs in the page before any script: records the Player scene, the gift box stage, the board state, the
+ * hand phase and the overlay phase with page timestamps, so short phases (locked, impact, black) are never
+ * missed, and notes any moment the Player controls are visible during the scare.
  */
 function recordSpirit() {
-  const seen = { scene: [], board: [], hand: [], overlay: [], controlsDuringScare: [] } as Seen;
+  const seen = { scene: [], stage: [], board: [], hand: [], overlay: [], controlsDuringScare: [] } as Seen;
   (window as unknown as { __spirit: Seen }).__spirit = seen;
   const push = (list: Mark[], v: string | null | undefined) => {
     if (v && list[list.length - 1]?.v !== v) list.push({ v, t: performance.now() });
@@ -43,6 +58,7 @@ function recordSpirit() {
   };
   const scan = () => {
     push(seen.scene, document.querySelector('[data-testid="player"]')?.getAttribute("data-scene"));
+    push(seen.stage, document.querySelector('[data-testid="gift-box"]')?.getAttribute("data-stage"));
     push(seen.board, document.querySelector('[data-testid="spirit-board"]')?.getAttribute("data-state"));
     const hand = document.querySelector('[data-testid="hand-scare"]')?.getAttribute("data-phase");
     const overlay = document.querySelector('[data-testid="impact-overlay"]')?.getAttribute("data-phase");
@@ -51,7 +67,7 @@ function recordSpirit() {
     const scary = (hand && !overlay) || overlay === "impact" || overlay === "black";
     if (scary) for (const id of ["skip", "sound-toggle"]) if (visible(id) && !seen.controlsDuringScare.includes(id)) seen.controlsDuringScare.push(id);
   };
-  new MutationObserver(scan).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-scene", "data-state", "data-phase"] });
+  new MutationObserver(scan).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-scene", "data-stage", "data-state", "data-phase"] });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -73,30 +89,36 @@ function at(list: Mark[], v: string): number {
   return m.t;
 }
 
-test("the envelope refuses, then the spirit board shows the clue; no clip plays and Mute and Skip stay (45)", async ({ page }) => {
+test("the box locks, then the spirit board in the lid shows the clue; no clip plays, no lives shown, Mute and Skip stay (45, 51.4)", async ({ page }) => {
   expect(SAMPLE.word).toBe("ALEX");
   await openSample(page, "christmas", "dread");
   await waitScene(page, "board", 15_000);
   const board = page.getByTestId("spirit-board");
   await expect(board).toBeVisible();
+  await expect(board).toHaveAttribute("data-variant", "lid");
   await expect(board).toHaveAttribute("data-progress", "0");
+  await expect(board).toHaveAttribute("data-misses", "0");
+  await expect(page.getByTestId("gift-box")).toHaveAttribute("data-stage", "board");
   await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
-  await expect(board).toContainText("The letter opens only when the spirits spell the word.");
+  await expect(board).toContainText("The box opens only when the spirits spell the word.");
   // Every letter is a real button.
   for (const ch of ["A", "M", "Z"]) await expect(page.getByTestId(`spirit-letter-${ch}`)).toHaveAccessibleName(`Letter ${ch}`);
   await expect(page.getByTestId("planchette")).toBeAttached();
   await expect(page.getByTestId("ritual")).toHaveCount(0);
   expect(await playingVideos(page)).toBe(0);
+  expect(await showsLivesIndicator(page), "no visible lives indicator").toBeNull();
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
   await expect(page.getByTestId("skip")).toBeVisible();
   // Nothing covers Skip on the board.
   await page.getByTestId("skip").click({ trial: true });
   const seen = await readSeen(page);
-  expect(values(seen.scene).slice(0, 3)).toEqual(["sealed", "refuse", "board"]);
+  expect(values(seen.scene)[0]).toBe("box");
+  expect(isSubsequence(["closed", "locked", "board"], values(seen.stage)), `stages: ${values(seen.stage).join(" -> ")}`).toBe(true);
+  expect(values(seen.stage)).not.toContain("opening");
 });
 
-test("a wrong letter brings the hand, then \"Wrong, Mia.\" with both buttons; Try again gives a fresh board; Read the letter ends on the final card", async ({ page }) => {
-  test.setTimeout(120_000);
+test("three wrong letters bring the hand, then \"Wrong, Mia.\" with both buttons; Try again gives a fresh board; Read the letter ends on the final card", async ({ page }) => {
+  test.setTimeout(150_000);
   await openSample(page, "congrats", "dread");
   await passSpirit(page, { answer: "wrong", word: SAMPLE.word });
   const hand = await waitHand(page, "wrong");
@@ -111,10 +133,10 @@ test("a wrong letter brings the hand, then \"Wrong, Mia.\" with both buttons; Tr
   const first = await readSeen(page);
   expect(isSubsequence(["board", "hand"], values(first.scene)), `scenes: ${values(first.scene).join(" -> ")}`).toBe(true);
   expect(values(first.board)).toContain("wrong");
-  expect(values(first.hand)[0], "the hand starts by emerging from the envelope").toBe("emerge");
+  expect(values(first.hand)[0], "the hand starts by emerging from the box").toBe("emerge");
   // The 450 ms black phase can fall between two samples on a busy WebKit run, so only impact -> message is required.
   expect(isSubsequence(["impact", "message"], values(first.overlay)), `overlay: ${values(first.overlay).join(" -> ")}`).toBe(true);
-  // The silence after the wrong letter comes before the hand (SPIRIT.silenceBeforeScareMs).
+  // The silence after the last wrong letter comes before the hand (SPIRIT.silenceBeforeScareMs).
   expect(at(first.hand, "emerge") - at(first.board, "wrong")).toBeGreaterThanOrEqual(SPIRIT.silenceBeforeScareMs - 100);
 
   await retryAfterScare(page);
@@ -133,7 +155,33 @@ test("a wrong letter brings the hand, then \"Wrong, Mia.\" with both buttons; Tr
   await expect(page.getByTestId("final-card")).toContainText("With love, Alex");
 });
 
-test("the right word ALEX opens the letter, then the hand comes anyway with only Read the letter", async ({ page }) => {
+test("a wrong letter is rejected and keeps the letters already spelled; the hand waits for the last life (51.3, 51.5)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openSample(page, "halloween", "dread");
+  await waitScene(page, "board", 15_000);
+  const board = page.getByTestId("spirit-board");
+  const input = page.getByTestId("spirit-type");
+  await input.focus();
+  // The first letter right, then straight on to a wrong one (a planchette left resting on a letter would
+  // select it again after a while).
+  await page.keyboard.press(SAMPLE.word[0]);
+  await expect(board).toHaveAttribute("data-progress", "1");
+  await missLetters(page, { word: SAMPLE.word, count: 1 });
+  await expect(board).toHaveAttribute("data-progress", "1");
+  await expect(page.getByTestId("spirit-spelled")).toContainText(SAMPLE.word[0]);
+  await missLetters(page, { word: SAMPLE.word, count: 1 });
+  await expect(board).toHaveAttribute("data-progress", "1");
+  // Two misses: still the board, no hand.
+  await waitScene(page, "board", 1_000);
+  await expect(page.getByTestId("hand-scare")).toHaveCount(0);
+  expect(await showsLivesIndicator(page), "no visible lives indicator after two misses").toBeNull();
+  await missLetters(page, { word: SAMPLE.word, count: 1 });
+  await waitHand(page, "wrong");
+  await waitScareMessage(page, "wrong", "Mia");
+  await readAfterScare(page);
+});
+
+test("the right word ALEX opens the box, then the hand comes anyway with only Read the letter", async ({ page }) => {
   test.setTimeout(120_000);
   await openSample(page, "congrats", "dread");
   await passSpirit(page, { answer: "right", word: SAMPLE.word });
@@ -146,16 +194,16 @@ test("the right word ALEX opens the letter, then the hand comes anyway with only
   const seen = await readSeen(page);
   expect(values(seen.board)).toContain("right");
   expect(isSubsequence(["board", "opened", "hand"], values(seen.scene)), `scenes: ${values(seen.scene).join(" -> ")}`).toBe(true);
-  // The opened letter holds for SPIRIT.tooEasyHoldMs before the hand.
+  // The opened box holds for SPIRIT.tooEasyHoldMs before the hand.
   expect(at(seen.hand, "emerge") - at(seen.scene, "opened")).toBeGreaterThanOrEqual(SPIRIT.tooEasyHoldMs - 150);
   await readAfterScare(page, { kind: "tooEasy" });
   await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
 });
 
-test("the judges' letter with the keyboard only: KIRO opens the letter, the scare, Read the letter (44, 22.2)", async ({ page }) => {
+test("the judges' letter with the keyboard only: KIRO opens the box, the scare, Read the letter (44, 22.2)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
-  await expect(page.getByTestId("open-letter")).toBeFocused({ timeout: 60_000 });
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
   await waitScene(page, "board", 15_000);
   await expect(page.getByTestId("spirit-clue")).toHaveText(DEMO.clue);
@@ -166,10 +214,10 @@ test("the judges' letter with the keyboard only: KIRO opens the letter, the scar
   await expect(page.getByTestId("final-card")).toContainText("With love, the Wish & Dread team");
 });
 
-test("the judges' letter: a wrong letter says \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
+test("the judges' letter: three wrong letters say \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
-  await expect(page.getByTestId("open-letter")).toBeFocused({ timeout: 60_000 });
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
   await passSpirit(page, { answer: "wrong", word: DEMO.word, keyboard: true });
   await waitHand(page, "wrong");
@@ -263,7 +311,7 @@ test("a published Dread card with no sender name falls back to BOO and the defau
   expect(res.status(), await res.text()).toBe(201);
   const { token } = (await res.json()) as { token: string };
   await page.goto(`/c/${token}`);
-  await openLetter(page);
+  await openCard(page);
   await waitScene(page, "board", 15_000);
   await expect(page.getByTestId("spirit-clue")).toHaveText(SPIRIT.clueDefault);
   await passSpirit(page, { answer: "right", word: SPIRIT.fallbackWord });

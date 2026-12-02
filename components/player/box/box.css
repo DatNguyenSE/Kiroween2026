@@ -27,6 +27,11 @@
   isolation: isolate;
   font-family: var(--font-ui);
 }
+/* Layout fix (Player wave 2): on wide stages the box is sized by the height, so the lifted lid reached the
+   top edge; a slightly lower center keeps it, and the card tag under the board, inside the stage. */
+.gbx[data-orient="landscape"] {
+  --cy: 47%;
+}
 .gbx-halloween {
   --gbx-rim: #1d191a;
 }

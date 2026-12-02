@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiPublish, apiUpload, DAY, openLetter, setClockOffset, uploadSlotInput, waitScene } from "./helpers";
+import { apiPublish, apiUpload, DAY, openCard, setClockOffset, uploadSlotInput, waitScene } from "./helpers";
 
 test.afterEach(async ({ page }) => setClockOffset(page, null));
 
@@ -25,6 +25,7 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   await expect(page.getByTestId("expired")).toHaveText(/This surprise has expired/);
   await expect(page.getByTestId("expired").locator("a, button")).toHaveCount(0);
   await expect(page.getByTestId("spirit-board")).toHaveCount(0);
+  await expect(page.getByTestId("open-box")).toHaveCount(0);
 
   expect((await page.request.get("/api/cron/cleanup")).status()).toBe(401);
   const run = await page.request.get("/api/cron/cleanup", { headers: { authorization: "Bearer e2e-cron-secret" } });
@@ -43,8 +44,8 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   // The judge demo ignores the 7-day rule: the judges' letter opens on the spirit board (Requirement 44).
   await setClockOffset(page, 400 * DAY);
   await page.goto("/demo");
-  await expect(page.getByTestId("sealed-letter")).toContainText("For the Kiroween judges");
-  await openLetter(page);
+  await expect(page.getByTestId("box-card")).toContainText("For the Kiroween judges", { timeout: 60_000 });
+  await openCard(page);
   await waitScene(page, "board", 15_000);
   await expect(page.getByTestId("spirit-clue")).toHaveText("Spell the name of the spirit who helped build this.");
 });

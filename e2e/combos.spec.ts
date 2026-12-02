@@ -4,8 +4,7 @@ import {
   apiUpload,
   fillBasics,
   openAsRecipient,
-  openLetter,
-  passRitual,
+  openCard,
   passSpirit,
   playingVideos,
   publish,
@@ -18,10 +17,11 @@ import {
   type ApiSlot,
 } from "./helpers";
 
-// Scenario 2 (Req 27.4): every built-in/upload combination of a Dread card publishes. The Dread Creator no
-// longer has a clips step and Dread cards no longer play their clips (spirit board sprint), so the uploads go
-// through the same API the uploader uses, the server still checks every slot and the 30 s rule, and the
-// recipient gets the spirit board. Uploaded playback is checked on a Wish card, which still plays its clip.
+// Scenario 2 (Req 27.4): every built-in/upload combination of a Dread card publishes. The Dread Creator has
+// no clips step, so the uploads go through the same API the uploader uses; the server still checks every
+// slot and the 30 s rule. Since the gift box sprint no card plays its clips: the recipient gets the gift box
+// (and, for Dread, the spirit board in its lid), so the checks here are the server-side publish and media
+// serving, and that the recipient flow still completes.
 const combos = [
   { g: null, s: null },
   { g: "short-greeting.webm", s: null },
@@ -40,7 +40,7 @@ for (const c of combos) {
     if (c.s) expect((await page.request.get(`/api/cards/${token}/media/scare`)).status()).toBe(200);
 
     const { ctx, r } = await openAsRecipient(browser, page, link);
-    await openLetter(r);
+    await openCard(r);
     // Sender "Morgan" gives the default word MORGAN.
     await passSpirit(r, { answer: "wrong", word: "MORGAN" });
     expect(await playingVideos(r)).toBe(0);
@@ -51,19 +51,22 @@ for (const c of combos) {
   });
 }
 
-test("Wish card with an uploaded greeting publishes through the Creator and plays the processed clip", async ({ page, browser }) => {
+// The Wish greeting clip is no longer played (the box opening replaces it), so this checks the upload, the
+// processing and the publish through the Creator, that the processed clip is still served, and that the
+// recipient's box opens to the final card.
+test("Wish card with an uploaded greeting publishes through the Creator; the box opens to the final card", async ({ page, browser }) => {
   await fillBasics(page, { recipient: "Casey", occasion: "congrats", sender: "Morgan", mood: "wish" });
   await uploadSlot(page, "greeting", "short-greeting.webm");
   await waitReady(page, "greeting");
   await expect(page.getByTestId("greeting-status")).toHaveAttribute("data-phase", "safe");
   const link = await publish(page);
+  const token = link.split("/c/")[1];
+  expect((await page.request.get(`/api/cards/${token}/media/greeting`)).status()).toBe(200);
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  await openLetter(r);
-  await waitScene(r, "greeting", 5_000);
-  const g = r.getByTestId("greeting-video");
-  await expect.poll(async () => g.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 15_000 }).toBeGreaterThan(0.3);
-  expect(await g.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("/api/cards/");
-  await passRitual(r, { mood: "wish", timeout: 30_000 });
+  await openCard(r);
   await waitScene(r, "final", 20_000);
+  expect(await playingVideos(r)).toBe(0);
+  await expect(r.getByTestId("final-card")).toContainText("Morgan");
+  await expect(r.getByTestId("prank-cta")).toHaveText("Make your own card");
   await ctx.close();
 });
