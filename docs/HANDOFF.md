@@ -1,4 +1,47 @@
-# Handoff: rituals sprint (lead agent notes)
+# Handoff (lead agent notes)
+
+## START HERE (updated 2026-12-02, latest state)
+
+You are the **lead agent** for Wish & Dread, a Kiroween 2026 **Costume Contest** entry. The user writes in Vietnamese; answer in Vietnamese, but keep code, UI, docs and commits in English. Deadline: about 1 day left after 2026-12-02.
+
+### Current product (what is built, branch `feat/rituals`, last commit `e6cdd61`)
+
+- `/` looks like a friendly white card maker. Pulling the spider unmasks the site into its Dread costume.
+- Occasions: Christmas, Halloween, Congrats, Something else (uses Congrats). Anniversary and Birthday were removed.
+- **Wish card:** envelope → Open Letter → greeting (animated letter or video) → a small ritual (unwrap a gift, knock 3 times, pull a popper) → warm reward → final card "Make your own card".
+- **Dread card (spirit board flow, Requirements 45 to 48):** the envelope refuses to open → a possessed spirit board appears with the sender's clue → the recipient spells the secret word letter by letter.
+  - Wrong letter → 1 s of silence → a 3D severed hand bursts out, crawls and slams the screen (cracked glass, bloody handprint, shake, scream) → black → "Wrong, {name}." with Try again (faster next time) and Read the letter.
+  - Right word → the letter opens for 2 s → the hand still attacks: "Did you really think it would be that easy, {name}?" → Read the letter.
+- The sender sets the secret word and clue in the Dread creator (`/create?mood=dread`, words step; the clips step is hidden in Dread). Hold to seal, Ghost_Text (the greeting gone wrong), spider cursor.
+- `/demo` is the judges' Christmas letter, secret word **KIRO**.
+- Safety relaxed by the user: blood, severed hand, hard shake are allowed. Only two limits stay: at most 3 flashes per second, and the audio peak cap in `lib/config.ts`.
+- Images: real photographs only (Pexels, Unsplash, Wikimedia CC), never AI. Every photo is recorded in `docs/attributions/*.md`.
+
+### Open tasks, in order
+
+1. **Restyle every envelope** (the user's latest request; the agent for it was cancelled and left no files). The Halloween envelope is a purple Canva clip-art card with cartoon pumpkins; Christmas and Congrats are flat CSS. Make one premium real-photo envelope for all occasions: aged cream or kraft paper with deckled edges, a real wax seal with the W&D mark, lying on the same dark candlelit wooden table as the spirit board (`public/photo/spirit/table.webp`), soft candle light, long shadow, grain. Occasion only through one real detail plus the wax color: Christmas a fir sprig and red wax, Halloween a dried oak leaf and black-plum wax, Congrats a thin gold ribbon and gold wax. Handwritten recipient name. Elegant and mysterious, never cartoonish, never openly scary, identical for Wish and Dread of one occasion. Use the `ui-ux-pro-max` skill (the "skeuomorphism" style fits). Files: `components/player/SealedLetter.tsx`, envelope rules in `app/globals.css` (`.envelope`, `.env-*`, `seance-envelope` in the "Spirit flow" block), new `public/photo/envelope/`, `scripts/prepare-photos-envelope.ts`, `docs/attributions/envelope.md`. Keep every testid and text the e2e uses (`sealed-letter`, `open-letter`, `letter-refuse`, "For {name}", "Sealed by …", "A personal greeting from Wish & Dread").
+2. **Make the 3D hand scarier** (reviewer score about 3 of 5). Still wrong: at the freeze before the leap the wrist stump shows; at the impact the palm does not look squashed on the glass. Files: `components/player/hand/*` (`materials.ts`, `rig.ts`, `HandCanvas.tsx`). Look at it on `/dev/hand?at=<ms>` after clicking Play. Better option offered to the user: the team films a real hand (black background, top light, 9:16) and an agent keys it out to replace the 3D hand; the user has not answered yet. Ask.
+3. **Update the docs for the spirit board flow** (task 18.9): `docs/DEVPOST.md`, `docs/DEMO_SCRIPT.md` (spider pull in the first 15 s, then the spirit board story and the hand; under 3:00; `npm run check:docs` checks the timing), `docs/JUDGE_GUIDE.md` (`/demo`, type KIRO or a wrong letter), `README.md`, `docs/KIRO_USAGE.md`, merge `docs/attributions/*.md` into `docs/ATTRIBUTIONS.md`. They still describe the old Dread rituals.
+4. **Full verification:** `npm run verify`, `npm run build`, `npx playwright test` on all 4 projects, `npm run check:loud`, `npm run check:release`, then the `qa-release-reviewer` agent, then update `docs/TEST_REPORT.md` from the real runs.
+5. **The user does:** confirm two Pexels video licenses in a browser (pexels.com/video/3402381 and 6589023), confirm the origin of the 6 icons in `public/mood/wish/` and `public/mood/dread/`, listen to the sounds, check with the teammate that commit `c3ba204` (it removed `GhostCarrier.tsx` and about 270 lines of `creator.css`) was intended, record the video, deploy, publish, submit on Devpost. Agents never deploy or post.
+
+### How the lead works (keep doing this)
+
+- **One lead, many workers.** The lead talks to the user, plans, writes the brief, reviews, runs the full checks and commits. Workers are `general-task-execution` sub-agents, 3 to 6 in parallel per wave, **one owner per file per wave**. Every worker prompt starts with: read `.kiro/specs/wish-and-dread/rituals-contract.md` (decisions, file ownership, "Eyes", "Image policy", "Hard budget"), then lists the exact files it owns and the checks it may run.
+- **Workers only run** `npx tsc --noEmit`, `npx eslint <their files>`, `npx vitest run`, and screenshots. They never run verify, Playwright, dev servers or git. Only the lead runs `npm run verify` and Playwright (shared port 3100 and `.local-db/`).
+- **Hard budget per worker** (prevents endless loops): at most 3 screenshot rounds (4 for the 3D hand), 4 searches and 2 download tries per asset, stop after the same error twice, about 25 to 40 minutes.
+- **Eyes:** the lead starts `npm run dev` (port 3000) before a visual wave. Workers take screenshots with `npx tsx scripts/shot.ts "<url>" --size=390x844 --click=<testid> --wait=<ms> --shot=<name>` and read the PNG back from `.local-shots/review/`. Dev-only review pages: `/dev/cards?occasion=…&mood=…`, `/dev/rituals`, `/dev/spirit`, `/dev/hand?at=<ms>`, `/dev/scare`, `/dev/art`. Stop the dev server before long Playwright runs (the machine gets overloaded and WebKit tests turn flaky).
+- **Review loop:** after a visual wave run the read-only `ui-costume-reviewer` agent (`.kiro/agents/ui-costume-reviewer.md`, it can run `npm run review:tour` or targeted shots) and turn its findings into the next fix wave. Before release run `qa-release-reviewer`.
+- **Skills:** load `skill::ui-ux-pro-max` (search with `python .kiro/skills/ui-ux-pro-max/scripts/search.py "<terms>" --domain style`) and `skill::frontend-design` for visual work; workers get told to load them.
+- **Commits:** commit after each wave with `git add -A -- . ':!docs/evidence/baseline-e2e-chromium-desktop.txt'` and a clear message. If a teammate has uncommitted edits in the same file, stage only your hunks (`git apply --cached` a patch of your hunks).
+- **Tell the user before long runs**, and remind them that sending a message cancels running sub-agents.
+- Windows PowerShell: chain with `;`, quote URLs that contain `&`.
+
+The rest of this file is the history of the earlier sprints.
+
+---
+
+# Rituals sprint (history)
 
 Read this first when you continue the work on another machine or in a new Kiro session. It explains the goal, what is done, how the work is split between agents, and what comes next.
 
