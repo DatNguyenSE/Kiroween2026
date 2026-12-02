@@ -837,6 +837,26 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         </div>
       )}
 
+      {/* Box flow, Wish: the open box and its surprise stay softly behind the final card (50). */}
+      {BOX_FLOW && scene === "final" && card.mood === "wish" && (
+        <div className="box-backdrop" aria-hidden="true">
+          <GiftBox
+            backdrop
+            stage="open"
+            theme={card.theme}
+            mood="wish"
+            misses={0}
+            recipientName=""
+            senderName={null}
+            cardText=""
+            ghostText=""
+            reduced={reduced}
+            sfx={() => {}}
+            onOpenRequest={() => {}}
+            onOpened={() => {}}
+          />
+        </div>
+      )}
       {scene === "final" && (
         // Focus lands here at the end so screen readers start at the message. It is not a control, so no ring;
         // the onward action keeps its own focus indicator.

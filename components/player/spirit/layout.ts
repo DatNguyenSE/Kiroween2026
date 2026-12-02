@@ -143,9 +143,9 @@ function buildLid(h: number): BoardLayout {
   const slotH = 116;
   const slotY = h - 44 - slotH / 2 - extra * 0.02;
   const goodbyeY = slotY - slotH / 2 - 44;
-  const digits = extra >= 140;
+  // No numeral row on the lid: at lid sizes it was too small to read, and the letters get the room.
   const firstTop = rowY + 90;
-  const lastTop = goodbyeY - (digits ? 200 : 104);
+  const lastTop = goodbyeY - 104;
   const gap = Math.min(190, (lastTop - firstTop) / 3);
   const tops = [0, 1, 2, 3].map((i) => firstTop + i * gap);
   const layout: BoardLayout = {
@@ -153,7 +153,7 @@ function buildLid(h: number): BoardLayout {
     w: 1000,
     h,
     letters: [...arc("ABCDEFG", tops[0], 1700, 366), ...arc("HIJKLMN", tops[1], 1700, 366), ...arc("OPQRST", tops[2], 1700, 310), ...arc("UVWXYZ", tops[3], 1700, 310)],
-    digits: digits ? row("1234567890", goodbyeY - 78, 210, 790) : [],
+    digits: [],
     letterSize: Math.min(104, 84 + extra * 0.06),
     digitSize: 40,
     wordSize: 54,
@@ -163,7 +163,8 @@ function buildLid(h: number): BoardLayout {
     moon: { x: 890, y: rowY, r: 44 },
     goodbye: { x: 500, y: goodbyeY },
     clue: { top: clueTop, height: clueH },
-    start: { x: 500, y: (tops[1] + tops[2]) / 2 + 20 },
+    // The planchette waits over GOODBYE, as on a board put away after the last session.
+    start: { x: 500, y: goodbyeY },
     selectR: 58,
     planchetteW: 214,
     // Not drawn on the lid; kept so the shared candle-lean math has numbers.

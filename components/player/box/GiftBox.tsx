@@ -46,6 +46,11 @@ export interface GiftBoxProps {
   onOpened: () => void;
   /** Rendered inside the lid's engraved wood panel at stage "board". */
   board?: ReactNode;
+  /**
+   * The open box as a still backdrop behind the Wish final card: the lid lifted, the light and the surprise,
+   * with no card, no button, no sounds and no timers. Hidden from assistive technology. Use with `stage="open"`.
+   */
+  backdrop?: boolean;
 }
 
 const PHOTO = "/photo/box";
@@ -104,6 +109,9 @@ function CardText({ text, ghost, misses }: { text: string; ghost: string; misses
   const ghostWords = ghost.split(/\s+/).filter(Boolean);
   const parts = splitWords(text);
   const words = parts.filter((p) => p.i >= 0).length;
+  // A short card (5 words or fewer) is taken over whole at the second miss: half of a few words would cut the
+  // Ghost_Text mid-sentence and often drop the recipient's name.
+  if (misses >= 2 && ghostWords.length && words <= 5) return <span className="gbx-ghost">{ghost}</span>;
   // At the second miss the second half of the card is overwritten by the Ghost_Text, read in order.
   const half = Math.ceil(words / 2);
   return (
@@ -244,6 +252,7 @@ export function GiftBox({
   onOpenRequest,
   onOpened,
   board,
+  backdrop = false,
 }: GiftBoxProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const openedRef = useRef(onOpened);
@@ -279,6 +288,9 @@ export function GiftBox({
       // The lid is 3% wider than the box; on portrait screens it turns 90 degrees, so its width meets the height.
       el.style.setProperty("--zoom", ((portrait ? fh : fw) / (w * 1.03)).toFixed(3));
       el.dataset.orient = portrait ? "portrait" : "landscape";
+      // Short phone stages (360 x 740, the judge demo at 390 x 844): the box sits higher, so the card on top
+      // stays clear of "Open the box" and the card tag at the foot of the lid stays on the stage.
+      el.dataset.fit = portrait && ch < 700 ? "short" : "tall";
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -289,7 +301,7 @@ export function GiftBox({
   // Wish: the lid lifts, the surprise, then onOpened. One timer across `opening` and `open`.
   const isOpen = mood === "wish" && (stage === "opening" || stage === "open");
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || backdrop) return;
     sfxRef.current("lidlift");
     const t1 = setTimeout(() => sfxRef.current(theme === "congrats" ? "pop" : "chime"), 650);
     const t2 = setTimeout(() => openedRef.current(), BOX.wishSurpriseMs);
@@ -297,7 +309,7 @@ export function GiftBox({
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [isOpen, theme]);
+  }, [isOpen, theme, backdrop]);
 
   // Dread: the lid will not lift. A latch clicks, something heavy shifts inside, the view moves onto the lid.
   useEffect(() => {
@@ -337,21 +349,29 @@ export function GiftBox({
   return (
     <div
       ref={rootRef}
-      className={`gbx gbx-${theme}${reduced ? " is-reduced" : ""}`}
-      data-testid="gift-box"
+      className={`gbx gbx-${theme}${reduced ? " is-reduced" : ""}${backdrop ? " is-backdrop" : ""}`}
+      data-testid={backdrop ? "gift-box-backdrop" : "gift-box"}
+      aria-hidden={backdrop || undefined}
       data-stage={stage}
       data-theme={theme}
       data-misses={misses}
       // The shake keyframes alternate between two names, so every new miss restarts the animation.
       data-shake={misses > 0 && misses < 3 ? (misses % 2 ? "a" : "b") : undefined}
     >
-      <p className="gbx-kicker">A personal greeting from Wish &amp; Dread</p>
+      {!backdrop && <p className="gbx-kicker">A personal greeting from Wish &amp; Dread</p>}
 
       {/* The box in three-quarter view. */}
       <div className="gbx-view" aria-hidden="true">
         <span className="gbx-shadow" />
         <span className="gbx-light" />
         <div className="gbx-box">
+          {/* The inside: four walls and a floor, seen through the mouth once the lid lifts. Each faces inward,
+              so only the far walls draw; the outer faces and the lid hide them while the box is closed. */}
+          <span className="gbx-face gbx-in gbx-in-back" />
+          <span className="gbx-face gbx-in gbx-in-front" />
+          <span className="gbx-face gbx-in gbx-in-left" />
+          <span className="gbx-face gbx-in gbx-in-right" />
+          <span className="gbx-face gbx-floor" />
           <span className="gbx-face gbx-mouth" />
           <span className="gbx-face gbx-back" style={{ backgroundImage: `url(${PHOTO}/side-${theme}.webp)` }} />
           <span className="gbx-face gbx-left" style={{ backgroundImage: `url(${PHOTO}/side-${theme}.webp)` }} />
@@ -370,7 +390,14 @@ export function GiftBox({
             <span className="gbx-face gbx-lid-front" style={{ backgroundImage: `url(${PHOTO}/side-${theme}.webp)` }}>
               <span className="gbx-band" style={{ backgroundImage: `url(${PHOTO}/band-${theme}.webp)` }} />
             </span>
-            <span className="gbx-face gbx-lid-top" style={{ backgroundImage: `url(${PHOTO}/lid-${theme}.webp)` }} />
+            <span className="gbx-face gbx-lid-top" style={{ backgroundImage: `url(${PHOTO}/lid-${theme}.webp)` }}>
+              {/* A small brass clasp on the ribbon knot. The same markup in both moods; it only shows (and
+                  snaps shut) when a Dread lid refuses to lift. */}
+              <span className="gbx-clasp">
+                <span className="gbx-clasp-shackle" />
+                <span className="gbx-clasp-body" />
+              </span>
+            </span>
           </div>
         </div>
       </div>
@@ -394,16 +421,18 @@ export function GiftBox({
         </div>
       )}
 
-      <div className="gbx-card" data-testid="box-card">
-        <span className="gbx-card-paper" aria-hidden="true" style={{ backgroundImage: `url(${PHOTO}/card.webp)` }} />
-        <div className="gbx-card-to">For {name}</div>
-        <p className="gbx-card-text">
-          <CardText text={cardText} ghost={ghostText} misses={flat ? misses : 0} />
-        </p>
-        <div className="gbx-card-from">{from}</div>
-      </div>
+      {!backdrop && (
+        <div className="gbx-card" data-testid="box-card">
+          <span className="gbx-card-paper" aria-hidden="true" style={{ backgroundImage: `url(${PHOTO}/card.webp)` }} />
+          <div className="gbx-card-to">For {name}</div>
+          <p className="gbx-card-text">
+            <CardText text={cardText} ghost={ghostText} misses={flat ? misses : 0} />
+          </p>
+          <div className="gbx-card-from">{from}</div>
+        </div>
+      )}
 
-      {stage === "closed" && (
+      {stage === "closed" && !backdrop && (
         <div className="gbx-actions">
           <button type="button" className="btn btn-primary gbx-open" onClick={onOpenRequest} autoFocus data-testid="open-box">
             Open the box
