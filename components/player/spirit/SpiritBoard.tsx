@@ -54,7 +54,7 @@
  * Flashing: the candle flare is one soft swell per selection, at most one every 400 ms (under 3 per second).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { SPIRIT } from "@/lib/config";
+import { SPIDER, SPIRIT } from "@/lib/config";
 import { BoardFace } from "./BoardFace";
 import { candleOverhang, glyphOf, letterAt, lidLayout, pickLayout, wrongNear, type BoardLayout, type Spot } from "./layout";
 import "@fontsource/im-fell-english/400-italic.css";
@@ -219,6 +219,8 @@ export function SpiritBoard({
     mode: "rest" as Mode,
     grab: { x: 0, y: 0 },
     pointer: -1,
+    /** Where the current press started, in client pixels; `moved` once it passed the click slop. */
+    down: { x: 0, y: 0, moved: false },
     drift: null as Drift | null,
     awake: false,
     dwell: { ch: "", ms: 0 },
@@ -708,6 +710,7 @@ export function SpiritBoard({
     }
     const p = toBoard(e);
     s.pointer = e.pointerId;
+    s.down = { x: e.clientX, y: e.clientY, moved: false };
     s.grab = { x: p.x - s.pos.x, y: p.y - s.pos.y };
     s.target = { ...s.pos };
     s.mode = "drag";
@@ -718,6 +721,7 @@ export function SpiritBoard({
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = sim.current;
     if (s.mode !== "drag" || e.pointerId !== s.pointer) return;
+    if (!s.down.moved && Math.hypot(e.clientX - s.down.x, e.clientY - s.down.y) >= SPIDER.clickSlopPx) s.down.moved = true;
     const p = toBoard(e);
     const lay = layoutRef.current;
     s.target = {
@@ -734,6 +738,22 @@ export function SpiritBoard({
     s.mode = "rest";
     // Momentum carries it a little, then friction stops it.
     s.target = { x: s.pos.x + s.vel.x * 4, y: s.pos.y + s.vel.y * 4 };
+    // A short tap (not a drag) chooses a letter, so a letter under the planchette stays reachable on touch.
+    if (e.type !== "pointerup" || s.down.moved || Math.hypot(e.clientX - s.down.x, e.clientY - s.down.y) >= SPIDER.clickSlopPx) return;
+    s.target = { ...s.pos };
+    const lay = layoutRef.current;
+    const p = toBoard(e);
+    const onEye = Math.hypot(p.x - s.pos.x, p.y - s.pos.y) <= lay.planchetteW * 0.2;
+    const eye = letterAt(lay, s.pos.x, s.pos.y);
+    let ch = onEye ? eye?.ch : undefined;
+    if (!ch && typeof document.elementsFromPoint === "function") {
+      const hit = document
+        .elementsFromPoint(e.clientX, e.clientY)
+        .find((el): el is HTMLElement => el instanceof HTMLElement && el.classList.contains("spirit-letter") && boardRef.current?.contains(el) === true);
+      ch = hit?.dataset.testid?.replace("spirit-letter-", "");
+    }
+    ch ??= eye?.ch;
+    if (ch) select(ch, "tap");
   };
 
   const onType = (raw: string) => {
