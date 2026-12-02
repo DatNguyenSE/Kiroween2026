@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createBoneMaterial, createNailMaterial, createThreadMaterial, createWoundMaterial } from "./materials";
+import { createBoneMaterial, createNailMaterial, createWoundMaterial } from "./materials";
 
 /**
  * Procedural finger animation for the WebXR generic hand. That model stores every joint as a direct
@@ -7,7 +7,12 @@ import { createBoneMaterial, createNailMaterial, createThreadMaterial, createWou
  * here with forward kinematics: each joint rotates every segment after it.
  *
  * Bind space of the model: fingers point to -y, the wrist cut is the top (+y), the palm faces -x.
+ *
+ * The fingers are made uncanny here: every phalanx is LONG times longer than the model's and the
+ * finger bones are scaled THIN across, so the skin follows (gaunt, a little too long).
  */
+const LONG = 1.22;
+const THIN = 0.74;
 export const PALM_N = new THREE.Vector3(-1, 0, 0);
 
 const CHAINS: Record<FingerName, string[]> = {
@@ -39,6 +44,9 @@ export interface HandRig {
   tips: THREE.Object3D[];
   topY: number;
   palmCenter: THREE.Vector3;
+  /** Bind-pose fingertip and knuckle positions, for the skin shader. */
+  tipRest: THREE.Vector3[];
+  jointRest: THREE.Vector3[];
   apply(pose: HandPose): void;
 }
 
@@ -88,7 +96,9 @@ export function buildRig(root: THREE.Object3D, mesh: THREE.SkinnedMesh): HandRig
       c.bones[0].position.copy(c.restP[0]);
       c.bones[0].quaternion.copy(c.restQ[0]);
       for (let i = 1; i < n; i++) {
-        _v.subVectors(c.restP[i], c.restP[i - 1]).applyQuaternion(_a);
+        _v.subVectors(c.restP[i], c.restP[i - 1]);
+        if (i >= 2) _v.multiplyScalar(LONG);
+        _v.applyQuaternion(_a);
         const at = prev.clone().add(_v);
         cur.push(at);
         prev = at;
@@ -109,59 +119,97 @@ export function buildRig(root: THREE.Object3D, mesh: THREE.SkinnedMesh): HandRig
       }
     }
   };
-  return { chains, tips: FINGERS.map((f) => chains[f].bones[chains[f].bones.length - 1]), topY, palmCenter, apply };
+  // Thin every phalanx across its own length axis (the skin bound to it gets gaunt).
+  for (const f of FINGERS) {
+    const c = chains[f];
+    for (let i = 1; i < c.bones.length - 1; i++) {
+      const d = _d.subVectors(c.restP[i + 1], c.restP[i]).applyQuaternion(c.restQ[i].clone().invert());
+      const ax = Math.abs(d.x) > Math.abs(d.y) ? (Math.abs(d.x) > Math.abs(d.z) ? 0 : 2) : Math.abs(d.y) > Math.abs(d.z) ? 1 : 2;
+      const sc = [THIN, THIN, THIN];
+      sc[ax] = LONG;
+      c.bones[i].scale.set(sc[0], sc[1], sc[2]);
+    }
+  }
+  const tipRest = FINGERS.map((f) => chains[f].restP[chains[f].restP.length - 1].clone());
+  const jointRest = FINGERS.flatMap((f) => chains[f].restP.slice(1, -1).map((p) => p.clone()));
+  return { chains, tips: FINGERS.map((f) => chains[f].bones[chains[f].bones.length - 1]), topY, palmCenter, tipRest, jointRest, apply };
 }
 
 // ---------------------------------------------------------------- attachments
-
 const NAILS: Record<FingerName, { len: number; broken: number }> = {
-  thumb: { len: 0.018, broken: 0.7 },
-  index: { len: 0.03, broken: 0.15 },
-  middle: { len: 0.012, broken: 1 },
-  ring: { len: 0.032, broken: 0.35 },
-  pinky: { len: 0.024, broken: 0.6 },
+  thumb: { len: 0.02, broken: 0.7 },
+  index: { len: 0.034, broken: 0.2 },
+  middle: { len: 0.014, broken: 1 },
+  ring: { len: 0.036, broken: 0.4 },
+  pinky: { len: 0.026, broken: 0.65 },
 };
-
-/** A long claw-like nail with a jagged broken tip, built along +y, normal +z. */
+const rand = (seed: number, k: number) => {
+  const x = Math.sin(seed * 91.7 + k * 13.3) * 43758.5;
+  return x - Math.floor(x);
+};
+/** A long thick nail with a jagged broken tip, built along +y, normal +z, yellow horn at the bed to black at the tip. */
 function nailGeometry(width: number, length: number, broken: number, seed: number) {
   const s = new THREE.Shape();
   const w = width / 2;
-  const rnd = (k: number) => {
-    const x = Math.sin(seed * 91.7 + k * 13.3) * 43758.5;
-    return x - Math.floor(x);
-  };
+  const rnd = (k: number) => rand(seed, k);
   s.moveTo(-w, 0);
-  s.quadraticCurveTo(-w * 1.0, length * 0.45, -w * 0.22, length * (0.92 - broken * 0.2));
+  s.quadraticCurveTo(-w * 1.02, length * 0.5, -w * 0.3, length * (0.92 - broken * 0.2));
   // Jagged break across the tip.
-  const steps = 5;
+  const steps = 6;
   for (let i = 1; i < steps; i++) {
-    const x = -w * 0.22 + (w * 0.44 * i) / steps;
-    s.lineTo(x, length * (0.84 + rnd(i) * 0.16 - broken * 0.2 * rnd(i + 7)));
+    const x = -w * 0.3 + (w * 0.6 * i) / steps;
+    s.lineTo(x, length * (0.8 + rnd(i) * 0.2 - broken * 0.25 * rnd(i + 7)));
   }
-  s.lineTo(w * 0.22, length * (0.9 - broken * 0.25));
-  s.quadraticCurveTo(w * 1.0, length * 0.45, w, 0);
+  s.lineTo(w * 0.3, length * (0.88 - broken * 0.3));
+  s.quadraticCurveTo(w * 1.02, length * 0.5, w, 0);
   s.lineTo(-w, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.0012, bevelEnabled: true, bevelThickness: 0.0004, bevelSize: 0.0004, bevelSegments: 1, curveSegments: 6 });
-  // Curl the nail down over the fingertip like a claw, and arch it across.
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.0016, bevelEnabled: true, bevelThickness: 0.0005, bevelSize: 0.0004, bevelSegments: 1, curveSegments: 6 });
   const p = g.getAttribute("position") as THREE.BufferAttribute;
+  const col = new Float32Array(p.count * 3);
+  const yellow = new THREE.Color("#6b5a24");
+  const brown = new THREE.Color("#2a1d0c");
+  const black = new THREE.Color("#080605");
+  const c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
     const t = Math.max(0, y / length);
-    // A lengthwise crack (a sunken groove off-center) and a lifted, uneven surface.
+    // A lengthwise crack, ridges along the nail and an uneven lifted surface.
     const crackX = (rnd(11) - 0.5) * w * 0.8 + t * w * 0.25 * (rnd(12) - 0.5);
-    const crack = t > 0.3 ? Math.exp(-((x - crackX) * (x - crackX)) / (w * w * 0.006)) * 0.0007 : 0;
-    const lumpy = (Math.sin(x * 900 + seed) * Math.sin(y * 700 + seed * 3)) * 0.00025;
-    p.setZ(i, z - t * t * length * 0.4 - (x * x) / (w * w) * 0.0016 - crack + lumpy);
+    const crack = t > 0.25 ? Math.exp(-((x - crackX) * (x - crackX)) / (w * w * 0.006)) * 0.0008 : 0;
+    const ridge = Math.sin((x / w) * 14 + seed) * 0.00012;
+    const lumpy = Math.sin(x * 900 + seed) * Math.sin(y * 700 + seed * 3) * 0.0003;
+    p.setZ(i, z - t * t * length * 0.45 - ((x * x) / (w * w)) * 0.0018 - crack + ridge + lumpy);
+    const n = 0.75 + 0.5 * rand(seed + i * 0.37, 3);
+    c.copy(yellow).lerp(brown, Math.min(1, t * 1.6)).lerp(black, Math.max(0, t * 1.4 - 0.4)).multiplyScalar(n);
+    if (crack > 0.0003) c.multiplyScalar(0.25);
+    col.set([c.r, c.g, c.b], i * 3);
   }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   return g;
 }
-
+/** Per-vertex wet meat colours: near-black clots, dark maroon, a few fresher red fibres. */
+function paintMeat(g: THREE.BufferGeometry, seed: number, fat = 0) {
+  const p = g.getAttribute("position") as THREE.BufferAttribute;
+  const col = new Float32Array(p.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const r = rand(seed + p.getX(i) * 300 + p.getZ(i) * 170, i % 7);
+    if (r < 0.45) c.setRGB(0.012, 0.002, 0.002);
+    else if (r < 0.88) c.setRGB(0.035 + r * 0.02, 0.004, 0.004);
+    else c.setRGB(0.09, 0.008, 0.007);
+    if (fat > 0 && rand(seed, i) < fat) c.setRGB(0.14, 0.11, 0.07);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
 /**
- * Black broken nails on the distal bones, crude X stitches around the wrist, and a ragged wet stump
- * with a bone end at the cut. Everything is parented so it follows the procedural pose.
+ * Long yellow-black broken nails on the distal bones, and a ragged torn stump at the wrist cut: a
+ * jagged ring of torn skin and meat, a lumpy wet core, two pale bone ends and a few torn tendons.
+ * No stitches and no neat cap. Everything is parented so it follows the procedural pose.
  */
 export function attachHorror(rig: HandRig, mesh: THREE.SkinnedMesh, armature: THREE.Object3D) {
   const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
@@ -191,19 +239,17 @@ export function attachHorror(rig: HandRig, mesh: THREE.SkinnedMesh, armature: TH
       side = Math.max(side, Math.abs(radial.dot(across)));
     }
     const { len, broken } = NAILS[f];
-    // Short, uneven, cracked nails (about 0.6 of the old claw length), not costume talons.
-    const geo = nailGeometry(side * 1.2, (segLen * 0.75 + len + 0.01) * 0.6, broken, fi + 1);
+    const geo = nailGeometry(side * 1.25, (segLen * 0.75 + len + 0.01) * 0.85, broken, fi + 1);
     const nail = new THREE.Mesh(geo, nailMat);
     nail.castShadow = true;
     const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, dorsal), dir, dorsal);
     const q = new THREE.Quaternion().setFromRotationMatrix(basis);
-    const center = pd.clone().addScaledVector(dir, segLen * 0.25).addScaledVector(dorsal, up * 0.95 + 0.0004);
+    const center = pd.clone().addScaledVector(dir, segLen * 0.2).addScaledVector(dorsal, up * 0.95 + 0.0004);
     const inv = c.restQ[n - 2].clone().invert();
     nail.position.copy(center.sub(pd).applyQuaternion(inv));
     nail.quaternion.copy(inv.multiply(q));
     c.bones[n - 2].add(nail);
   });
-
   // Wrist cross-section near the cut, measured from the mesh.
   const top = rig.topY;
   let cx = 0;
@@ -226,88 +272,74 @@ export function attachHorror(rig: HandRig, mesh: THREE.SkinnedMesh, armature: TH
   }
   rx = Math.max(rx, 0.012);
   rz = Math.max(rz, 0.02);
-
   const stump = new THREE.Group();
-  stump.position.set(cx, top - 0.003, cz);
+  stump.position.set(cx, top - 0.004, cz);
   armature.add(stump);
   const wound = createWoundMaterial();
-  // Ragged meat cap.
-  const cap = new THREE.Shape();
-  const N = 28;
-  for (let i = 0; i <= N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    const j = 0.9 + Math.sin(i * 7.3) * 0.06 + Math.sin(i * 3.1 + 1) * 0.05;
-    const x = Math.cos(a) * rx * j;
-    const y = Math.sin(a) * rz * j;
-    if (i === 0) cap.moveTo(x, y);
-    else cap.lineTo(x, y);
+  // Torn ring: an open tube whose top edge is ripped to uneven heights and flares outward.
+  const ringGeo = new THREE.CylinderGeometry(1, 1, 1, 30, 3, true);
+  {
+    const p = ringGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i));
+      const h = p.getY(i) + 0.5; // 0 at the bottom, 1 at the top
+      const k = Math.round(((a + Math.PI) / (Math.PI * 2)) * 30);
+      const tear = h * (0.004 + rand(k, 2) * 0.011 + (k % 4 === 0 ? 0.008 : 0));
+      const flare = 1 + h * (0.06 + rand(k, 5) * 0.16);
+      p.setXYZ(i, Math.cos(a) * rx * flare, -0.006 + h * 0.004 + tear, Math.sin(a) * rz * flare);
+    }
+    ringGeo.computeVertexNormals();
+    paintMeat(ringGeo, 3);
   }
-  const capGeo = new THREE.ExtrudeGeometry(cap, { depth: 0.002, bevelEnabled: true, bevelSize: 0.001, bevelThickness: 0.002, bevelSegments: 2 });
-  const capMesh = new THREE.Mesh(capGeo, wound);
-  capMesh.rotation.x = -Math.PI / 2;
-  capMesh.castShadow = true;
-  stump.add(capMesh);
-  // Torn skin flaps hanging over the cut.
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + Math.sin(i * 2.7) * 0.3;
-    const flap = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.012 + (i % 3) * 0.004, 3), wound);
-    flap.position.set(Math.cos(a) * rx * 1.02, 0.005, Math.sin(a) * rz * 1.02);
-    flap.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
-    stump.add(flap);
+  const ring = new THREE.Mesh(ringGeo, wound);
+  ring.castShadow = true;
+  stump.add(ring);
+  // Lumpy wet core of meat filling the cut.
+  const coreGeo = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  {
+    const p = coreGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const bump = 0.55 + rand(Math.round(x * 40) * 7 + Math.round(z * 40), 1) * 0.9;
+      p.setXYZ(i, x * rx * 0.98, y * 0.006 * bump, z * rz * 0.98);
+    }
+    coreGeo.computeVertexNormals();
+    paintMeat(coreGeo, 9, 0.08);
   }
-  // The bone ends (radius and ulna): small, stained, sunk in the meat and half hidden by torn flesh.
+  const core = new THREE.Mesh(coreGeo, wound);
+  core.position.y = -0.002;
+  stump.add(core);
+  // The bone ends (radius and ulna): pale stubs that stick out of the meat with a broken, slanted end.
   const boneMat = createBoneMaterial();
   [
-    [rx * 0.1, rz * 0.35, 0.003],
-    [-rx * 0.15, -rz * 0.4, 0.0026],
-  ].forEach(([bx, bz, r], k) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 1.1, 0.008, 7), boneMat);
-    b.position.set(bx, 0.0025, bz);
-    b.rotation.set(0.25 * (k ? -1 : 1), 0, 0.2);
+    [rx * 0.15, rz * 0.38, 0.0034, 0.014],
+    [-rx * 0.2, -rz * 0.42, 0.0029, 0.009],
+  ].forEach(([bx, bz, r, h], k) => {
+    const g = new THREE.CylinderGeometry(r * 0.9, r * 1.1, h, 9, 1, false);
+    const p = g.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) + p.getX(i) * 0.9 + (rand(k + 4, i) - 0.5) * 0.002);
+    g.computeVertexNormals();
+    const b = new THREE.Mesh(g, boneMat);
+    b.position.set(bx, h * 0.35, bz);
+    b.rotation.set(0.2 * (k ? -1 : 1), 0, 0.15);
+    b.castShadow = true;
     stump.add(b);
-    // Ragged meat lumps around and over the bone end.
-    for (let j = 0; j < 4; j++) {
-      const a = j * 1.7 + k;
-      const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.9 + (j % 2) * 0.4), 0), wound);
-      lump.position.set(bx + Math.cos(a) * r * 1.1, 0.005 + (j % 2) * 0.0015, bz + Math.sin(a) * r * 1.1);
-      lump.scale.set(1, 0.6, 1);
-      stump.add(lump);
-    }
   });
-  // More torn flaps across the cut so no clean disc reads as an eye.
-  for (let i = 0; i < 7; i++) {
-    const a = i * 0.9 + 0.4;
-    const flap = new THREE.Mesh(new THREE.ConeGeometry(0.0035, 0.009, 3), wound);
-    flap.position.set(Math.cos(a) * rx * 0.5, 0.006, Math.sin(a) * rz * 0.5);
-    flap.rotation.set(Math.sin(a * 3) * 1.2, a, Math.cos(a * 2) * 1.2);
-    stump.add(flap);
+  // A few torn tendons and veins hanging out.
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.37 + 0.3;
+    const len = 0.008 + rand(i, 9) * 0.012;
+    const g = paintMeat(new THREE.CylinderGeometry(0.0007, 0.0012, len, 5), 20 + i, i % 2 ? 0.5 : 0);
+    g.translate(0, len / 2, 0);
+    const t = new THREE.Mesh(g, wound);
+    t.position.set(Math.cos(a) * rx * 0.55, 0, Math.sin(a) * rz * 0.55);
+    t.rotation.set(Math.sin(a * 2) * 0.9, 0, Math.cos(a * 3) * 0.9);
+    stump.add(t);
   }
-  // Crude X stitches across a seam just below the cut.
-  const thread = createThreadMaterial();
-  const stitchGeo = new THREE.CylinderGeometry(0.00055, 0.00055, 0.013, 4);
-  const seamY = -0.011;
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * Math.PI * 2 + 0.2;
-    const px = Math.cos(a) * rx * 1.08;
-    const pz = Math.sin(a) * rz * 1.06;
-    const tangent = new THREE.Vector3(-Math.sin(a) * rx, 0, Math.cos(a) * rz).normalize();
-    for (const tilt of [0.75, -0.75]) {
-      const st = new THREE.Mesh(stitchGeo, thread);
-      st.position.set(px, seamY, pz);
-      const axis = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize(), tilt + Math.sin(i * 5.1) * 0.25);
-      st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
-      stump.add(st);
-    }
-  }
-  // Puckered dark seam line.
-  const seam = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 4, 40), wound);
-  seam.scale.set(rx * 1.05, rz * 1.04, rx * 1.05);
-  seam.rotation.x = Math.PI / 2;
-  seam.position.y = seamY;
-  stump.add(seam);
   return { stump };
 }
-
 /** Rest pose, helpers to blend poses. */
 export function pose(flex: [number, number, number], spread = 0): FingerPose {
   return { flex, spread };

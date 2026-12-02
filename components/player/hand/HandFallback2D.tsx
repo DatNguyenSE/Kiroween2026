@@ -29,7 +29,7 @@ export function HandFallback2D({ clock, speed, reduced }: { clock: MutableRefObj
       let squash = 1;
       let curl = 0;
       if (T < HAND_MS.emergeEnd) {
-        const f = smooth((T - 450) / 250);
+        const f = smooth((T - (HAND_MS.emergeEnd - 250)) / 230);
         y = -18 + f * 8;
         sc = 0.24;
         rot = 180 - f * 180 + jitter(s * 20, 1) * 6;
