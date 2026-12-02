@@ -12,6 +12,7 @@ import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE } from "./defaults";
 import { timedDurationMs } from "./duration";
 import { isWellFormedToken, newCardToken, sha256 } from "./token";
 import { OCCASIONS, parseMood, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
+import { spiritDefaults } from "./spirit";
 import { parsePublishInput, type SlotInput } from "./validate";
 
 interface ResolvedSlot {
@@ -96,6 +97,8 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
   const expiryAt = new Date(publishedAt.getTime() + LIMITS.cardLifetimeMs);
   const token = newCardToken();
   const gain = scare ? scareGainDb(greeting, scare) : 0;
+  // Dread cards always store a challenge; anonymous cards never fall back to a sender name (45, 19.4).
+  const spirit = input.mood === "dread" ? spiritDefaults(input.anonymous ? "" : input.senderName, input.spiritWord, input.spiritClue) : null;
 
   const result = await db.transaction(async (tx) => {
     const [row] = await tx
@@ -111,6 +114,8 @@ export async function publishCard(body: unknown, client: string): Promise<{ toke
         senderDisplayName: input.anonymous ? null : input.senderName,
         isAnonymous: input.anonymous,
         mood: input.mood,
+        spiritWord: spirit?.word ?? null,
+        spiritClue: spirit?.clue ?? null,
         greetingSlot: greeting.choice,
         scareSlot: scare?.choice ?? null,
         overlayTextStyle: input.overlayStyle,
@@ -210,5 +215,7 @@ export async function toPlayable(card: CardRow): Promise<PlayableCard> {
     greeting: await clipFor(card.token, "greeting", card.greetingSlot, g, kind),
     scare: mood === "wish" ? null : await clipFor(card.token, "scare", card.scareSlot, slotTemplate(card.scareSlot, occasion, mood), kind),
     scareGainDb: card.scareGainDb ?? 0,
+    // Rows from before the spirit board get the default rule, so every Dread card has a board (45).
+    spirit: mood === "wish" ? null : spiritDefaults(card.isAnonymous ? "" : card.senderDisplayName, card.spiritWord, card.spiritClue),
   };
 }

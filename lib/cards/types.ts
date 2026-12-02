@@ -85,4 +85,6 @@ export interface PlayableCard {
   scare: PlayableClip | null;
   /** Gain in dB (<= 0) the player applies to the jumpscare. */
   scareGainDb: number;
+  /** The spirit board challenge (45): word is 3 to 12 letters A to Z. Null for Wish cards. */
+  spirit: { word: string; clue: string } | null;
 }

@@ -1,0 +1,80 @@
+/**
+ * Hand_Scare timeline (rituals contract, "Horror direction for the Hand_Scare"). Pure, no DOM.
+ * Times are milliseconds at speed 1; `speed` 1.4 (after "Try again") divides every time.
+ *
+ *   0    to 700   emerge  fingers twitch inside the torn envelope, the hand flips out
+ *   700  to 1700  crawl   spider gait toward the lens, camera head-bob
+ *   1700 to 1850  freeze  the hand rears up and holds still (reported as phase "leap")
+ *   1850 to 2150  leap    straight at the lens, motion blur, palm fills the screen
+ *   2150          impact  onImpact; the palm stays squashed on the glass
+ *   2550          done    onDone
+ *
+ * Wave B may move these numbers into `lib/config.ts` (owned by the Spec and server agent).
+ */
+export const HAND_MS = {
+  emergeEnd: 700,
+  crawlEnd: 1700,
+  freezeEnd: 1850,
+  leapEnd: 2150,
+  holdMs: 400,
+  /** Reduced motion: the still hand fades in over this time, then the impact. */
+  reducedFadeMs: 700,
+  /** Longest wait for the 3D scene to load and compile before the 2D fallback takes over. */
+  readyTimeoutMs: 3000,
+} as const;
+
+export type HandPhase = "emerge" | "crawl" | "leap" | "impact";
+export type HandKind = "wrong" | "tooEasy";
+
+export interface HandTimes {
+  emergeEnd: number;
+  crawlEnd: number;
+  freezeEnd: number;
+  leapEnd: number;
+  done: number;
+}
+
+export function handTimes(speed: number, reduced = false): HandTimes {
+  const s = speed > 0 ? speed : 1;
+  if (reduced) {
+    const impact = HAND_MS.reducedFadeMs / s;
+    return { emergeEnd: impact, crawlEnd: impact, freezeEnd: impact, leapEnd: impact, done: impact + HAND_MS.holdMs / s };
+  }
+  return {
+    emergeEnd: HAND_MS.emergeEnd / s,
+    crawlEnd: HAND_MS.crawlEnd / s,
+    freezeEnd: HAND_MS.freezeEnd / s,
+    leapEnd: HAND_MS.leapEnd / s,
+    done: (HAND_MS.leapEnd + HAND_MS.holdMs) / s,
+  };
+}
+
+/** Phase at `ms` real milliseconds after the start. */
+export function phaseAt(ms: number, t: HandTimes): HandPhase {
+  if (ms < t.emergeEnd) return "emerge";
+  if (ms < t.crawlEnd) return "crawl";
+  if (ms < t.leapEnd) return "leap";
+  return "impact";
+}
+
+/** Timeline position in speed-1 milliseconds, so the animation code uses one set of numbers. */
+export function normalizedMs(ms: number, speed: number): number {
+  return ms * (speed > 0 ? speed : 1);
+}
+
+export const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+export const smooth = (x: number) => {
+  const c = clamp01(x);
+  return c * c * (3 - 2 * c);
+};
+/** Deterministic noise in [-1, 1] for twitching (value noise over time). */
+export function jitter(t: number, seed: number): number {
+  const h = (n: number) => {
+    const s = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
+    return (s - Math.floor(s)) * 2 - 1;
+  };
+  const i = Math.floor(t);
+  const f = t - i;
+  const u = f * f * (3 - 2 * f);
+  return h(i) * (1 - u) + h(i + 1) * u;
+}

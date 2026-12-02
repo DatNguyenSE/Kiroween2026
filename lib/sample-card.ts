@@ -1,6 +1,7 @@
 import { scareGainDb } from "./audio-rules";
 import { AUTO_STYLES, CARD_AUTO_OVERLAY, suggestText } from "./cards/defaults";
 import type { Mood, OccasionId, PlayableCard, TextStyle } from "./cards/types";
+import { spiritDefaults } from "./cards/spirit";
 import { templateFor, themeOf } from "./templates";
 
 /**
@@ -22,6 +23,8 @@ export function sampleCard(
     finalMessage: text.finalMessage ?? words.final,
     senderName: text.senderName,
     finalStyle: text.finalStyle ?? AUTO_STYLES[mood].final,
+    // Dread samples get the default challenge from the sender name (45).
+    spirit: mood === "dread" ? spiritDefaults(text.senderName, "", "") : null,
   };
   if (t.kind === "card") {
     return {

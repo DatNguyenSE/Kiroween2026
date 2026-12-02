@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { scareGainDb } from "@/lib/audio-rules";
 import { AUTO_STYLES, CARD_AUTO_OVERLAY, suggestText } from "@/lib/cards/defaults";
 import { timedDurationMs } from "@/lib/cards/duration";
+import { spiritDefaults } from "@/lib/cards/spirit";
 import { OCCASIONS, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type TextStyle } from "@/lib/cards/types";
 import { ALLOWED_UPLOAD_MIME, LIMITS, TEXT_LIMITS } from "@/lib/config";
 import { templateFor, themeOf, type TemplateEntry } from "@/lib/templates";
@@ -289,6 +290,8 @@ export function Creator({ mood, initialOccasion }: Props) {
       greeting,
       scare,
       scareGainDb: scare ? scareGainDb(greeting, scare) : 0,
+      // Wave B replaces this with the Sender's secret word and clue fields (45).
+      spirit: mood === "dread" ? spiritDefaults(anonymous ? "" : senderName, "", "") : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [occasion, recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);

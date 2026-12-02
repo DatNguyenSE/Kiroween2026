@@ -104,6 +104,27 @@ export const RITUAL = {
   dragThresholdPx: 90,
 } as const;
 
+/** The Dread spirit board and the Hand_Scare (Requirements 45 to 47). Safe for client bundles. */
+export const SPIRIT = {
+  /** Resting the planchette on a letter this long selects it. */
+  dwellMs: 700,
+  /** The possessed planchette drifts toward a wrong letter about this often. */
+  driftEveryMs: 4500,
+  /** Silence after a wrong letter, before the Hand_Scare. */
+  silenceBeforeScareMs: 1000,
+  /** The word spelled right: the opened letter shows this long before the Hand_Scare anyway. */
+  tooEasyHoldMs: 2000,
+  /** Secret word length after normalizing (A to Z only). */
+  wordMinLetters: 3,
+  wordMaxLetters: 12,
+  /** Max characters of the Sender's clue. */
+  clueMaxChars: 80,
+  /** Used when the word is blank and the sender name does not give 3 to 12 letters. */
+  fallbackWord: "BOO",
+  clueFromSender: "Spell the name of the one who sent this.",
+  clueDefault: "The spirits want a word.",
+} as const;
+
 /** The haunted Dread Creator (Requirement 43). Safe for client bundles. */
 export const CREATOR = {
   /** Hold_To_Seal: press and hold the publish control this long to seal (43.1). */

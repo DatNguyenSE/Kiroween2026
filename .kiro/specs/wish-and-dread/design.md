@@ -1003,3 +1003,31 @@ The Ritual renders inside the Player stage, above the frozen video or the restin
 | Ritual time in the Timed_Duration | Only the fixed Reward or Fake_Out | An estimate of the Recipient's wait | The wait is user-paced and nothing plays, so the 30 s budget (6.2) still measures what the Recipient watches |
 | Halloween Dread | Animated_Card with a carved jack-o'-lantern and a dark letter | A new dark video pair | Matches the Halloween Wish letter, so the twin reads as the same letter turning; no new video to make, measure and license; the bleed can show the Ghost_Text |
 | Ghost_Text | Rule-based twin, derived on demand | An editable Ghost_Text column | No migration, no extra field for the Sender, deterministic tests, and no Sender text that could reach the Envelope or the email. Cost: the Sender cannot reword it |
+
+## Spirit board and Hand_Scare (Requirements 45 to 48)
+
+A Dread card no longer plays its Template clips or a Dread Ritual. The stored Slots stay, so publishing and the 30-second check are unchanged (47.6). Wish cards keep their Ritual and Reward (47.8).
+
+```mermaid
+flowchart TD
+  E[Envelope, identical to Wish] -->|Open Letter tap, sound on| R[Refusal: seal holds, envelope shudders, candle gutters]
+  R --> B[Spirit_Board with the Spirit_Clue]
+  B -->|wrong letter| W[Planchette slams, candles die, SPIRIT.silenceBeforeScareMs of silence]
+  B -->|whole word right| T[Seal cracks, letter rises for SPIRIT.tooEasyHoldMs]
+  W --> HW[Hand_Scare kind wrong]
+  T --> HT[Hand_Scare kind tooEasy]
+  HW --> MW["Wrong, name." + Ghost_Text]
+  HT --> MT["Did you really think it would be that easy, name?" + Ghost_Text]
+  MW -->|Try again, faster scare| B
+  MW -->|Read the letter| F[Final_Card: Prank someone else]
+  MT -->|Read the letter| F
+```
+
+Data: `cards.spirit_word` varchar(12) and `cards.spirit_clue` varchar(80), nullable, Dread only (migration `drizzle/0003_card_spirit.sql`). `parsePublishInput` normalizes and validates them; `publishCard` stores `spiritDefaults(senderName, word, clue)` from `lib/cards/spirit.ts`, with an empty sender name for anonymous cards so the default never reveals a hidden sender. `toPlayable` returns `spirit: { word, clue }` for Dread (applying the same default to older rows) and `null` for Wish. Cleanup clears both columns with the other message fields. The judge demo uses "KIRO". Timings live in `SPIRIT` in `lib/config.ts`.
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Where the word is stored | Two nullable columns on `cards` | A JSON column, or derive from the sender name only | Plain columns are easy to clear on expiry and validate with varchar limits; the Sender can choose the word |
+| Default word | Sender name if 3 to 12 letters, else "BOO" | Always require a word | Publishing stays possible with no new required field; anonymous cards never use the name |
+| Old Dread Slots | Kept and validated as before | Drop them | No change to publish, uploads or the 30-second rule; reversible if the clips return |
+| Safety | Gore, shake and hidden Skip allowed during the Hand_Scare; flash and audio limits kept | Keep the stylized rule | Team decision for a real scare; the flash limit protects against seizures and the audio cap against hearing damage (48.3, 48.4) |

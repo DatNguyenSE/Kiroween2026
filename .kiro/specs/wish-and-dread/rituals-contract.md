@@ -164,3 +164,60 @@ The team wants pictures of the real world, never AI slop. The quality bar is the
 - If the same command fails twice with the same error, stop retrying it and report the error.
 - Never wait in a loop for another agent's work. If something you need is missing, report it.
 - Finish within about 25 minutes of work. Partial work plus an honest report beats a long loop.
+
+
+---
+
+# Spirit board sprint (decided 2026-12-02, replaces the Dread ritual and the Dread clips)
+
+## Product decisions (final)
+
+- Safety relaxed by the team: severed hand, blood, heavy shake, louder sound and hiding Skip during the scare are allowed. Two limits stay because they cause real harm: no more than 3 flashes in any one second (photosensitive seizures), and the existing audio peak cap (`AUDIO` in `lib/config.ts`; sounds may be as loud as the cap allows).
+- Wish is unchanged: envelope, Open Letter, the letter, the final card.
+- Dread new flow:
+  1. The envelope looks exactly like the Wish one. The recipient taps Open Letter.
+  2. It refuses: the seal holds, the envelope shudders, a candle gutters. A spirit board (our own design; never use the trademark "Ouija" in UI or docs, say "spirit board") slides onto the table under the envelope with the Sender's clue, for example "Spell the name of the one who sent this." Text: "The letter opens only when the spirits spell the word."
+  3. The recipient moves the planchette letter by letter (drag; resting on a letter for `SPIRIT.dwellMs` selects it; tapping a letter or typing on a keyboard also works). The planchette is possessed: it sometimes drifts by itself toward the wrong letters, whispers rise, the candles lean.
+  4. A wrong letter: the planchette slams, the candles die, about 1 s of silence, then the Hand_Scare (kind `wrong`).
+  5. The whole word right: the seal cracks, the envelope opens, the letter rises with the opening text for about 2 s, then the Hand_Scare anyway (kind `tooEasy`).
+  6. Hand_Scare: a realistic 3D severed hand (pale grey skin, veins, black dirty nails, stitches at the wrist, wet blood) bursts out of the envelope, crawls fast toward the camera like a spider with twitching fingers, leaps, and slams its palm on the screen. At impact: the glass cracks from the palm, a bloody handprint smears down, the screen shakes hard, slam plus scream sound. Blackout. Then blood text: `wrong`: "Wrong, {name}." / `tooEasy`: "Did you really think it would be that easy, {name}?", with the Ghost_Text below.
+  7. Then two buttons: "Try again" (back to the board, the next scare is faster) and "Read the letter" (the final card). After `tooEasy`, only "Read the letter".
+- The Dread Template clips and the Dread rituals are no longer played. Dread cards keep their template slots in the data so publishing and the 30 s check stay unchanged. Wish keeps its rituals.
+
+## Data (Spec and server agent)
+
+- `cards.spirit_word` varchar(12) and `cards.spirit_clue` varchar(80), nullable, Dread only. Word: 3 to 12 letters A to Z after normalizing (trim, remove diacritics, uppercase, remove spaces). Default when blank: the sender name normalized if it has 3 to 12 letters, else "BOO". Clue default: "Spell the name of the one who sent this." when the word came from the sender name, else "The spirits want a word."
+- `PlayableCard.spirit: { word: string; clue: string } | null` (null for Wish).
+- Cleanup and expiry clear both columns like the other message fields.
+- The judge demo: word "KIRO", clue "Spell the name of the spirit who helped build this."
+
+## Components and DOM contract
+
+- `components/player/spirit/SpiritBoard.tsx` (Spirit board agent):
+  `<SpiritBoard word clue reduced sfx onResult={(r: "right" | "wrong") => void} />`, rendered inside the Player stage area, full width on phones.
+  Testids: root `spirit-board` with `data-progress` (letters done) and `data-state` (`asking|drifting|right|wrong`), `spirit-clue`, `planchette`, `spirit-letter-<A..Z>` (each a real button), `spirit-spelled` (the letters spelled so far), and a visually hidden text input `spirit-type` for keyboard users. `onResult` fires once.
+- `components/player/hand/HandScare.tsx` (3D hand agent):
+  `<HandScare kind="wrong" | "tooEasy" speed={1 | 1.4} reduced sfx onImpact onDone />`, a fixed full-viewport overlay (portal to `document.body`, z-index 1000) with a three.js canvas. `onImpact` fires at the palm slam; `onDone` about 400 ms later. Export `preloadHand()` (loads the model, textures and compiles shaders) so the Player can call it when the board appears. WebGL missing or failing: a 2D fallback with the same timing. Testid `hand-scare`, `data-phase` (`emerge|crawl|leap|impact`).
+- `components/player/scare/ImpactOverlay.tsx` (Scare effects agent):
+  `<ImpactOverlay kind recipientName ghostText reduced onTryAgain onRead />`, fixed full-viewport (z-index 1001), started at the impact: cracked glass radiating from the palm area (center), a bloody handprint that smears down, shake (CSS on `document.documentElement` for about 0.6 s), then blackout, then the blood text and the buttons `scare-retry` (hidden for `tooEasy`) and `scare-read`. Testid `impact-overlay`, `data-phase` (`impact|black|message`).
+- Sound names to add (Scare effects agent, `scripts/generate-sfx.ts` and `components/player/sfx.ts`): `whisper` (loopable 3 s), `heartbeat` (loopable), `scrape` (planchette on wood), `candleout`, `crawl` (fast wet finger taps), `slam` (palm on glass with crack), `scream` (short distorted shriek). All inside the audio cap.
+- `lib/config.ts` gets a `SPIRIT` block (owned by the Spec and server agent): `dwellMs: 700`, `driftEveryMs: 4500`, `silenceBeforeScareMs: 1000`, `tooEasyHoldMs: 2000`.
+
+## Horror direction for the Hand_Scare (3D hand agent)
+
+- Reference feel: a severed hand under one hard spotlight on a dark table, then chaos. It must be genuinely frightening, not cute.
+- Model: a rigged hand with a free license that allows redistribution (MIT, CC0 or CC BY), for example the WebXR input profiles `generic-hand` glTF (MIT, rigged with finger joints, available on npm `@webxr-input-profiles/assets` or unpkg), or any CC0/CC BY rigged hand downloadable without login. Record it in `docs/attributions/hand.md`.
+- Look: physically based skin (grey-blue undertone, subsurface-like warm edge, veins and dirt in a procedural or CC0 texture, roughness variation, wet blood with clearcoat near the stump), black broken nails, crude stitches. One hard spotlight from above, deep shadows, slight fog, film grain and chromatic aberration in post. Darkness hides CG: never show the hand in flat light.
+- Motion: fingers twitch inside the torn envelope, the hand flips out, spider crawl with fast irregular finger steps and head-bob camera shake, a pause of 150 ms, then a leap straight at the lens with motion blur and the palm filling the screen.
+- Runs at 60 fps on a mid-range phone; total download under 3 MB; shaders compiled in `preloadHand()`.
+
+## Ownership in wave A (no overlaps)
+
+| Agent | Owns |
+|---|---|
+| Spec and server | `.kiro/specs/**`, `.kiro/steering/product.md`, `db/schema.ts`, `drizzle/**`, `lib/cards/types.ts`, `validate.ts`, `service.ts`, `lib/cleanup.ts`, `lib/demo.ts`, `lib/sample-card.ts`, `lib/config.ts` (SPIRIT block), `tests/**` |
+| 3D hand | `components/player/hand/**`, `public/models/hand/**`, `app/dev/hand/**`, `package.json` dependencies (three, @react-three/fiber, @react-three/drei, @react-three/postprocessing if needed), `docs/attributions/hand.md` |
+| Spirit board | `components/player/spirit/**`, `public/photo/spirit/**`, `scripts/prepare-photos-spirit.ts`, `app/dev/spirit/**`, `docs/attributions/spirit.md` |
+| Scare effects and sounds | `components/player/scare/**`, `scripts/generate-sfx.ts`, `components/player/sfx.ts`, `public/sfx/**`, `public/photo/scare/**`, `app/dev/scare/**`, `docs/attributions/scare.md` |
+
+Wave B (after A): Player integration and state machine, the Dread Creator fields (secret word and clue; hide the clips step in Dread), e2e. Each wave A agent builds a dev page (`/dev/hand`, `/dev/spirit`, `/dev/scare`, off in production) so it can be seen and screenshotted on its own. Budget: at most 4 screenshot rounds for the 3D hand, 3 for the others; finish within about 40 minutes.

@@ -583,6 +583,44 @@ Conventions:
     - _Requirements: 25.6, 27.1, 27.2_
     - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:release`
 
+- [ ] 18. Spirit board and Hand_Scare (Requirements 45 to 48)
+  - [x] 18.1 Spec, steering and server data
+    - Requirements 45 to 48 and the changed-criteria table; the "Spirit board and Hand_Scare" design section; this task; steering `product.md`. `cards.spirit_word` and `cards.spirit_clue` (migration `0003_card_spirit`), the `SPIRIT` block in `lib/config.ts`, `normalizeSpiritWord` and `spiritDefaults` in `lib/cards/spirit.ts`, publish validation, `PlayableCard.spirit`, cleanup, demo and sample cards
+    - _Requirements: 45.1 to 45.7, 45.11, 45.12, 25.2, 25.4_
+    - **Check:** `npx vitest run tests/spirit.test.ts tests/cleanup.test.ts && npm run check:kiro && npm run check:docs`
+  - [ ] 18.2 Spirit board component
+    - `components/player/spirit/SpiritBoard.tsx`: board, clue, possessed planchette, dwell, tap and typed selection, whispers and candles, `onResult` once; dev page `/dev/spirit`
+    - _Requirements: 45.8 to 45.10, 22.3, 48.5_
+    - **Check:** team review of `/dev/spirit` screenshots at 390 and 1280 px
+  - [ ] 18.3 Hand_Scare 3D component
+    - `components/player/hand/HandScare.tsx`, `preloadHand()`, the rigged hand model and textures with a redistributable license, the 2D fallback; dev page `/dev/hand`
+    - _Requirements: 46.1, 46.4 to 46.6, 48.1, 48.5_
+    - **Check:** team review of `/dev/hand` screenshots; the 2D fallback with WebGL disabled
+  - [ ] 18.4 Impact overlay and sounds
+    - `components/player/scare/ImpactOverlay.tsx` (crack, handprint, shake, blackout, blood text, buttons); sounds `whisper`, `heartbeat`, `scrape`, `candleout`, `crawl`, `slam`, `scream` within the audio limits; dev page `/dev/scare`
+    - _Requirements: 46.2, 46.3, 47.4, 47.5, 48.3, 48.4_
+    - **Check:** `npm run sfx:generate` prints every sound within the Peak_Cap and the Short_Term_Limit
+  - [ ] 18.5 Player integration and state machine
+    - Dread scenes in `player-machine.ts`: refusal, board, `wrong` and `tooEasy` outcomes, the silence, the Hand_Scare, the after-scare buttons, Try again with a faster scare; Wish unchanged
+    - _Requirements: 47.1 to 47.8, 48.2_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 18.6 Dread Creator fields
+    - Secret word and clue fields with the English errors, the clips step hidden in Dread, the default rule shown as a hint
+    - _Requirements: 45.1 to 45.6, 47.6_
+    - **Check:** `npm run test -- creator-form`
+  - [ ] 18.7 Judge demo with the spirit board
+    - `/demo` spells "KIRO" on the board, then the Hand_Scare and the judges' letter
+    - _Requirements: 45.12, 44.1 to 44.6_
+    - **Check:** `npm run test -- demo`
+  - [ ] 18.8 E2E for the Dread flow
+    - Both outcomes, keyboard and tap selection, Try again, Read the letter, reduced motion, the Envelope identical to Wish, Wish flow unchanged
+    - _Requirements: 27.2, 47.1 to 47.8, 48.5, 48.6_
+    - **Check:** `npx playwright test`
+  - [ ] 18.9 Docs, attributions and final verification
+    - README, JUDGE_GUIDE, DEMO_SCRIPT, TEST_REPORT, ATTRIBUTIONS (hand, spirit board, scare sounds), DEVPOST
+    - _Requirements: 24.6, 26.1, 26.3, 48.3, 48.4_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP. The e2e tasks 7.4 to 7.12 and unit tests in 7.2 are required.

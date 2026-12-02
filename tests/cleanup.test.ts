@@ -16,8 +16,10 @@ describe("expiry and cleanup (Req 16, 17)", () => {
   it("purges expired cards, deletes their media, keeps templates", async () => {
     setClock("2026-11-01T00:00:00.000Z");
     const up = await uploadFixture(store, "scare", "loud-scare.mp4");
-    const r = await publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "k1");
+    const r = await publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, spiritWord: "Đạt", spiritClue: "Who wrote this?" }), "k1");
     const db = await getDb();
+    const [fresh] = await db.select().from(cards).where(eq(cards.token, r.token));
+    expect([fresh.spiritWord, fresh.spiritClue]).toEqual(["DAT", "Who wrote this?"]);
     const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, up.assetId));
     expect(await store.stat(asset.processedPathname!)).not.toBeNull();
 
@@ -34,7 +36,7 @@ describe("expiry and cleanup (Req 16, 17)", () => {
     expect(await store.stat(asset.processedPathname!)).toBeNull();
     const [purged] = await db.select().from(cards).where(eq(cards.token, r.token));
     expect(purged.status).toBe("purged");
-    expect([purged.recipientName, purged.finalMessage, purged.openingText, purged.senderDisplayName, purged.greetingSlot]).toEqual([null, null, null, null, null]);
+    expect([purged.recipientName, purged.finalMessage, purged.openingText, purged.senderDisplayName, purged.greetingSlot, purged.spiritWord, purged.spiritClue]).toEqual([null, null, null, null, null, null, null]);
     expect(purged.publishedAt).toBeInstanceOf(Date);
     for (const { clip } of videoClips()) expect(fs.existsSync(path.join(process.cwd(), clip.file))).toBe(true);
   });

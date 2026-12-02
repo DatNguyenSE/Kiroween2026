@@ -812,6 +812,93 @@ Every card now asks the Recipient to do one small thing between the greeting and
 | 40.1, 40.2 | Three banners: Christmas wide, then Halloween and Congrats; 40.2 is retired |
 | 10.4, 10.5, 32.6, 32.7 | Unchanged: exactly one onward action per Mood |
 
+### Requirements 45 to 48: Spirit board and Hand_Scare (added 2026-12-02)
+
+A Dread card no longer plays the Dread Template clips or a Dread Ritual. The envelope refuses to open, a spirit board slides onto the table, and the Recipient must spell the Sender's secret word. A wrong letter, or the whole word right, ends in the same scare: a severed hand bursts out of the envelope and slams its palm on the screen. Wish cards are unchanged. The team relaxed the safety rules for this scare and kept two limits (Requirement 48).
+
+#### Glossary additions
+
+- **Spirit_Board**: The Dread board of letters A to Z with a planchette, shown under the refused envelope. Our own design; the UI and docs say "spirit board" and never use a trademarked board name.
+- **Spirit_Word**: The secret word the Recipient must spell: 3 to 12 letters A to Z after normalizing (trim, strip diacritics including Đ/đ to D, uppercase, drop everything outside A to Z). Stored in `cards.spirit_word`.
+- **Spirit_Clue**: The Sender's hint shown on the Spirit_Board, at most `SPIRIT.clueMaxChars` (80) characters. Stored in `cards.spirit_clue`.
+- **Planchette**: The pointer the Recipient moves over the letters. It is "possessed": about every `SPIRIT.driftEveryMs` it drifts by itself toward a wrong letter.
+- **Hand_Scare**: The scare of a Dread card: a 3D severed hand bursts from the envelope, crawls at the camera, leaps and slams its palm on the screen. Kind `wrong` after a wrong letter, kind `tooEasy` after the whole word is spelled right.
+
+### Requirement 45: Spirit board
+
+**User Story:** As a Sender of a Dread card, I want the Recipient to spell a secret word to open my letter, so that the scare feels like a trap they walked into.
+
+#### Acceptance Criteria
+
+1. WHILE the Mood is `dread`, THE App SHALL accept an optional Spirit_Word and an optional Spirit_Clue at publish, and SHALL store the normalized Spirit_Word and the Spirit_Clue on the Card.
+2. IF a non-blank Spirit_Word does not normalize to 3 to 12 letters A to Z, THEN THE App SHALL reject publishing with the English error "The secret word needs 3 to 12 letters (A to Z)." and SHALL create no Card.
+3. IF the Spirit_Clue is longer than 80 characters, THEN THE App SHALL reject publishing with an English error that states the limit.
+4. IF a Wish Card carries a non-blank Spirit_Word or Spirit_Clue, THEN THE App SHALL reject publishing with an English error that says a Wish card has no spirit board and names the next step.
+5. WHEN the Spirit_Word is blank, THE App SHALL use the sender display name normalized, if it gives 3 to 12 letters and the Card is not an Anonymous_Card, and otherwise "BOO".
+6. WHEN the Spirit_Clue is blank, THE App SHALL use "Spell the name of the one who sent this." if the Spirit_Word came from the sender name, and otherwise "The spirits want a word.".
+7. THE App SHALL give the Player `spirit: { word, clue }` for every Dread Card, including Cards published before this requirement (default rule from 45.5 and 45.6), and `spirit: null` for every Wish Card.
+8. WHEN the Recipient activates Open Letter on a Dread Card, THE Player SHALL show the envelope refusing to open (the seal holds, the envelope shudders, a candle gutters), then the Spirit_Board with the Spirit_Clue and the text "The letter opens only when the spirits spell the word."
+9. THE Spirit_Board SHALL select a letter when the Planchette rests on it for `SPIRIT.dwellMs`, when the Recipient taps or clicks the letter, or when the Recipient types it on a keyboard, so that the drag has a click and keyboard alternative (22.3).
+10. WHILE the Spirit_Board waits, THE Planchette SHALL drift by itself toward a wrong letter about every `SPIRIT.driftEveryMs`, with rising whispers and leaning candles.
+11. THE Spirit_Word and the Spirit_Clue SHALL never appear in a URL, the Envelope, the email, the page title or the Link_Preview_Image, and SHALL be cleared with the other message fields when the Card expires (16.5, 17.1).
+12. THE Judge_Demo SHALL use the Spirit_Word "KIRO" and the Spirit_Clue "Spell the name of the spirit who helped build this.".
+
+### Requirement 46: Hand_Scare
+
+**User Story:** As a Sender of a Dread card, I want a scare that genuinely frightens, so that the prank lands.
+
+#### Acceptance Criteria
+
+1. WHEN the Hand_Scare starts, THE Player SHALL show a full-viewport overlay in which a realistic severed hand bursts out of the envelope, crawls fast toward the camera, pauses, leaps and slams its palm on the screen.
+2. WHEN the palm hits, THE Player SHALL crack the glass from the palm, smear a bloody handprint down the screen, shake the screen, and play a slam and a scream.
+3. WHEN the impact ends, THE Player SHALL black out and then show the blood text "Wrong, {name}." (kind `wrong`) or "Did you really think it would be that easy, {name}?" (kind `tooEasy`), with the Ghost_Text below (42.6).
+4. THE Player SHALL load the hand model, textures and shaders while the Spirit_Board is shown, so the Hand_Scare starts without a visible load.
+5. IF WebGL is missing or fails, THEN THE Player SHALL show a 2D Hand_Scare with the same timing and the same impact.
+6. THE hand model, textures and sounds SHALL have licenses that allow redistribution and SHALL be listed in the asset attributions (24.6).
+
+### Requirement 47: Dread flow and its outcomes
+
+**User Story:** As a Recipient of a Dread card, I want my choice on the board to matter, so that the scare feels caused by me.
+
+#### Acceptance Criteria
+
+1. THE Dread Card SHALL play in this order: the Envelope (identical to the Wish Envelope of the occasion, 32.1), Open Letter, the refusal, the Spirit_Board, then one of two outcomes, then the after-scare buttons, then the Final_Card.
+2. WHEN the Recipient selects a wrong letter, THE Player SHALL slam the Planchette, put out the candles, stay silent for `SPIRIT.silenceBeforeScareMs`, and then start the Hand_Scare of kind `wrong`.
+3. WHEN the Recipient spells the whole Spirit_Word, THE Player SHALL crack the seal, open the envelope, show the letter rising with the opening text for `SPIRIT.tooEasyHoldMs`, and then start the Hand_Scare of kind `tooEasy`.
+4. WHEN the Hand_Scare message shows after kind `wrong`, THE Player SHALL offer "Try again" (back to the Spirit_Board; the next Hand_Scare runs faster) and "Read the letter" (the Final_Card).
+5. WHEN the Hand_Scare message shows after kind `tooEasy`, THE Player SHALL offer only "Read the letter".
+6. THE Dread Card SHALL no longer play its Template clips or a Dread Ritual. The Card keeps its stored Slots, and the server still validates them and applies the 30-second rule exactly as before (6.1 to 6.3), so publishing is unchanged.
+7. THE Final_Card SHALL keep exactly one onward action, "Prank someone else" (32.7).
+8. THE Wish Card flow SHALL stay unchanged, including its Ritual and Reward (41.4).
+
+### Requirement 48: Relaxed scare safety
+
+**User Story:** As the team, we want a scare that is truly frightening, while keeping the two limits that protect people from real harm.
+
+#### Acceptance Criteria
+
+1. THE Hand_Scare MAY show a severed hand, stitches and wet blood, a hard screen shake and a loud slam and scream (team decision 2026-12-02). This replaces the "stylized, no gore" wording of 5.8 and 39.3 for the Hand_Scare only.
+2. WHILE the Hand_Scare runs (from the leap to the blackout), THE Player MAY hide Skip to Message and Mute. Both SHALL be visible again with the after-scare buttons and everywhere else in the flow (9.2, 41.12).
+3. THE App SHALL keep the flash limit: no more than three flashes in any one-second period anywhere, including the impact and the blackout (5.7), because faster flashing can trigger photosensitive seizures.
+4. THE App SHALL keep the audio limits: every sound, including the slam and the scream, SHALL stay within the Peak_Cap and the Short_Term_Limit in `AUDIO` (13.2, 13.4), because a louder digital signal can hurt hearing on headphones. Sounds MAY be as loud as these limits allow.
+5. WHERE Reduced_Motion is active, THE Player SHALL keep the same steps and outcomes and SHALL replace the crawl, the leap and the shake with opacity-only changes.
+6. THE Envelope, the email, the page title and the Link_Preview_Image SHALL still never reveal the twist or warn about the scare (8.2, 8.11, 19.6).
+
+#### Criteria changed by Requirements 45 to 48
+
+| Criterion | Change |
+|---|---|
+| 5.1, 5.4, 8.4, 32.4 | A Dread card no longer plays the Greeting_Clip, the Ritual or the Scare_Clip; it runs the Spirit_Board and the Hand_Scare (47.1) |
+| 5.8, 39.3 | Gore is allowed in the Hand_Scare only: severed hand, stitches, wet blood (48.1) |
+| 9.2, 41.12 | Skip and Mute may hide during the Hand_Scare, from the leap to the blackout (48.2) |
+| 9.1, 39.1 | Unchanged: sound turns on with the Open Letter tap |
+| 10.4, 32.7 | Unchanged: the Final_Card has exactly one action; "Try again" and "Read the letter" come before it (47.4, 47.5) |
+| 16.5, 17.1 | The Spirit_Word and the Spirit_Clue are cleared on expiry like the other message fields (45.11) |
+| 18.2, 44.4 | Judge_Demo runs the Spirit_Board with "KIRO" instead of the unwrap Fake_Out (45.12) |
+| 41.5, 41.6 | Retired for Dread cards; the Wish Ritual and Reward stay (47.8) |
+| 5.7, 13.2, 13.4 | Unchanged and kept on purpose (48.3, 48.4) |
+| 6.1 to 6.3, 31.6 | Unchanged: Dread cards keep their Slots and the 30-second check (47.6) |
+
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |

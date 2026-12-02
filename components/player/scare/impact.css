@@ -1,0 +1,302 @@
+/* ImpactOverlay: the palm slam, the cut to black and the blood message. See ImpactOverlay.tsx. */
+
+.impact-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  overflow: hidden;
+  pointer-events: auto;
+  --hw: min(80vw, 46vh);
+}
+.impact-overlay[data-phase="black"],
+.impact-overlay[data-phase="message"] {
+  background: #000;
+}
+
+.impact-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* One light pop at the moment of impact (a single flash). */
+.impact-pop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 236, 228, 0.9), rgba(190, 20, 20, 0.55) 38%, rgba(30, 0, 0, 0) 75%);
+  opacity: 0;
+  animation: impact-pop 220ms ease-out;
+}
+@keyframes impact-pop {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* The real cracked glass, screen-blended over whatever is behind, opened from the palm in 250 ms. */
+.impact-glass {
+  position: absolute;
+  inset: -4%;
+  background: url("/photo/scare/cracked-glass.webp") center / cover no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.95;
+  filter: contrast(1.35) brightness(0.85);
+  clip-path: circle(85% at 50% 50%);
+  animation: impact-glass 250ms cubic-bezier(0.1, 0.8, 0.2, 1) both;
+}
+@keyframes impact-glass {
+  from { clip-path: circle(0% at 50% 50%); }
+  to { clip-path: circle(85% at 50% 50%); }
+}
+
+/* The drawn cracks race outward from the palm. */
+.impact-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.impact-cracks path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: impact-draw 250ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
+}
+.impact-cracks-shadow path {
+  stroke: rgba(0, 0, 0, 0.7);
+  stroke-width: 0.5;
+}
+.impact-cracks-rays path {
+  stroke: rgba(240, 247, 255, 0.95);
+  stroke-width: 0.22;
+}
+.impact-cracks-rings path {
+  stroke: rgba(220, 232, 245, 0.7);
+  stroke-width: 0.14;
+  animation-delay: 70ms;
+}
+@keyframes impact-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* The bloody handprint: palm centered on the screen. */
+.impact-hand {
+  position: absolute;
+  left: 50%;
+  width: var(--hw);
+  height: calc(var(--hw) * 2.25);
+  top: calc(50% - var(--hw) * 2.25 * 0.333);
+  transform: translateX(-50%);
+  overflow: visible;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+.impact-print {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation:
+    impact-slap 110ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
+    impact-slide 1150ms cubic-bezier(0.55, 0, 0.8, 0.6) 320ms both;
+}
+@keyframes impact-slap {
+  from { transform: scale(1.35); opacity: 0.2; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes impact-slide {
+  from { translate: 0 0; }
+  to { translate: 0 90px; }
+}
+.impact-trail {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  animation: impact-trail 1150ms cubic-bezier(0.55, 0, 0.8, 0.6) 320ms forwards;
+}
+@keyframes impact-trail {
+  0% { transform: scaleY(0.05); }
+  100% { transform: scaleY(1); }
+}
+.impact-drips > * {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  animation: impact-drip 1100ms cubic-bezier(0.6, 0, 0.9, 0.7) forwards;
+}
+.impact-drips circle {
+  transform-origin: 50% 50%;
+  transform: scale(0);
+  animation-name: impact-bead;
+}
+.impact-drips .d1 { animation-delay: 520ms; animation-duration: 1000ms; }
+.impact-drips .d2 { animation-delay: 420ms; animation-duration: 1050ms; }
+.impact-drips .d3 { animation-delay: 700ms; animation-duration: 800ms; }
+.impact-drips .d4 { animation-delay: 480ms; animation-duration: 950ms; }
+.impact-drips .d5 { animation-delay: 640ms; animation-duration: 850ms; }
+@keyframes impact-drip {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes impact-bead {
+  0%, 70% { transform: scale(0); }
+  100% { transform: scale(1); }
+}
+
+/* A red vignette closing in on the print. */
+.impact-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 30%, rgba(90, 0, 4, 0.55) 62%, rgba(20, 0, 0, 0.94) 100%);
+  animation: impact-vignette 1500ms ease-out both;
+}
+@keyframes impact-vignette {
+  0% { opacity: 0.4; }
+  20% { opacity: 1; }
+  100% { opacity: 1; filter: brightness(0.75); }
+}
+
+/* The message after the black. */
+.impact-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 42%, rgba(70, 0, 6, 0.55), rgba(0, 0, 0, 0) 65%);
+}
+.impact-line {
+  position: relative;
+  margin: 0;
+  max-width: 16ch;
+  font-family: var(--font-horror);
+  font-weight: 400;
+  font-size: clamp(30px, 8.4vw, 68px);
+  line-height: 1.25;
+  color: #b0000f;
+  text-shadow: 0 0 18px rgba(160, 0, 12, 0.55), 0 2px 0 #3b0004;
+  overflow-wrap: anywhere;
+  animation: impact-bleed 900ms cubic-bezier(0.3, 0.6, 0.3, 1) both;
+}
+.impact-overlay[data-kind="tooEasy"] .impact-line {
+  max-width: 20ch;
+  font-size: clamp(24px, 6.2vw, 52px);
+}
+@keyframes impact-bleed {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(-10px); filter: blur(3px); }
+  to { clip-path: inset(0 0 -40% 0); transform: none; filter: none; }
+}
+/* Blood running off the letters. */
+.impact-line::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 92%;
+  height: 0.9em;
+  background:
+    linear-gradient(#8a000c, #8a000c) 12% 0 / 4px 70% no-repeat,
+    linear-gradient(#8a000c, #8a000c) 37% 0 / 6px 100% no-repeat,
+    linear-gradient(#8a000c, #8a000c) 61% 0 / 3px 45% no-repeat,
+    linear-gradient(#8a000c, #8a000c) 84% 0 / 5px 80% no-repeat;
+  border-radius: 0 0 4px 4px;
+  transform-origin: 50% 0;
+  animation: impact-drip 1600ms cubic-bezier(0.6, 0, 0.9, 0.7) 600ms both;
+}
+.impact-ghost {
+  margin: 0;
+  max-width: 30ch;
+  font-family: var(--font-creep);
+  font-size: clamp(20px, 4.6vw, 30px);
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #ddcdca;
+  text-shadow: 0 0 12px rgba(120, 0, 10, 0.6);
+  overflow-wrap: anywhere;
+  animation: impact-fade 600ms ease-out 250ms both;
+}
+.impact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+  animation: impact-fade 400ms ease-out 350ms both;
+}
+.impact-btn {
+  min-height: 48px;
+  min-width: 160px;
+  padding: 10px 22px;
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 700;
+  color: #f3e6e4;
+  background: #2a0306;
+  border: 1px solid #8a1018;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.impact-btn:hover {
+  background: #3d060b;
+}
+.impact-btn:focus-visible {
+  outline: 3px solid #ff5a5f;
+  outline-offset: 3px;
+}
+.impact-btn-retry {
+  background: #7a0710;
+  border-color: #c21c28;
+}
+.impact-btn-retry:hover {
+  background: #93101b;
+}
+@keyframes impact-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Reduced motion: no shake (skipped in code), no pop, no smear or drips; everything fades. */
+.impact-reduced .impact-pop,
+.impact-reduced .impact-trail,
+.impact-reduced .impact-drips {
+  display: none;
+}
+.impact-reduced .impact-glass,
+.impact-reduced .impact-cracks path,
+.impact-reduced .impact-print,
+.impact-reduced .impact-vignette,
+.impact-reduced .impact-line,
+.impact-reduced .impact-line::after {
+  animation: impact-fade 300ms ease-out both;
+  clip-path: none;
+  stroke-dashoffset: 0;
+  transform: none;
+  translate: none;
+  filter: none;
+}
+.impact-reduced .impact-line::after {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .impact-pop,
+  .impact-trail,
+  .impact-drips,
+  .impact-line::after {
+    display: none;
+  }
+  .impact-glass,
+  .impact-cracks path,
+  .impact-print,
+  .impact-line {
+    animation: impact-fade 300ms ease-out both;
+    clip-path: none;
+    stroke-dashoffset: 0;
+    transform: none;
+    translate: none;
+    filter: none;
+  }
+}

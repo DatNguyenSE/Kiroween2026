@@ -164,7 +164,123 @@ const SFX: Sfx[] = [
       RITUAL_TAIL,
     ].join(","),
   },
+
+  // Spirit board and Hand_Scare sounds (spirit board sprint). Loops ("whisper", "heartbeat") use only
+  // modulation frequencies that repeat exactly over the file length, so the seam is inaudible.
+  {
+    // Breathy whispers that circle the listener: formant-shaped noise in syllable bursts (rates are
+    // multiples of 1/3 Hz, so the envelope repeats every 3 s) with a few sibilant hisses.
+    name: "whisper",
+    seconds: 3,
+    lufs: -21,
+    graph: [
+      "anoisesrc=d=3:c=pink:a=0.8:seed=21,highpass=f=700,lowpass=f=7500,equalizer=f=1100:t=q:w=3:g=8,equalizer=f=2600:t=q:w=4:g=6,volume='(0.08+0.92*pow(abs(sin(2*PI*(7/3)*t+1.3*sin(2*PI*(2/3)*t))),4))*(0.55+0.45*sin(2*PI*(1/3)*t))':eval=frame[breath]",
+      "anoisesrc=d=3:c=white:a=0.6:seed=23,highpass=f=4500,volume='pow(abs(sin(2*PI*(4/3)*t+0.6)),24)':eval=frame[hiss]",
+      "[breath][hiss]amix=inputs=2:normalize=0,pan=stereo|c0=c0|c1=c0[out]",
+    ].join(";"),
+  },
+  {
+    // A heart in the dark: lub-dub, low and close, decayed to silence before the 1 s loop point.
+    name: "heartbeat",
+    seconds: 1,
+    lufs: -20,
+    graph: [
+      "aevalsrc='0.9*sin(2*PI*(58-20*(t-0.03))*(t-0.03))*gte(t,0.03)*exp(-22*(t-0.03))*(1-exp(-400*(t-0.03)))+0.7*sin(2*PI*(66-24*(t-0.29))*(t-0.29))*gte(t,0.29)*exp(-26*(t-0.29))*(1-exp(-400*(t-0.29)))':d=1:s=48000",
+      "lowpass=f=180,afade=t=out:st=0.8:d=0.2",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // The planchette dragged across the board: wood grinding on wood with stick-slip judder.
+    name: "scrape",
+    seconds: 0.5,
+    lufs: -21,
+    graph: [
+      "anoisesrc=d=0.5:c=brown:a=0.9:seed=31,highpass=f=150,lowpass=f=2400,equalizer=f=420:t=q:w=3:g=10,equalizer=f=1150:t=q:w=4:g=6",
+      "volume='(0.35+0.65*pow(abs(sin(2*PI*(38+30*t)*t)),2))*min(1,t/0.04)*if(lt(t,0.38),1,exp(-(t-0.38)*30))':eval=frame",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // A candle snuffed: a short breath puff, then a thin falling hiss as the wick smokes.
+    name: "candleout",
+    seconds: 0.6,
+    lufs: -23,
+    graph: [
+      "anoisesrc=d=0.6:c=pink:a=0.9:seed=41,lowpass=f=900,volume='(1-exp(-300*t))*exp(-18*t)':eval=frame[puff]",
+      "anoisesrc=d=0.6:c=white:a=0.5:seed=43,highpass=f=3000,lowpass=f=9000,volume='gte(t,0.05)*(1-exp(-60*(t-0.05)))*exp(-5.5*t)':eval=frame[hiss]",
+      `[puff][hiss]amix=inputs=2:normalize=0,afade=t=out:st=0.45:d=0.15,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // The hand skittering toward the camera: fast, irregular, wet fingertip taps with a little squelch.
+    name: "crawl",
+    seconds: 1,
+    lufs: -15,
+    graph: [
+      `aevalsrc='${crawlTaps()}':d=1:s=48000`,
+      "highpass=f=90,lowpass=f=7000,equalizer=f=900:t=q:w=2:g=5,afade=t=out:st=0.9:d=0.1",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // The palm slamming the glass: a body thump, a sharp crack and falling shards that tinkle out.
+    name: "slam",
+    seconds: 0.8,
+    lufs: -11,
+    graph: [
+      "aevalsrc='1.1*sin(2*PI*(95*t+2.2*(1-exp(-40*t))))*exp(-16*t)*(1-exp(-2500*t))+0.9*(2*random(0)-1)*exp(-70*t)':d=0.8:s=48000,lowpass=f=4200[thump]",
+      "aevalsrc='(2*random(1)-1)*(exp(-120*t)+0.5*gte(t,0.012)*exp(-60*(t-0.012)))+0.7*gt(random(2),0.985)*(2*random(3)-1)*exp(-9*t)':d=0.8:s=48000,highpass=f=1800[crack]",
+      `aevalsrc='${shards()}':d=0.8:s=48000,highpass=f=2500[tinkle]`,
+      `[thump][crack][tinkle]amix=inputs=3:normalize=0,acompressor=threshold=0.06:ratio=10:attack=0.5:release=120:makeup=6,volume=10dB,afade=t=out:st=0.65:d=0.15,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // A short distorted shriek: detuned rising and falling voices through scream formants, clipped hard.
+    name: "scream",
+    seconds: 1.2,
+    lufs: -12,
+    graph: [
+      // Phase of f(t) = 820 + 700*t - 520*t^2 Hz with a 9 Hz vibrato; three detuned voices, folded through tanh.
+      "aevalsrc='st(1,2*PI*(820*t+350*t*t-173.33*t*t*t)+0.9*sin(2*PI*9*t));tanh(5*(sin(ld(1))+0.6*sin(1.011*ld(1)+1)+0.45*sin(2.003*ld(1))+0.3*sin(2.997*ld(1)+2)+0.35*(2*random(0)-1)))*(1-exp(-60*t))*if(lt(t,0.8),1,exp(-(t-0.8)*9))':d=1.2:s=48000",
+      "highpass=f=350,equalizer=f=1250:t=q:w=2:g=7,equalizer=f=2900:t=q:w=3:g=6,lowpass=f=9000",
+      RITUAL_TAIL,
+    ].join(","),
+  },
 ];
+
+/** Fingertip taps for "crawl": about 16 irregular hits, each a click, a wet low thud and a short squelch. */
+function crawlTaps(): string {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const terms: string[] = [];
+  let t0 = 0.02;
+  while (t0 < 0.9) {
+    const a = (0.55 + 0.45 * rnd()).toFixed(2);
+    const f = Math.round(170 + 160 * rnd());
+    const u = `(t-${t0.toFixed(3)})`;
+    terms.push(`gte(t,${t0.toFixed(3)})*${a}*(sin(2*PI*${f}*${u}*(1+6*exp(-60*${u})))*exp(-55*${u})+0.6*(2*random(${terms.length % 8})-1)*exp(-260*${u}))`);
+    t0 += 0.035 + 0.05 * rnd();
+  }
+  return terms.join("+");
+}
+
+/** Glass shards for "slam": damped high partials falling at staggered times after the crack. */
+function shards(): string {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const terms: string[] = [];
+  for (let i = 0; i < 9; i++) {
+    const t0 = (0.04 + 0.55 * rnd() * rnd()).toFixed(3);
+    const f = Math.round(3200 + 4200 * rnd());
+    const a = (0.12 + 0.18 * rnd()).toFixed(2);
+    terms.push(`gte(t,${t0})*${a}*sin(2*PI*${f}*(t-${t0}))*exp(-38*(t-${t0}))`);
+  }
+  return terms.join("+");
+}
+
+/** Sounds that land with the scare are held to the jumpscare spike limit too. */
+const SCARE_SOUNDS = new Set(["sting", "slam", "scream"]);
 
 /** Duration of the written file in seconds, read back with ffprobe. */
 async function fileSeconds(file: string): Promise<number | null> {
@@ -207,7 +323,7 @@ async function main() {
     if (m.truePeakDbtp > AUDIO.peakCapDbtp) fails.push(`${s.name}: true peak ${m.truePeakDbtp} dBTP is over ${AUDIO.peakCapDbtp}`);
     if (m.shortTermMaxLufs > AUDIO.shortTermLimitLufs) fails.push(`${s.name}: short-term ${m.shortTermMaxLufs} LUFS is over ${AUDIO.shortTermLimitLufs}`);
     // The jumpscare sting is held to the jumpscare spike limit too.
-    if (s.name === "sting" && m.momentaryMaxLufs > AUDIO.scareMomentaryLimitLufs) fails.push(`sting: momentary ${m.momentaryMaxLufs} LUFS is over ${AUDIO.scareMomentaryLimitLufs}`);
+    if (SCARE_SOUNDS.has(s.name) && m.momentaryMaxLufs > AUDIO.scareMomentaryLimitLufs) fails.push(`${s.name}: momentary ${m.momentaryMaxLufs} LUFS is over ${AUDIO.scareMomentaryLimitLufs}`);
   }
   if (fails.length) {
     for (const f of fails) console.error(`FAIL ${f}`);
