@@ -106,11 +106,23 @@ export function HandScare({ kind, speed = 1, reduced = false, sfx, onImpact, onD
   const [shown, setShown] = useState(false);
   const clock = useRef<HandClock>({ start: null });
   const timers = useRef<number[]>([]);
+  const impacted = useRef(false);
   const cb = useRef({ sfx, onImpact, onDone });
   useEffect(() => {
     cb.current = { sfx, onImpact, onDone };
   });
 
+  const fireImpact = useCallback(() => {
+    if (impacted.current || clock.current.start == null) return;
+    impacted.current = true;
+    setPhase("impact");
+    try {
+      cb.current.sfx?.("slam");
+    } catch {
+      /* sound is optional */
+    }
+    cb.current.onImpact?.();
+  }, []);
   const start = useCallback(() => {
     if (clock.current.start != null) return;
     clock.current.start = performance.now();
@@ -133,13 +145,11 @@ export function HandScare({ kind, speed = 1, reduced = false, sfx, onImpact, onD
       at(t.crawlEnd, () => setPhase("leap"));
       at(t.freezeEnd, () => play("whoosh"));
     }
-    at(t.leapEnd, () => {
-      setPhase("impact");
-      play("slam");
-      cb.current.onImpact?.();
-    });
+    // The 3D scene calls fireImpact in the frame the leap ends; the timer covers the 2D hand and stalls.
+    at(t.leapEnd, () => fireImpact());
     at(t.done, () => cb.current.onDone?.());
-  }, [speed, reduced]);
+  }, [speed, reduced, fireImpact]);
+
 
   const fallback = useCallback(() => {
     setFailed(true);
@@ -181,7 +191,7 @@ export function HandScare({ kind, speed = 1, reduced = false, sfx, onImpact, onD
     >
       {mode === "3d" ? (
         <SceneBoundary onError={fallback}>
-          <HandCanvas clock={clock} speed={speed} reduced={reduced} onReady={start} onError={fallback} debugAtMs={debugAtMs} />
+          <HandCanvas clock={clock} speed={speed} reduced={reduced} onReady={start} onError={fallback} debugAtMs={debugAtMs} onImpactFrame={debugAtMs == null && !reduced ? fireImpact : undefined} />
         </SceneBoundary>
       ) : (
         <HandFallback2D clock={clock} speed={speed} reduced={reduced} />

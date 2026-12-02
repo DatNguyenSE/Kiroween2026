@@ -149,7 +149,11 @@ function nailGeometry(width: number, length: number, broken: number, seed: numbe
     const y = p.getY(i);
     const z = p.getZ(i);
     const t = Math.max(0, y / length);
-    p.setZ(i, z - t * t * length * 0.55 - (x * x) / (w * w) * 0.0016);
+    // A lengthwise crack (a sunken groove off-center) and a lifted, uneven surface.
+    const crackX = (rnd(11) - 0.5) * w * 0.8 + t * w * 0.25 * (rnd(12) - 0.5);
+    const crack = t > 0.3 ? Math.exp(-((x - crackX) * (x - crackX)) / (w * w * 0.006)) * 0.0007 : 0;
+    const lumpy = (Math.sin(x * 900 + seed) * Math.sin(y * 700 + seed * 3)) * 0.00025;
+    p.setZ(i, z - t * t * length * 0.4 - (x * x) / (w * w) * 0.0016 - crack + lumpy);
   }
   g.computeVertexNormals();
   return g;
@@ -187,7 +191,8 @@ export function attachHorror(rig: HandRig, mesh: THREE.SkinnedMesh, armature: TH
       side = Math.max(side, Math.abs(radial.dot(across)));
     }
     const { len, broken } = NAILS[f];
-    const geo = nailGeometry(side * 1.3, segLen * 0.75 + len + 0.01, broken, fi + 1);
+    // Short, uneven, cracked nails (about 0.6 of the old claw length), not costume talons.
+    const geo = nailGeometry(side * 1.2, (segLen * 0.75 + len + 0.01) * 0.6, broken, fi + 1);
     const nail = new THREE.Mesh(geo, nailMat);
     nail.castShadow = true;
     const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(dir, dorsal), dir, dorsal);
@@ -250,20 +255,33 @@ export function attachHorror(rig: HandRig, mesh: THREE.SkinnedMesh, armature: TH
     flap.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
     stump.add(flap);
   }
-  // The bone ends (radius and ulna), pale and slightly proud of the meat.
+  // The bone ends (radius and ulna): small, stained, sunk in the meat and half hidden by torn flesh.
   const boneMat = createBoneMaterial();
   [
-    [rx * 0.1, rz * 0.35, 0.0055],
-    [-rx * 0.15, -rz * 0.4, 0.0045],
-  ].forEach(([bx, bz, r]) => {
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, 0.012, 9), boneMat);
-    b.position.set(bx, 0.006, bz);
+    [rx * 0.1, rz * 0.35, 0.003],
+    [-rx * 0.15, -rz * 0.4, 0.0026],
+  ].forEach(([bx, bz, r], k) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r * 1.1, 0.008, 7), boneMat);
+    b.position.set(bx, 0.0025, bz);
+    b.rotation.set(0.25 * (k ? -1 : 1), 0, 0.2);
     stump.add(b);
-    const marrow = new THREE.Mesh(new THREE.CircleGeometry(r * 0.55, 9), wound);
-    marrow.rotation.x = -Math.PI / 2;
-    marrow.position.set(bx, 0.0122, bz);
-    stump.add(marrow);
+    // Ragged meat lumps around and over the bone end.
+    for (let j = 0; j < 4; j++) {
+      const a = j * 1.7 + k;
+      const lump = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.9 + (j % 2) * 0.4), 0), wound);
+      lump.position.set(bx + Math.cos(a) * r * 1.1, 0.005 + (j % 2) * 0.0015, bz + Math.sin(a) * r * 1.1);
+      lump.scale.set(1, 0.6, 1);
+      stump.add(lump);
+    }
   });
+  // More torn flaps across the cut so no clean disc reads as an eye.
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9 + 0.4;
+    const flap = new THREE.Mesh(new THREE.ConeGeometry(0.0035, 0.009, 3), wound);
+    flap.position.set(Math.cos(a) * rx * 0.5, 0.006, Math.sin(a) * rz * 0.5);
+    flap.rotation.set(Math.sin(a * 3) * 1.2, a, Math.cos(a * 2) * 1.2);
+    stump.add(flap);
+  }
   // Crude X stitches across a seam just below the cut.
   const thread = createThreadMaterial();
   const stitchGeo = new THREE.CylinderGeometry(0.00055, 0.00055, 0.013, 4);

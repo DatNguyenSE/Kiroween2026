@@ -1060,12 +1060,50 @@ input[type="range"] {
 .env-refuse .wax-seal {
   animation: seal-hold 0.8s ease-in-out both;
 }
+/* The light dips on the envelope only; the caption stays readable throughout. */
 .letter-wrap.is-refusing {
-  animation: refuse-gutter 0.9s ease-in-out both;
+  position: relative;
+  isolation: isolate;
 }
-.refuse-hint {
+.letter-wrap.is-refusing .envelope {
+  animation:
+    env-refuse 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both,
+    refuse-gutter 0.9s ease-in-out both;
+}
+.letter-wrap.is-refusing .letter-actions .refuse-hint {
   font-style: italic;
-  color: #e7c79a;
+  font-size: 17px;
+  color: #d9c7a8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+/* One guttering candle beside the envelope: warm light that sinks, catches once and settles. Slow
+   opacity changes only, well under 3 per second. */
+.refuse-candle {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 46%;
+  width: min(140vw, 760px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 170, 84, 0.3), rgba(255, 130, 50, 0.1) 32%, rgba(255, 110, 40, 0) 62%);
+  animation: refuse-candle 0.9s ease-in-out both;
+}
+@keyframes refuse-candle {
+  0% {
+    opacity: 0.9;
+  }
+  40% {
+    opacity: 0.2;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0.45;
+  }
 }
 @keyframes env-refuse {
   0%,
@@ -1118,8 +1156,8 @@ input[type="range"] {
 .seance {
   position: relative;
   width: min(100%, 1040px);
-  /* Leaves room for the page header and the Mute and Skip row under it. */
-  height: clamp(500px, calc(100svh - 210px), 900px);
+  /* Leaves room for the page header and the Mute and Skip row under it (both fully on screen at 360x740). */
+  height: clamp(400px, calc(100dvh - 260px), 900px);
   display: flex;
   flex-direction: column;
   border-radius: 14px;
@@ -1132,19 +1170,24 @@ input[type="range"] {
 }
 .seance-env-row {
   flex: none;
-  height: clamp(58px, 11svh, 112px);
+  height: clamp(46px, 8.5dvh, 104px);
   display: grid;
   place-items: center;
-  padding-top: 10px;
+  padding-top: 8px;
   position: relative;
   z-index: 2;
 }
+/* The sealed envelope lies on the candlelit table: graded down to the room's light, with a cast shadow. */
 .seance .seance-envelope {
   width: auto;
   height: 100%;
   margin: 0;
   animation: none;
-  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.85);
+  filter: brightness(0.55) saturate(0.6) sepia(0.25) drop-shadow(0 10px 10px rgba(0, 0, 0, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+  box-shadow: none;
+}
+.seance .seance-env-row .seance-envelope {
+  transform: rotate(-3deg);
 }
 .seance .seance-envelope .wax-seal {
   width: 30%;
@@ -1233,8 +1276,13 @@ input[type="range"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .envelope.env-refuse,
-  .env-refuse .wax-seal {
+  .env-refuse .wax-seal,
+  .letter-wrap.is-refusing .envelope {
     animation: none;
+  }
+  .refuse-candle {
+    animation: none;
+    opacity: 0.45;
   }
   .seance-board,
   .seance-letter-rise {

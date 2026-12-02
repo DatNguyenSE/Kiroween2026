@@ -37,7 +37,8 @@
   inset: -4%;
   background: url("/photo/scare/cracked-glass.webp") center / cover no-repeat;
   mix-blend-mode: screen;
-  opacity: 0.95;
+  /* See-through: the frozen 3D palm pressed on the glass (HandScare, under this layer) shows beneath. */
+  opacity: 0.55;
   filter: contrast(1.35) brightness(0.85);
   clip-path: circle(85% at 50% 50%);
   animation: impact-glass 250ms cubic-bezier(0.1, 0.8, 0.2, 1) both;
@@ -63,16 +64,21 @@
   animation: impact-draw 250ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
 }
 .impact-cracks-shadow path {
-  stroke: rgba(0, 0, 0, 0.7);
-  stroke-width: 0.5;
+  stroke: rgba(0, 0, 0, 0.4);
+  stroke-width: 0.3;
 }
 .impact-cracks-rays path {
-  stroke: rgba(240, 247, 255, 0.95);
-  stroke-width: 0.22;
+  stroke: rgba(240, 247, 255, 0.6);
+  stroke-width: 0.12;
+}
+.impact-cracks-long path {
+  stroke: rgba(236, 244, 255, 0.55);
+  stroke-width: 0.1;
+  animation-duration: 250ms;
 }
 .impact-cracks-rings path {
-  stroke: rgba(220, 232, 245, 0.7);
-  stroke-width: 0.14;
+  stroke: rgba(220, 232, 245, 0.5);
+  stroke-width: 0.08;
   animation-delay: 70ms;
 }
 @keyframes impact-draw {
@@ -96,25 +102,36 @@
   transform-origin: 50% 50%;
   animation:
     impact-slap 110ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
-    impact-slide 1150ms cubic-bezier(0.55, 0, 0.8, 0.6) 320ms both;
+    impact-slide 1150ms cubic-bezier(0.35, 0, 0.65, 1) 220ms both;
 }
 @keyframes impact-slap {
   from { transform: scale(1.35); opacity: 0.2; }
   to { transform: scale(1); opacity: 1; }
 }
+/* In SVG user units; matches SLIDE in ImpactOverlay.tsx. */
 @keyframes impact-slide {
   from { translate: 0 0; }
-  to { translate: 0 90px; }
+  to { translate: 0 100px; }
 }
-.impact-trail {
+/* The smear streaks never scale; a mask rect uncovers them from the top as the print drags down. */
+.impact-reveal {
   transform-box: fill-box;
   transform-origin: 50% 0;
   transform: scaleY(0);
-  animation: impact-trail 1150ms cubic-bezier(0.55, 0, 0.8, 0.6) 320ms forwards;
+  animation: impact-reveal 1150ms cubic-bezier(0.35, 0, 0.65, 1) 220ms forwards;
 }
-@keyframes impact-trail {
-  0% { transform: scaleY(0.05); }
-  100% { transform: scaleY(1); }
+@keyframes impact-reveal {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.impact-splat ellipse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: impact-splat 140ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 40ms both;
+}
+@keyframes impact-splat {
+  from { scale: 0; }
+  to { scale: 1; }
 }
 .impact-drips > * {
   transform-box: fill-box;
@@ -146,7 +163,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 30%, rgba(90, 0, 4, 0.55) 62%, rgba(20, 0, 0, 0.94) 100%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 34%, rgba(90, 0, 4, 0.45) 64%, rgba(20, 0, 0, 0.88) 100%);
   animation: impact-vignette 1500ms ease-out both;
 }
 @keyframes impact-vignette {
@@ -187,25 +204,25 @@
 }
 @keyframes impact-bleed {
   from { clip-path: inset(0 0 100% 0); transform: translateY(-10px); filter: blur(3px); }
-  to { clip-path: inset(0 0 -40% 0); transform: none; filter: none; }
+  to { clip-path: inset(-20% -10% -80% -10%); transform: none; filter: none; }
 }
-/* Blood running off the letters. */
-.impact-line::after {
-  content: "";
+/* Blood running off the letters: tapered drips with a bead at the end (SVG paths, see LINE_DRIPS). */
+.impact-line-drip {
   position: absolute;
-  left: 8%;
-  right: 8%;
-  top: 92%;
-  height: 0.9em;
-  background:
-    linear-gradient(#8a000c, #8a000c) 12% 0 / 4px 70% no-repeat,
-    linear-gradient(#8a000c, #8a000c) 37% 0 / 6px 100% no-repeat,
-    linear-gradient(#8a000c, #8a000c) 61% 0 / 3px 45% no-repeat,
-    linear-gradient(#8a000c, #8a000c) 84% 0 / 5px 80% no-repeat;
-  border-radius: 0 0 4px 4px;
+  top: 86%;
+  width: auto;
+  aspect-ratio: 3 / 10;
+  translate: -50% 0;
+  overflow: visible;
+  pointer-events: none;
   transform-origin: 50% 0;
-  animation: impact-drip 1600ms cubic-bezier(0.6, 0, 0.9, 0.7) 600ms both;
+  transform: scaleY(0);
+  animation: impact-drip 1600ms cubic-bezier(0.6, 0, 0.9, 0.7) 600ms forwards;
 }
+.impact-line-drip.d2 { animation-delay: 750ms; animation-duration: 2100ms; }
+.impact-line-drip.d3 { animation-delay: 950ms; animation-duration: 1200ms; }
+.impact-line-drip.d4 { animation-delay: 680ms; animation-duration: 1800ms; }
+.impact-line-drip.d5 { animation-delay: 1100ms; animation-duration: 1400ms; }
 .impact-ghost {
   margin: 0;
   max-width: 30ch;
@@ -262,15 +279,16 @@
 /* Reduced motion: no shake (skipped in code), no pop, no smear or drips; everything fades. */
 .impact-reduced .impact-pop,
 .impact-reduced .impact-trail,
-.impact-reduced .impact-drips {
+.impact-reduced .impact-drips,
+.impact-reduced .impact-splat,
+.impact-reduced .impact-line-drip {
   display: none;
 }
 .impact-reduced .impact-glass,
 .impact-reduced .impact-cracks path,
 .impact-reduced .impact-print,
 .impact-reduced .impact-vignette,
-.impact-reduced .impact-line,
-.impact-reduced .impact-line::after {
+.impact-reduced .impact-line {
   animation: impact-fade 300ms ease-out both;
   clip-path: none;
   stroke-dashoffset: 0;
@@ -278,14 +296,12 @@
   translate: none;
   filter: none;
 }
-.impact-reduced .impact-line::after {
-  display: none;
-}
 @media (prefers-reduced-motion: reduce) {
   .impact-pop,
   .impact-trail,
   .impact-drips,
-  .impact-line::after {
+  .impact-splat,
+  .impact-line-drip {
     display: none;
   }
   .impact-glass,

@@ -27,6 +27,8 @@ export function SealedLetter({ recipientName, senderName, theme, onOpen, openLab
   const art = ENVELOPE_ART.has(theme);
   return (
     <div className={`letter-wrap${refusing ? " is-refusing" : ""}`} data-testid={refusing ? "letter-refuse" : "sealed-letter"} data-theme={theme}>
+      {/* Refuse: one candle off-screen gutters, a single slow dip of warm light (no flashes). */}
+      {refusing && <span className="refuse-candle" aria-hidden="true" />}
       <div>
         <p className="letter-kicker">A personal greeting from Wish &amp; Dread</p>
         <div className={`envelope env-${theme}${art ? " env-art" : ""}${refusing ? " env-refuse" : ""}`}>

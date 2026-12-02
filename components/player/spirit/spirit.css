@@ -90,9 +90,19 @@
   background:
     radial-gradient(circle at 8% 97%, rgba(255, 168, 80, 0.42), rgba(255, 140, 60, 0.12) 22%, rgba(0, 0, 0, 0) 42%),
     radial-gradient(circle at 92% 97%, rgba(255, 168, 80, 0.42), rgba(255, 140, 60, 0.12) 22%, rgba(0, 0, 0, 0) 42%),
-    radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 196, 130, 0.1), rgba(0, 0, 0, 0) 70%);
+    radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 196, 130, 0.1), rgba(0, 0, 0, 0) 70%),
+    /* A warm light over the letter rows, so the inlay reads. */
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
   mix-blend-mode: screen;
   transition: opacity 0.6s ease-in;
+}
+/* Wide: the candles stand on the table beside the board, so their light enters from the sides. */
+.spirit-wide .spirit-pool {
+  background:
+    radial-gradient(circle at -4% 88%, rgba(255, 168, 80, 0.36), rgba(255, 140, 60, 0.1) 22%, rgba(0, 0, 0, 0) 40%),
+    radial-gradient(circle at 104% 88%, rgba(255, 168, 80, 0.36), rgba(255, 140, 60, 0.1) 22%, rgba(0, 0, 0, 0) 40%),
+    radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 196, 130, 0.1), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
 }
 .spirit-pool::after {
   content: "";

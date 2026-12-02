@@ -49,12 +49,27 @@ export function BoardFace({ layout, className, style }: { layout: BoardLayout; c
   const ink = "#170a05";
   const lift = "rgba(255, 214, 168, 0.2)";
   const font = `"IM Fell English", Georgia, serif`;
-  const carved = (x: number, y: number, size: number, text: string, rot = 0, spacing = 0, key?: string) => (
-    <g key={key} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)})`}>
-      <text y={size * 0.36 + 1.6} textAnchor="middle" fontSize={size} fontFamily={font} letterSpacing={spacing} fill={lift}>
+  // A burned-gold inlay sunk into the wood: a dark cut around it, a pale lip under it, and a dark inner
+  // shadow along its top edge. At least 3:1 against the wood for the large glyphs.
+  const carved = (x: number, y: number, size: number, text: string, rot = 0, spacing = 0, key?: string, dim = false) => (
+    <g key={key} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)})`} filter={`url(#${id("rough")})`}>
+      <text y={size * 0.36 + 1.8} textAnchor="middle" fontSize={size} fontFamily={font} letterSpacing={spacing} fill={lift}>
         {text}
       </text>
-      <text y={size * 0.36} textAnchor="middle" fontSize={size} fontFamily={font} letterSpacing={spacing} fill={ink} filter={`url(#${id("rough")})`}>
+      <text
+        y={size * 0.36}
+        textAnchor="middle"
+        fontSize={size}
+        fontFamily={font}
+        letterSpacing={spacing}
+        fill={`url(#${id("inlay")})`}
+        fillOpacity={dim ? 0.78 : 0.94}
+        stroke={ink}
+        strokeWidth={Math.max(1.6, size * 0.045)}
+        strokeOpacity="0.9"
+        paintOrder="stroke"
+        filter={`url(#${id("inset")})`}
+      >
         {text}
       </text>
     </g>
@@ -71,6 +86,24 @@ export function BoardFace({ layout, className, style }: { layout: BoardLayout; c
         <filter id={id("rough")}>
           <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="3" result="n" />
           <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" />
+        </filter>
+        {/* Old gold, worn darker at the bottom of each stroke. */}
+        <linearGradient id={id("inlay")} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#e6c88e" />
+          <stop offset="0.55" stopColor="#c9a061" />
+          <stop offset="1" stopColor="#9c7440" />
+        </linearGradient>
+        <filter id={id("inset")} x="-10%" y="-20%" width="120%" height="140%">
+          <feOffset in="SourceAlpha" dy="2.6" result="down" />
+          <feComposite in="SourceAlpha" in2="down" operator="out" result="edge" />
+          <feGaussianBlur in="edge" stdDeviation="1.3" result="soft" />
+          <feComposite in="soft" in2="SourceAlpha" operator="in" result="inner" />
+          <feFlood floodColor="#1a0a03" floodOpacity="0.85" />
+          <feComposite in2="inner" operator="in" result="shade" />
+          <feMerge>
+            <feMergeNode in="SourceGraphic" />
+            <feMergeNode in="shade" />
+          </feMerge>
         </filter>
         <radialGradient id={id("char")} cx="0.5" cy="0.48" r="0.72">
           <stop offset="0.62" stopColor="#000" stopOpacity="0" />
@@ -131,14 +164,14 @@ export function BoardFace({ layout, className, style }: { layout: BoardLayout; c
       {carved(layout.yes.x, layout.yes.y, layout.wordSize, "YES", 0, 4)}
       {carved(layout.no.x, layout.no.y, layout.wordSize, "NO", 0, 4)}
       {layout.letters.map((g) => carved(g.x, g.y, layout.letterSize, g.ch, g.rot, 0, g.ch))}
-      {layout.digits.map((g) => carved(g.x, g.y, layout.digitSize, g.ch, 0, 0, `d${g.ch}`))}
+      {layout.digits.map((g) => carved(g.x, g.y, layout.digitSize, g.ch, 0, 0, `d${g.ch}`, true))}
 
       {/* GOODBYE between two carved rules. */}
       <g stroke={ink} strokeOpacity="0.7" strokeWidth="2" filter={`url(#${id("rough")})`}>
         <line x1={layout.goodbye.x - layout.wordSize * 6.2} y1={layout.goodbye.y} x2={layout.goodbye.x - layout.wordSize * 3.6} y2={layout.goodbye.y} />
         <line x1={layout.goodbye.x + layout.wordSize * 3.6} y1={layout.goodbye.y} x2={layout.goodbye.x + layout.wordSize * 6.2} y2={layout.goodbye.y} />
       </g>
-      {carved(layout.goodbye.x, layout.goodbye.y, layout.wordSize * 0.92, "GOODBYE", 0, layout.wordSize * 0.12)}
+      {carved(layout.goodbye.x, layout.goodbye.y, layout.wordSize * 0.92, "GOODBYE", 0, layout.wordSize * 0.12, undefined, true)}
     </svg>
   );
 }

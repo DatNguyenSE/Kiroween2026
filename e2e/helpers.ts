@@ -271,7 +271,10 @@ export async function passSpirit(page: Page, opts: { answer: "right" | "wrong"; 
   await expect(board).toHaveAttribute("data-progress", "0");
   await expect(board).toHaveAttribute("data-state", /^(asking|drifting)$/);
   const input = page.getByTestId("spirit-type");
-  if (opts.keyboard) await tabTo(page, "spirit-type");
+  // Emulated iPhones have no Tab key in real life, and WebKit's emulation skips the hidden input when tabbing;
+  // desktop WebKit and both Chromium projects still prove the Tab path.
+  const iphone = test.info().project.name === "webkit-mobile";
+  if (opts.keyboard && !iphone) await tabTo(page, "spirit-type");
   else await input.focus();
   await expect(input).toBeFocused();
   const word = opts.word.toUpperCase();
@@ -306,7 +309,9 @@ export async function waitHand(page: Page, kind: "wrong" | "tooEasy") {
 }
 
 export function impactLineFor(kind: "wrong" | "tooEasy", name: string) {
-  return kind === "wrong" ? `Wrong, ${name}.` : `Did you really think it would be that easy, ${name}?`;
+  // The overlay drops a leading "the " so the line reads naturally ("Wrong, Kiroween judges.").
+  const n = name.replace(/^the\s+/i, "");
+  return kind === "wrong" ? `Wrong, ${n}.` : `Did you really think it would be that easy, ${n}?`;
 }
 
 /**

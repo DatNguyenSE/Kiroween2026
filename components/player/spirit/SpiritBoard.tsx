@@ -31,7 +31,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { SPIRIT } from "@/lib/config";
 import { BoardFace } from "./BoardFace";
-import { glyphOf, letterAt, pickLayout, wrongNear, type BoardLayout, type Spot } from "./layout";
+import { candleOverhang, glyphOf, letterAt, pickLayout, wrongNear, type BoardLayout, type Spot } from "./layout";
 import "@fontsource/im-fell-english/400-italic.css";
 import "./spirit.css";
 
@@ -98,10 +98,12 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
 
   const layout: BoardLayout = pickLayout(size.w, size.h);
   const boardW = useMemo(() => {
-    const avail = size.w > 0 ? Math.min(size.w - 12, 1000) : 340;
+    // The wide layout stands its candles on the table beside the board: leave room for them.
+    const over = candleOverhang(layout) * 2;
+    const avail = size.w > 0 ? Math.min(((size.w - 12) * 1000) / (1000 + over), 1000) : 340;
     if (size.h <= 0) return avail;
     return Math.max(240, Math.min(avail, ((size.h - STRIP_H - 28) * 1000) / layout.h));
-  }, [size, layout.h]);
+  }, [size, layout]);
   const scale = boardW / 1000;
   const boardH = layout.h * scale;
   const pw = layout.planchetteW * scale;
@@ -519,7 +521,8 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult }: Spi
             <p className="spirit-clue" data-testid="spirit-clue">
               {clue}
             </p>
-            <p className="spirit-rule">The letter opens only when the spirits spell the word.</p>
+            {/* On the smallest boards the rule would run into YES and NO: screen readers still get it. */}
+            <p className={boardW < 320 ? "visually-hidden" : "spirit-rule"}>The letter opens only when the spirits spell the word.</p>
           </div>
 
           {layout.letters.map((g) => {

@@ -78,28 +78,36 @@ export const WIDE: BoardLayout = {
   start: { x: 500, y: 482 },
   selectR: 36,
   planchetteW: 150,
-  candles: { left: { x: 72, y: 684 }, right: { x: 928, y: 684 }, height: 170 },
+  // On the table beside the board, clear of the letter arcs (the board leaves room for them).
+  candles: { left: { x: -66, y: 690 }, right: { x: 1066, y: 690 }, height: 200 },
 };
+
+/** Board units the candles stand outside the board on each side (the wide layout only). */
+export function candleOverhang(layout: BoardLayout): number {
+  const half = layout.candles.height * 0.43 * 0.5;
+  return Math.max(0, -(layout.candles.left.x - half));
+}
 
 export const TALL: BoardLayout = {
   name: "tall",
   w: 1000,
-  h: 1470,
-  letters: [...arc("ABCDEFG", 575, 1700, 366), ...arc("HIJKLMN", 750, 1700, 366), ...arc("OPQRST", 925, 1700, 310), ...arc("UVWXYZ", 1100, 1700, 310)],
-  digits: row("1234567890", 1252, 180, 820),
-  letterSize: 98,
-  digitSize: 46,
-  wordSize: 62,
-  yes: { x: 138, y: 462 },
-  no: { x: 862, y: 462 },
-  sun: { x: 138, y: 365, r: 58 },
-  moon: { x: 862, y: 365, r: 56 },
-  goodbye: { x: 500, y: 1374 },
-  clue: { top: 40, height: 270 },
-  start: { x: 500, y: 838 },
+  h: 1200,
+  letters: [...arc("ABCDEFG", 420, 1700, 366), ...arc("HIJKLMN", 568, 1700, 366), ...arc("OPQRST", 716, 1700, 310), ...arc("UVWXYZ", 864, 1700, 310)],
+  digits: row("1234567890", 1010, 200, 800),
+  letterSize: 96,
+  digitSize: 44,
+  wordSize: 58,
+  yes: { x: 250, y: 318 },
+  no: { x: 750, y: 318 },
+  sun: { x: 110, y: 318, r: 50 },
+  moon: { x: 890, y: 318, r: 48 },
+  goodbye: { x: 500, y: 1104 },
+  clue: { top: 34, height: 236 },
+  start: { x: 500, y: 650 },
   selectR: 62,
-  planchetteW: 250,
-  candles: { left: { x: 92, y: 1458 }, right: { x: 908, y: 1458 }, height: 190 },
+  planchetteW: 240,
+  // In the bottom corners, below and outside the letter arcs and beside the numbers.
+  candles: { left: { x: 84, y: 1186 }, right: { x: 916, y: 1186 }, height: 150 },
 };
 
 /** Wide only when the container is wide enough and not much taller than it is wide. */

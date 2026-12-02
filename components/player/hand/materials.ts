@@ -29,12 +29,12 @@ export interface SkinUniforms {
 export function createSkinMaterial(topY: number): { material: THREE.MeshPhysicalMaterial; uniforms: SkinUniforms } {
   const uniforms: SkinUniforms = { uTopY: { value: topY }, uImpact: { value: 0 } };
   const material = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#8d969c"),
-    roughness: 0.62,
+    color: new THREE.Color("#3a3f44"),
+    roughness: 0.7,
     metalness: 0,
     clearcoat: 0.2,
     clearcoatRoughness: 0.5,
-    sheen: 0.6,
+    sheen: 0.15,
     sheenColor: new THREE.Color("#a3473a"),
     sheenRoughness: 0.45,
   });
@@ -69,27 +69,33 @@ void main() {`,
   float vn2 = abs(hNoise(vec3(p.x * 70.0 + 5.0, p.y * 28.0, p.z * 70.0)) * 2.0 - 1.0);
   float vein = (1.0 - smoothstep(0.0, 0.09, vn)) * 0.8 + (1.0 - smoothstep(0.0, 0.06, vn2)) * 0.45;
   vein *= dorsal * smoothstep(-0.07, 0.0, p.y);
-  // Dead skin: grey-blue base, sickly yellow and bruised purple patches.
-  vec3 skin = vec3(0.27, 0.31, 0.36);
-  skin = mix(skin, vec3(0.55, 0.52, 0.40), smoothstep(0.45, 0.75, big) * 0.6);
-  skin = mix(skin, vec3(0.33, 0.26, 0.36), smoothstep(0.55, 0.8, hFbm(p * 22.0 + 9.0)) * 0.8);
-  skin *= 0.62 + mott * 0.6;
-  skin = mix(skin, vec3(0.10, 0.15, 0.24), clamp(vein, 0.0, 1.0));
-  // Necrotic fingertips: blue-black.
-  float tips = smoothstep(-0.075, -0.115, p.y);
-  skin = mix(skin, vec3(0.12, 0.12, 0.16), tips * 0.75);
+  // Dead skin: dark grey-blue base, greenish-grey decay, sallow yellow and bruised purple patches.
+  vec3 skin = vec3(0.10, 0.115, 0.13);
+  skin = mix(skin, vec3(0.17, 0.16, 0.11), smoothstep(0.5, 0.78, big) * 0.55);
+  skin = mix(skin, vec3(0.11, 0.14, 0.09), smoothstep(0.52, 0.74, hFbm(p * 31.0 + 4.4)) * 0.85);
+  skin = mix(skin, vec3(0.14, 0.08, 0.13), smoothstep(0.55, 0.8, hFbm(p * 22.0 + 9.0)) * 0.8);
+  // Livor mortis: purple-red blood pooled on the underside (palm) and in the knuckles.
+  float under = smoothstep(0.15, -0.6, n.x);
+  float knuck = (0.5 + 0.5 * sin(p.y * 260.0)) * smoothstep(-0.075, -0.02, p.y) * (1.0 - smoothstep(-0.02, 0.0, p.y)) * dorsal;
+  float livor = clamp(under * smoothstep(0.42, 0.68, hFbm(p * 26.0 + 2.0)) * 0.9 + knuck * 0.6 * smoothstep(0.35, 0.7, hFbm(p * 48.0)), 0.0, 1.0);
+  skin = mix(skin, vec3(0.12, 0.03, 0.06), livor * 0.7);
+  skin *= 0.45 + mott * 0.5;
+  skin = mix(skin, vec3(0.025, 0.03, 0.06), clamp(vein * 1.2, 0.0, 1.0));
+  // Bruised dead fingertips: dirty purple-grey, not painted black.
+  float tips = smoothstep(-0.05, -0.12, p.y);
+  skin = mix(skin, vec3(0.09, 0.055, 0.07) * (0.7 + mott * 0.6), tips * 0.45);
   // Dirt: crusted in creases and on the palm side, almost black-brown.
-  float dirt = smoothstep(0.5, 0.78, hFbm(p * 90.0 + 1.7)) * (0.5 + 0.5 * (1.0 - dorsal)) + tips * 0.4;
-  skin = mix(skin, vec3(0.07, 0.05, 0.03), clamp(dirt, 0.0, 1.0) * 0.8);
+  float dirt = smoothstep(0.5, 0.78, hFbm(p * 90.0 + 1.7)) * (0.5 + 0.5 * (1.0 - dorsal)) + tips * 0.3;
+  skin = mix(skin, vec3(0.05, 0.035, 0.02), clamp(dirt, 0.0, 1.0) * 0.75);
   // Blood: soaked at the wrist cut, with drips running down toward the fingers.
   float streak = hNoise(vec3(p.x * 90.0, 0.0, p.z * 90.0));
   float drip = pow(streak, 4.0) * 0.05;
   float edge = uTopY - 0.028 - drip + (hNoise(p * 160.0) - 0.5) * 0.008;
   gBlood = smoothstep(edge - 0.003, edge + 0.002, p.y);
   // At the impact the palm is smeared with blood from the glass.
-  float palm = smoothstep(0.1, -0.5, n.x) * smoothstep(0.62, 0.8, hFbm(p * 30.0) + uImpact * 0.12) * uImpact;
+  float palm = smoothstep(0.1, -0.5, n.x) * smoothstep(0.5, 0.72, hFbm(p * 30.0) + uImpact * 0.12) * smoothstep(-0.09, -0.02, p.y) * uImpact;
   gBlood = max(gBlood, palm);
-  vec3 blood = mix(vec3(0.07, 0.003, 0.003), vec3(0.2, 0.01, 0.01), hFbm(p * 120.0));
+  vec3 blood = mix(vec3(0.07, 0.003, 0.003), vec3(0.24 + uImpact * 0.06, 0.012, 0.01), hFbm(p * 120.0));
   diffuseColor.rgb = mix(skin, blood, gBlood);
   gHeight = vein * 0.7 + mott * 0.25 + dirt * 0.15 + hNoise(p * 400.0) * 0.12 - gBlood * 0.2;
 }`,
@@ -97,7 +103,7 @@ void main() {`,
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-roughnessFactor = mix(0.5 + hNoise(vObjPos * 120.0) * 0.3, 0.1, gBlood);`,
+roughnessFactor = mix(0.62 + hNoise(vObjPos * 120.0) * 0.3, 0.1, gBlood);`,
       )
       .replace(
         "#include <normal_fragment_maps>",
@@ -125,8 +131,8 @@ roughnessFactor = mix(0.5 + hNoise(vObjPos * 120.0) * 0.3, 0.1, gBlood);`,
         "#include <lights_physical_fragment>",
         `#include <lights_physical_fragment>
 #ifdef USE_CLEARCOAT
-material.clearcoat = mix(0.12, 1.0, gBlood);
-material.clearcoatRoughness = mix(0.5, 0.06, gBlood);
+material.clearcoat = mix(0.08, 0.6, gBlood);
+material.clearcoatRoughness = mix(0.55, 0.18, gBlood);
 #endif`,
       );
   };
@@ -135,11 +141,11 @@ material.clearcoatRoughness = mix(0.5, 0.06, gBlood);
 }
 
 export function createNailMaterial() {
-  return new THREE.MeshPhysicalMaterial({ color: "#040302", roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  return new THREE.MeshPhysicalMaterial({ color: "#1a130d", roughness: 0.65, clearcoat: 0.2, clearcoatRoughness: 0.6 });
 }
 
 export function createWoundMaterial() {
-  return new THREE.MeshPhysicalMaterial({ color: "#170101", roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.5, sheenColor: new THREE.Color("#8a120a") });
+  return new THREE.MeshPhysicalMaterial({ color: "#0e0101", roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.15, sheen: 0.12, sheenColor: new THREE.Color("#4a0805") });
 }
 
 export function createBloodPoolMaterial() {
@@ -151,7 +157,7 @@ export function createThreadMaterial() {
 }
 
 export function createBoneMaterial() {
-  return new THREE.MeshStandardMaterial({ color: "#c9bb9a", roughness: 0.55 });
+  return new THREE.MeshStandardMaterial({ color: "#7d6c50", roughness: 0.85 });
 }
 
 /** Dark worn wood for the table, procedural grain so the spotlight pool has texture. */

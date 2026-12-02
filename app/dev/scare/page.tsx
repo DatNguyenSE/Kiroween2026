@@ -7,9 +7,11 @@ export const metadata = { title: "Scare review | Wish & Dread", robots: { index:
 
 /**
  * Local review page for the ImpactOverlay and the scare sounds. Off in production.
- *   /dev/scare   buttons scare-play-wrong and scare-play-easy
+ *   /dev/scare   buttons scare-play-wrong and scare-play-easy; optional ?name=the%20Kiroween%20judges
  */
-export default function ScareReviewPage() {
+export default async function ScareReviewPage({ searchParams }: { searchParams: Promise<{ name?: string }> }) {
+  const { name: raw } = await searchParams;
+  const name = typeof raw === "string" && raw.trim() ? raw.trim().slice(0, 40) : "Mia";
   if (isProduction()) {
     return (
       <main id="main" className="center-page">
@@ -17,5 +19,5 @@ export default function ScareReviewPage() {
       </main>
     );
   }
-  return <ScareReview recipientName="Mia" ghostText={ghostTwin("Merry Christmas, Mia!", "christmas", "Mia")} />;
+  return <ScareReview recipientName={name} ghostText={ghostTwin(`Merry Christmas, ${name}!`, "christmas", name)} />;
 }

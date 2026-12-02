@@ -14,7 +14,7 @@ import { createSfx, isSfxName, type Sfx, type SfxLoop } from "./sfx";
 import { FinalCard } from "./FinalCard";
 import { playerReducer, playerStateFor, type Scene } from "./player-machine";
 import { Ritual, type RitualStep } from "./rituals";
-import { ImpactOverlay } from "./scare/ImpactOverlay";
+import { IMPACT_MS, ImpactOverlay } from "./scare/ImpactOverlay";
 import { ENVELOPE_ART, SealedLetter } from "./SealedLetter";
 import { SpiritBoard, type SpiritResult } from "./spirit/SpiritBoard";
 import { StageText } from "./StageText";
@@ -326,6 +326,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const handKey = `${state.run}-${state.attempts}-${state.scareKind}`;
   // The key of the Hand_Scare allowed to mount; it differs from handKey during the silence.
   const [handOn, setHandOn] = useState<string | null>(null);
+  // The key of the Hand_Scare taken down at the ImpactOverlay's black phase (IMPACT_MS after the impact).
+  const [handOff, setHandOff] = useState<string | null>(null);
   const stopLoops = useCallback((fadeMs = 120) => {
     for (const l of loops.current) l.stop(fadeMs);
     loops.current.clear();
@@ -398,6 +400,13 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     return () => window.clearTimeout(id);
   }, [scene, handKey, state.scareKind]);
 
+  // aftermath: the overlay mounted in the same render as the impact; the hand goes when the screen cuts to black.
+  useEffect(() => {
+    if (scene !== "aftermath") return;
+    const id = window.setTimeout(() => setHandOff(handKey), IMPACT_MS);
+    return () => window.clearTimeout(id);
+  }, [scene, handKey]);
+
   // Leaving the flow (Skip, Read) never leaves a loop running.
   useEffect(() => {
     if (scene === "final" || scene === "sealed") stopLoops(250);
@@ -443,7 +452,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // The board stays (dimmed, silent) under the wrong-answer scare; the opened letter under the tooEasy one.
   const showBoard = scene === "board" || ((scene === "hand" || scene === "aftermath") && state.scareKind === "wrong" && !(startAt === "jumpscare" && state.attempts === 0));
   const showOpened = scene === "opened" || ((scene === "hand" || scene === "aftermath") && state.scareKind === "tooEasy");
-  const handMounted = state.scareKind !== null && ((scene === "hand" && handOn === handKey) || scene === "aftermath");
+  // The hand stays, frozen on its impact frame, under the cracked glass until the cut to black.
+  const handMounted = state.scareKind !== null && ((scene === "hand" && handOn === handKey) || (scene === "aftermath" && handOff !== handKey));
   const seance = spiritFlow ? (
     <>
       {seanceScene && (

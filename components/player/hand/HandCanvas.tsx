@@ -31,6 +31,8 @@ interface Props {
   onError: () => void;
   /** Dev review only: hold the timeline at this speed-1 millisecond. */
   debugAtMs?: number | null;
+  /** Called from the render loop in the first frame that shows the impact (the leap has ended). */
+  onImpactFrame?: () => void;
 }
 
 const CAM_POS = new THREE.Vector3(0, 0.16, 0.5);
@@ -50,8 +52,11 @@ const Q_FACE = (() => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 })();
 const AX_X = new THREE.Vector3(1, 0, 0);
+/** Rear-up tilt at the freeze: negative lifts the clawed fingertips toward the lens (positive showed the stump). */
+const REAR = -0.95;
+const RIM_OFF = new THREE.Vector3(0.12, 0.16, -0.32);
 const _lp = new THREE.Vector3();
-const _front = new THREE.Vector3(0.05, 0.46, 0.5);
+const _front = new THREE.Vector3(0.1, 0.62, 0.3);
 const AX_Y = new THREE.Vector3(0, 1, 0);
 const AX_Z = new THREE.Vector3(0, 0, 1);
 
@@ -130,7 +135,7 @@ function fitCamera(camera: THREE.Camera, aspect: number) {
   cam.updateProjectionMatrix();
 }
 
-function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "onError">) {
+function HandScene({ clock, speed, reduced, onReady, debugAtMs, onImpactFrame }: Omit<Props, "onError">) {
   const gltf = useGLTF(HAND_MODEL_URL);
   const { gl, scene, camera, size } = useThree();
   const built = useMemo<Built>(() => {
@@ -157,6 +162,7 @@ function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "o
   const flap = useRef<THREE.Mesh>(null);
   const lid = useRef<THREE.Group>(null);
   const spot = useRef<THREE.SpotLight>(null);
+  const rim = useRef<THREE.PointLight>(null);
   const pools = useRef<THREE.Group>(null);
   const chroma = useRef<ChromaticAberrationEffect>(null);
   const caOffset = useMemo(() => new THREE.Vector2(0.0012, 0.0008), []);
@@ -211,12 +217,17 @@ function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "o
     return () => cancelAnimationFrame(id);
   }, [gl, scene, camera, onReady]);
 
-  useFrame((three) =>
-    animateFrame(
-      { outer: outer.current, orient: orient.current, flap: flap.current, lid: lid.current, spot: spot.current, pools: pools.current, chroma: chroma.current, built, work, tmp, st: state.current, start: clock.current.start, speed, reduced, debugAtMs: debugAtMs ?? null },
+  const impactCb = useRef(onImpactFrame);
+  useEffect(() => {
+    impactCb.current = onImpactFrame;
+  });
+  useFrame((three) => {
+    const hit = animateFrame(
+      { outer: outer.current, orient: orient.current, flap: flap.current, lid: lid.current, spot: spot.current, rim: rim.current, pools: pools.current, chroma: chroma.current, built, work, tmp, st: state.current, start: clock.current.start, speed, reduced, debugAtMs: debugAtMs ?? null },
       three,
-    ),
-  );
+    );
+    if (hit && clock.current.start != null) impactCb.current?.();
+  });
 
   return (
     <>
@@ -228,7 +239,7 @@ function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "o
         ref={spot}
         position={[0.03, 0.62, -0.27]}
         angle={0.3}
-        penumbra={0.55}
+        penumbra={0.25}
         decay={2}
         distance={3}
         intensity={9}
@@ -241,8 +252,8 @@ function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "o
         shadow-camera-near={0.2}
         shadow-camera-far={2}
       />
-      {/* A faint cold back rim, no shadow, so the silhouette separates from the dark. */}
-      <pointLight position={[0, 0.12, -0.65]} color="#5b7896" intensity={0.12} distance={2} decay={2} />
+      {/* A cold blue back rim that follows the hand, no shadow, so the silhouette reads in the dark. */}
+      <pointLight ref={rim} position={[0, 0.12, -0.65]} color="#6f93c4" intensity={0.6} distance={2} decay={2} />
 
       <mesh rotation-x={-Math.PI / 2} receiveShadow material={mats.table}>
         <planeGeometry args={[3, 3]} />
@@ -282,7 +293,7 @@ function HandScene({ clock, speed, reduced, onReady, debugAtMs }: Omit<Props, "o
 
       <EffectComposer multisampling={0}>
         <ChromaticAberration ref={chroma} offset={caOffset} radialModulation={false} modulationOffset={0} />
-        <Noise premultiply blendFunction={BlendFunction.ADD} opacity={0.55} />
+        <Noise premultiply blendFunction={BlendFunction.OVERLAY} opacity={0.2} />
         <Vignette offset={0.22} darkness={0.95} eskil={false} />
       </EffectComposer>
     </>
@@ -295,6 +306,7 @@ interface FrameCtx {
   flap: THREE.Mesh | null;
   lid: THREE.Group | null;
   spot: THREE.SpotLight | null;
+  rim: THREE.PointLight | null;
   pools: THREE.Group | null;
   chroma: ChromaticAberrationEffect | null;
   built: Built;
@@ -307,11 +319,11 @@ interface FrameCtx {
   debugAtMs: number | null;
 }
 
-/** One animation frame of the Hand_Scare (pure three.js, outside React). */
-function animateFrame(c: FrameCtx, three: RootState) {
+/** One animation frame of the Hand_Scare (pure three.js, outside React). Returns true once the impact frame is shown. */
+function animateFrame(c: FrameCtx, three: RootState): boolean {
   const o = c.outer;
   const q = c.orient;
-  if (!o || !q) return;
+  if (!o || !q) return false;
   const st = c.st;
   const start = c.start;
   const T = c.debugAtMs != null ? c.debugAtMs : c.reduced ? HAND_MS.leapEnd + 200 : start == null ? 0 : normalizedMs(performance.now() - start, c.speed);
@@ -375,7 +387,7 @@ function animateFrame(c: FrameCtx, three: RootState) {
     const r = smooth((T - HAND_MS.crawlEnd) / 90);
     lerpPose(crawlPose(HAND_MS.crawlEnd, c.tmp), P_CLAW, r, c.work);
     for (const f of FINGERS) c.work[f].flex[1] += jitter(s * 60, SEED[f]) * 0.02;
-    q.quaternion.copy(st.crawlQ).premultiply(new THREE.Quaternion().setFromAxisAngle(AX_X, 0.6 * r));
+    q.quaternion.copy(st.crawlQ).premultiply(new THREE.Quaternion().setFromAxisAngle(AX_X, REAR * r));
     o.position.copy(st.crawlEnd);
     o.position.y += 0.02 * r;
     shake = 0;
@@ -383,32 +395,35 @@ function animateFrame(c: FrameCtx, three: RootState) {
     // Leap straight at the lens, opening into a splayed palm, smeared by motion blur.
     const l = (T - HAND_MS.freezeEnd) / (HAND_MS.leapEnd - HAND_MS.freezeEnd);
     const e = l * l * (1.6 - 0.6 * l);
-    lerpPose(P_CLAW, P_SPLAY, smooth(l * 1.4), c.work);
+    // Claws reaching first, fingers leading at the lens; the palm opens only in the last third.
+    lerpPose(P_CLAW, P_SPLAY, smooth((l - 0.55) / 0.45), c.work);
+    for (const f of FINGERS) c.work[f].flex[2] += jitter(s * 50, SEED[f]) * 0.08;
     const from = st.crawlEnd.clone();
     from.y += 0.02;
-    const to = CAM_POS.clone().addScaledVector(CAM_FWD, three.size.width / three.size.height < 0.8 ? 0.2 : 0.15);
+    const to = CAM_POS.clone().addScaledVector(CAM_FWD, three.size.width / three.size.height < 0.8 ? 0.27 : 0.21);
     o.position.lerpVectors(from, to, e);
     o.position.y += Math.sin(l * Math.PI) * 0.05;
-    const reared = st.crawlQ.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(AX_X, 0.6));
-    q.quaternion.slerpQuaternions(reared, Q_FACE, smooth(l * 1.3));
+    const reared = st.crawlQ.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(AX_X, REAR));
+    q.quaternion.slerpQuaternions(reared, Q_FACE, smooth((l - 0.3) / 0.65));
     blur = Math.sin(l * Math.PI) * 7 + l * 3;
     ca = 0.002 + l * 0.012;
     shake = 0.002;
   } else {
-    // Impact: the palm flat on the glass, fingers splayed and squashed, then slowly clawing.
+    // Impact: the palm flat on the glass, fingers splayed and pressed, a faint clawing twitch. This
+    // frame keeps rendering (h clamps at 1) until HandScare is unmounted, so it never cuts to black.
     const h = Math.min(1, (T - HAND_MS.leapEnd) / HAND_MS.holdMs);
     lerpPose(P_SPLAY, P_SPLAY, 0, c.work);
     for (const f of FINGERS) {
-      c.work[f].flex[1] += h * 0.35;
-      c.work[f].flex[2] += h * 0.3;
+      c.work[f].flex[1] += h * 0.12 + jitter(s * 20, SEED[f]) * 0.03;
+      c.work[f].flex[2] += 0.25 + h * 0.1;
     }
     q.quaternion.copy(Q_FACE);
-    o.position.copy(CAM_POS).addScaledVector(CAM_FWD, three.size.width / three.size.height < 0.8 ? 0.2 : 0.15);
+    o.position.copy(CAM_POS).addScaledVector(CAM_FWD, three.size.width / three.size.height < 0.8 ? 0.27 : 0.21);
     o.position.y -= h * 0.006;
     const squash = c.reduced ? 0 : Math.max(0, 1 - h * 3);
     o.scale.set(1.04 + squash * 0.08, 1.04 + squash * 0.06, 0.7);
     shake = c.reduced ? 0 : 0.012 * Math.max(0, 1 - h * 2.5);
-    ca = c.reduced ? 0.0015 : 0.004 + 0.008 * Math.max(0, 1 - h * 2);
+    ca = c.reduced ? 0.0008 : 0.0015 + 0.006 * Math.max(0, 1 - h * 2);
     impact = 1;
   }
 
@@ -443,15 +458,17 @@ function animateFrame(c: FrameCtx, three: RootState) {
       c.spot.target.updateMatrixWorld();
       c.spot.angle = 0.3 + front * 0.15;
       const flicker = 0.88 + 0.12 * (0.5 + 0.5 * jitter(s * 2.2, 31));
-      c.spot.intensity = (1.5 - front * 0.95) * flicker;
+      c.spot.intensity = (1.1 - front * 0.8) * flicker;
     }
+  if (c.rim) c.rim.position.copy(o.position).add(RIM_OFF);
   const ab = c.chroma;
   if (ab) ab.offset.set(ca, ca * 0.6);
   const el = three.gl.domElement;
   el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : "";
+  return impact === 1;
 }
 
-export default function HandCanvas({ clock, speed, reduced, onReady, onError, debugAtMs }: Props) {
+export default function HandCanvas({ clock, speed, reduced, onReady, onError, debugAtMs, onImpactFrame }: Props) {
   return (
     <Canvas
       shadows
@@ -460,7 +477,7 @@ export default function HandCanvas({ clock, speed, reduced, onReady, onError, de
       gl={{ antialias: false, powerPreference: "high-performance", stencil: false }}
       onCreated={({ gl }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
-        gl.toneMappingExposure = 0.95;
+        gl.toneMappingExposure = 0.8;
         gl.shadowMap.type = THREE.PCFSoftShadowMap;
         gl.domElement.addEventListener("webglcontextlost", (e) => {
           e.preventDefault();
@@ -470,7 +487,7 @@ export default function HandCanvas({ clock, speed, reduced, onReady, onError, de
       style={{ position: "absolute", inset: 0 }}
     >
       <Suspense fallback={null}>
-        <HandScene clock={clock} speed={speed} reduced={reduced} onReady={onReady} debugAtMs={debugAtMs} />
+        <HandScene clock={clock} speed={speed} reduced={reduced} onReady={onReady} debugAtMs={debugAtMs} onImpactFrame={onImpactFrame} />
       </Suspense>
     </Canvas>
   );
