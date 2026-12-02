@@ -66,7 +66,27 @@ Open checks for the user: confirm the two Congrats Pexels video licenses in a br
 
 Known gaps: the Wish/Dread duration e2e has a small margin (check `e2e/duration.spec.ts` after any clip change). `burn.m4a` is 3.4 s (allowed, it is not a ritual sound). The `open` sound's paper rustle is almost silent.
 
-## Next waves
+## Spirit board sprint (2026-12-02, replaces the Dread rituals and clips)
+
+Spec: Requirements 45 to 48, task 18, and the "Spirit board sprint" sections of `.kiro/specs/wish-and-dread/rituals-contract.md`.
+
+| Step | State | Commit |
+|---|---|---|
+| 18.1 Spec and data (spirit word and clue, migration 0003) | done | `8db3c4b` |
+| 18.2 3D hand (`components/player/hand/`, three.js, WebXR generic hand, MIT) | done; reviewer horror score about 3 of 5 after one fix round | `8db3c4b`, `63bb064` |
+| 18.3 Spirit board (`components/player/spirit/`) | done | `8db3c4b`, `63bb064` |
+| 18.4 Impact overlay and horror sounds | done | `8db3c4b`, `63bb064` |
+| 18.5 Player integration (refuse, board, opened, hand, aftermath) | done | `5fa5bf3`, `63bb064` |
+| 18.6 Dread creator fields (secret word, clue; clips step hidden in Dread) | done | `5fa5bf3` |
+| 18.7 E2E (`e2e/spirit.spec.ts` and updated specs) | done; spirit, story, a11y, controls and haunted-creator pass on chromium-desktop and webkit-mobile | `5fa5bf3`, `63bb064` |
+| 18.8 UI review and polish | one review and one fix round done; the hand still needs work (freeze pose shows the stump, the impact palm does not look squashed) | `63bb064` |
+| 18.9 Docs (Devpost, demo script, judge guide still describe the Dread rituals) | open | |
+
+Dev pages for this sprint: `/dev/hand` (`?at=<ms>` holds a moment after clicking Play), `/dev/spirit`, `/dev/scare`, `/dev/cards?occasion=…&mood=dread`.
+
+Note: commit `c3ba204` also contains a teammate's uncommitted creator edits from the shared folder (the `GhostCarrier.tsx` removal and about 270 lines out of `creator.css`). Check with the teammate that this was intended.
+
+## Next waves (rituals sprint, kept for history)
 
 **Wave 3: real photos and the open features (parallel).**
 
