@@ -1,0 +1,541 @@
+/* The carton box on the table (components/player/carton/CartonScene.tsx).
+   Every box layer is the same 1200 x 800 canvas; the box base is centred at x 50%, bottom at 90.4%, 52.8% wide.
+   The room photo is laid out like `background-size: cover` on a plate, so the box keeps its place on the table
+   on every screen: --ph is the plate height, and the table front is at 76% of it. */
+
+.cs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #070504;
+  font-family: var(--font-ui);
+  --r: 0.959; /* table.webp is 1030 x 1074 */
+}
+
+.cs-plate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  --ph: max(100cqh, calc(100cqw / var(--r)));
+  width: calc(var(--ph) * var(--r));
+  height: var(--ph);
+  transform: translate(-50%, -50%);
+}
+/* The room and the box photos dim with the light; the card and the surprises sit outside this filter. */
+.cs-lit {
+  position: absolute;
+  inset: 0;
+  filter: brightness(calc(0.28 + 0.72 * var(--light))) saturate(calc(0.65 + 0.35 * var(--light)));
+  transition: filter 1.8s ease;
+}
+.cs-room {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.cs-room-wide {
+  display: none;
+}
+@container (min-aspect-ratio: 1/1) {
+  .cs-plate {
+    --r: 1.6; /* table-wide.webp is 2000 x 1250, the same table centred at the same height */
+  }
+  .cs-room-tall {
+    display: none;
+  }
+  .cs-room-wide {
+    display: block;
+  }
+}
+
+/* ---------- The box ---------- */
+.cs-box {
+  --base: min(calc(var(--ph) * 0.42), 60cqw);
+  --bw: calc(var(--base) * 1.8927); /* 1200 / 634 */
+  position: absolute;
+  left: 50%;
+  top: calc(var(--ph) * 0.76 - var(--bw) * 0.6025); /* the base bottom (723 / 1200) on the table front */
+  width: var(--bw);
+  height: calc(var(--bw) * 0.6667);
+  transform: translateX(-50%);
+  transform-origin: 50% 90.4%;
+  perspective: calc(var(--bw) * 2.2);
+  transition:
+    transform 0.9s cubic-bezier(0.55, 0.05, 0.3, 1),
+    filter 0.9s ease;
+}
+.cs-l {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.cs-layers {
+  perspective: calc(var(--bw) * 2.2);
+}
+
+/* Closed by default; the open layers wait. */
+.cs-body,
+.cs-front,
+.cs-garland-open {
+  opacity: 0;
+  transition: opacity 0.16s linear;
+}
+.cs-closed,
+.cs-garland-closed {
+  opacity: 1;
+  transition: opacity 0.16s linear;
+}
+.cs-head,
+.cs-fingers {
+  opacity: 0;
+}
+.cs-flap {
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.5, 0, 0.75, 0.4) 0.25s,
+    opacity 0.12s linear 0.62s;
+}
+/* The hinge lines (FLAPS in scripts/prepare-carton.ts): mid-points at 26% / 74%, 36.3%, axes tilted outwards. */
+.cs-flap-l {
+  transform-origin: 26% 36.3%;
+  transform: rotate3d(-0.462, 0.887, 0, -100deg);
+}
+.cs-flap-r {
+  transform-origin: 74% 36.3%;
+  transform: rotate3d(0.462, 0.887, 0, 100deg);
+}
+
+.cs[data-open] .cs-closed,
+.cs[data-open] .cs-garland-closed {
+  opacity: 0;
+}
+.cs[data-open] .cs-body,
+.cs[data-open] .cs-front,
+.cs[data-open] .cs-garland-open {
+  opacity: 1;
+}
+.cs[data-open] .cs-flap {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform 0.75s cubic-bezier(0.2, 0.8, 0.25, 1) 0.08s,
+    opacity 0.1s linear 0.08s;
+}
+/* letterDrop: the flaps fold back in, then the closed photo returns. */
+.cs[data-stage="letterDrop"] .cs-body,
+.cs[data-stage="letterDrop"] .cs-front {
+  transition-delay: 0.72s;
+}
+.cs[data-stage="letterDrop"] .cs-closed,
+.cs[data-stage="letterDrop"] .cs-garland-closed {
+  transition-delay: 0.7s;
+}
+
+/* jolt: the box jumps once against the lock. */
+.cs[data-stage="jolt"] .cs-box {
+  animation: cs-jolt 0.6s cubic-bezier(0.3, 0, 0.3, 1);
+}
+@keyframes cs-jolt {
+  0% { transform: translateX(-50%); }
+  14% { transform: translateX(-50%) translateY(-3.2%) rotate(-0.8deg); }
+  30% { transform: translateX(-50%) translateY(0.4%) rotate(0.3deg); }
+  44% { transform: translateX(-50%) translateY(-1.1%) rotate(0.4deg); }
+  60% { transform: translateX(-50%) translateY(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* back: the box slides to the far end of the table, smaller and darker. */
+.cs[data-stage="back"] .cs-box {
+  transform: translateX(-50%) translateY(calc(var(--ph) * -0.265)) scale(0.48);
+  filter: brightness(0.5) saturate(0.7);
+}
+
+/* The warm light inside the opened Wish box. */
+.cs-glow {
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  top: 22%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 214, 150, 0.85), rgba(255, 180, 90, 0.35) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+  transition: opacity 0.8s ease 0.3s;
+}
+.cs[data-stage="opening"] .cs-glow,
+.cs[data-stage="open"] .cs-glow {
+  opacity: 0.9;
+}
+
+/* ---------- The head ---------- */
+.cs-head {
+  transform: translateY(36%);
+  transform-origin: 64.7% 45%; /* the chin, on the front edge */
+  filter: brightness(0.92) contrast(1.06) saturate(0.7);
+}
+.cs[data-stage="head"] .cs-head,
+.cs[data-stage="burst"] .cs-head {
+  filter: brightness(1.55) contrast(1.12) saturate(0.55);
+}
+.cs[data-stage="head"] .cs-fingers,
+.cs[data-stage="burst"] .cs-fingers {
+  filter: brightness(1.35) saturate(0.6);
+}
+.cs[data-stage="head"] .cs-head {
+  opacity: 1;
+  animation: cs-head 2.9s linear forwards;
+}
+.cs[data-stage="burst"] .cs-head {
+  opacity: 1;
+  transform: translateY(-0.5%) rotate(-2.6deg);
+}
+@keyframes cs-head {
+  0%,
+  7% { transform: translateY(36%); animation-timing-function: cubic-bezier(0.35, 0, 0.6, 1); }
+  /* the top of the skull, then a pause, then the eyes clear the edge */
+  19% { transform: translateY(17%); animation-timing-function: linear; }
+  24% { transform: translateY(15.5%); animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1); }
+  34.5% { transform: translateY(0); }
+  60% { transform: translateY(0) rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  76% { transform: translateY(-0.5%) rotate(-2.6deg); }
+  100% { transform: translateY(-0.5%) rotate(-2.6deg); }
+}
+.cs[data-stage="head"] .cs-fingers {
+  animation: cs-fingers 2.9s linear forwards;
+}
+.cs[data-stage="burst"] .cs-fingers {
+  opacity: 1;
+}
+@keyframes cs-fingers {
+  0%,
+  31% { opacity: 0; transform: translateY(2.4%); }
+  37% { opacity: 1; transform: translateY(0.3%); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  40% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Cold, dim room light: grows as the light drops, strongest for the head. */
+.cs-cold {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #6c80a0;
+  mix-blend-mode: multiply;
+  opacity: calc((1 - var(--light)) * 0.55);
+  transition: opacity 1.8s ease;
+}
+.cs[data-stage="head"] .cs-cold,
+.cs[data-stage="burst"] .cs-cold {
+  opacity: 0.6;
+}
+.cs[data-stage="lettered"] .cs-cold {
+  opacity: 0.12;
+}
+.cs-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 46% 42% at 50% 46%, transparent 30%, rgba(2, 3, 6, 0.86) 100%);
+  transition: opacity 1.4s ease;
+}
+.cs[data-stage="head"] .cs-dark {
+  opacity: 1;
+}
+.cs[data-stage="burst"] .cs-dark {
+  opacity: 1;
+  background: rgba(1, 1, 2, 0.92);
+  transition-duration: 0.25s;
+}
+
+/* ---------- The card ---------- */
+.cs-cardwrap {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  bottom: 44.5%; /* just behind the front edge of the closed lid (465 / 800), so the lid edge shows */
+  width: max(47%, min(240px, 64cqw));
+  transform: translateX(-50%);
+  perspective: calc(var(--bw) * 1.6);
+}
+.cs-card {
+  box-sizing: border-box;
+  padding: 0.9em 1.05em 0.85em;
+  border-radius: 2px;
+  color: #2b2118;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.55), transparent 60%),
+    linear-gradient(176deg, #f3ead7 0%, #e9dcc0 70%, #dccba8 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.12) inset,
+    0 6px 10px -4px rgba(0, 0, 0, 0.55);
+  transform-origin: 50% 100%;
+  transform: rotateX(40deg);
+  filter: brightness(calc(0.5 + 0.5 * var(--light)));
+  font-size: clamp(14px, calc(var(--bw) * 0.0275), 18px);
+  line-height: 1.32;
+  text-align: center;
+  transition:
+    transform 0.7s cubic-bezier(0.25, 0.75, 0.25, 1),
+    opacity 0.45s ease,
+    filter 0.7s ease;
+}
+.cs-card p {
+  margin: 0;
+}
+.cs-card-to {
+  font-family: var(--font-letter);
+  font-size: 1.18em;
+  margin-bottom: 0.25em !important;
+}
+.cs-card-text {
+  overflow-wrap: anywhere;
+}
+.cs-card-from {
+  margin-top: 0.45em !important;
+  font-size: 0.9em;
+  font-style: italic;
+  color: #4a3b2c;
+}
+.cs[data-card="aside"] .cs-card {
+  transform: translate(-96%, 92%) rotate(-9deg) rotateX(62deg) scale(0.92);
+  filter: brightness(calc(0.4 + 0.45 * var(--light)));
+}
+.cs[data-card="raised"] .cs-card {
+  transform: translateY(-46%) scale(1.32);
+  filter: none;
+  transition-duration: 0.6s;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 24px 40px -12px rgba(0, 0, 0, 0.75);
+}
+.cs[data-card="gone"] .cs-card {
+  transform: translateY(40%) scale(0.62) rotateX(30deg);
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.55, 0, 0.9, 0.5),
+    opacity 0.3s ease 0.15s;
+}
+
+@container (max-aspect-ratio: 1/1) {
+  .cs[data-card="aside"] .cs-card {
+    transform: translate(-40%, 128%) rotate(-6deg) rotateX(62deg) scale(0.86);
+  }
+}
+
+/* ---------- The spirit board slot ---------- */
+.cs-board {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 66%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: cs-board-in 0.9s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+@keyframes cs-board-in {
+  from { transform: translateY(38%); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---------- Controls ---------- */
+.cs-actions {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  bottom: max(20px, 6%);
+  display: flex;
+  justify-content: center;
+}
+.cs-open {
+  min-height: 48px;
+  min-width: 200px;
+  font-size: 18px;
+}
+
+/* ---------- Wish surprises ---------- */
+.cs-surprise {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.cs-snow {
+  position: absolute;
+  left: -40%;
+  right: -40%;
+  top: -110%;
+  bottom: 20%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 80%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 15%, #000 80%, transparent);
+}
+.cs-snow span {
+  position: absolute;
+  top: -4%;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 35%, rgba(255, 255, 255, 0.4) 60%, transparent 72%);
+  opacity: var(--o);
+  animation: cs-snow var(--t) linear var(--d) infinite;
+}
+@keyframes cs-snow {
+  from { transform: translate(0, 0); }
+  50% { transform: translate(var(--w), 55cqh); }
+  to { transform: translate(0, 110cqh); }
+}
+.cs-star {
+  position: absolute;
+  left: 43%;
+  top: 22%;
+  width: 14%;
+  opacity: 0;
+  animation:
+    cs-star-rise 1.4s cubic-bezier(0.2, 0.8, 0.25, 1) 0.55s forwards,
+    cs-bob 3s ease-in-out 1.95s infinite;
+}
+@keyframes cs-star-rise {
+  from { opacity: 0; transform: translateY(50%) scale(0.5); }
+  to { opacity: 1; transform: translateY(-120%) scale(1); }
+}
+@keyframes cs-bob {
+  0%, 100% { transform: translateY(-120%) scale(1); }
+  50% { transform: translateY(-132%) scale(1) rotate(4deg); }
+}
+.cs-candy {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  width: calc(var(--bw) * 0.05);
+  height: calc(var(--bw) * 0.024);
+  margin-left: calc(var(--bw) * -0.025);
+  opacity: 0;
+  animation: cs-candy 1.5s cubic-bezier(0.3, 0.6, 0.4, 1) calc(0.45s + var(--d)) forwards;
+}
+.cs-candy i {
+  position: absolute;
+  inset: 0 22%;
+  border-radius: 40%;
+  background: radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, 0.6), transparent 45%), var(--c);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+.cs-candy::before,
+.cs-candy::after {
+  content: "";
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  width: 26%;
+  background: var(--c);
+  opacity: 0.85;
+}
+.cs-candy::before {
+  left: 0;
+  clip-path: polygon(0 0, 100% 35%, 100% 65%, 0 100%);
+}
+.cs-candy::after {
+  right: 0;
+  clip-path: polygon(100% 0, 0 35%, 0 65%, 100% 100%);
+}
+@keyframes cs-candy {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0); }
+  10% { opacity: 1; }
+  45% { transform: translate(calc(var(--tx) * 0.7), var(--rise)) rotate(calc(var(--rot) * 0.5)); }
+  100% { opacity: 1; transform: translate(var(--tx), var(--fall)) rotate(var(--rot)); }
+}
+.cs-ghost {
+  position: absolute;
+  left: 42%;
+  top: 14%;
+  width: 16%;
+  opacity: 0;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+  animation:
+    cs-ghost-rise 1.3s cubic-bezier(0.2, 0.8, 0.25, 1) 0.7s forwards,
+    cs-ghost-bob 2.6s ease-in-out 2s infinite;
+}
+@keyframes cs-ghost-rise {
+  from { opacity: 0; transform: translateY(60%) scale(0.6); }
+  to { opacity: 1; transform: translateY(-70%) scale(1); }
+}
+@keyframes cs-ghost-bob {
+  0%, 100% { transform: translateY(-70%) rotate(-3deg); }
+  50% { transform: translateY(-82%) rotate(3deg); }
+}
+
+/* ---------- Reduced motion: opacity only, same timings ---------- */
+.cs.is-reduced .cs-box {
+  transition: filter 0.9s ease;
+  animation: cs-fade 0.5s ease both;
+}
+@keyframes cs-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.cs.is-reduced[data-stage="jolt"] .cs-box {
+  animation: cs-fade 0.5s ease both;
+}
+.cs.is-reduced .cs-flap,
+.cs.is-reduced[data-open] .cs-flap {
+  transform: none;
+  transition: opacity 0.4s ease;
+}
+.cs.is-reduced .cs-card {
+  transition: opacity 0.45s ease, filter 0.7s ease;
+}
+.cs.is-reduced[data-stage="head"] .cs-head {
+  animation: none;
+  transform: none;
+  opacity: 1;
+  transition: opacity 0.8s ease 0.3s;
+}
+.cs.is-reduced[data-stage="head"] .cs-fingers {
+  animation: none;
+  opacity: 1;
+  transition: opacity 0.4s ease 0.9s;
+}
+.cs.is-reduced .cs-board {
+  animation: cs-fade 0.6s ease both;
+}
+.cs.is-reduced .cs-snow span,
+.cs.is-reduced .cs-candy,
+.cs.is-reduced .cs-star,
+.cs.is-reduced .cs-ghost {
+  animation: cs-fade 0.6s ease 0.5s both;
+}
+.cs.is-reduced .cs-snow span {
+  top: var(--x);
+}
+.cs.is-reduced .cs-star {
+  transform: translateY(-120%);
+}
+.cs.is-reduced .cs-ghost {
+  transform: translateY(-70%);
+}
+.cs.is-reduced .cs-candy {
+  transform: translate(var(--tx), var(--fall)) rotate(var(--rot));
+}
+
+.cs-l {
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+

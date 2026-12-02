@@ -888,3 +888,20 @@
     animation: none;
   }
 }
+
+/* ---------- entry "spell": the recipient spells N letters, Clear beside the strip ---------- */
+.spirit-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+.spirit-strip-row .spirit-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+}
+.spirit-strip-row .spirit-clear:disabled {
+  opacity: 0.35;
+}

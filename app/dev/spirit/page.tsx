@@ -13,6 +13,7 @@ export const metadata = { title: "Spirit board review | Wish & Dread", robots: {
  *   /dev/spirit?variant=lid&aspect=1  the same in a square panel (aspect = width / height, 0.75 to 1)
  *   /dev/spirit?lives=1    the old one-strike board
  *   /dev/spirit?entry=after-demon&word=POD  the lying demon spells DOP, then the recipient enters 3 letters
+ *   /dev/spirit?entry=spell&word=POD  no demon: the recipient spells 3 letters, unjudged, against gentle pulls
  */
 export default async function SpiritReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (isProduction()) {
@@ -33,7 +34,7 @@ export default async function SpiritReviewPage({ searchParams }: { searchParams:
       initialVariant={q.variant === "lid" ? "lid" : "table"}
       lives={lives}
       aspect={aspect}
-      entry={q.entry === "after-demon" ? "after-demon" : "free"}
+      entry={q.entry === "after-demon" || q.entry === "spell" ? q.entry : "free"}
     />
   );
 }

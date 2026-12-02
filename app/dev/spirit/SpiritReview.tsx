@@ -17,7 +17,7 @@ interface Props {
   /** Lid panel width / height. */
   aspect: number;
   /** "after-demon": the demon spells the word reversed, then the recipient enters it unjudged. */
-  entry: "free" | "after-demon";
+  entry: "free" | "after-demon" | "spell";
 }
 
 /**
@@ -34,6 +34,7 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
   const [sound, setSound] = useState(false);
   const sfx = useMemo(() => createSfx(), []);
   const afterDemon = entry === "after-demon";
+  const unjudged = afterDemon || entry === "spell";
   const [enteredValue, setEnteredValue] = useState<string | null>(null);
   const reset = () => {
     setEnteredValue(null);
@@ -89,16 +90,18 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
         >
           {sound ? "Sound on" : "Turn sound on"}
         </button>
-        {!afterDemon && (
+        {!unjudged && (
           <p data-testid="spirit-misses" style={{ margin: 0, color: "#f2e2c6", minWidth: 96, textAlign: "center" }}>
             Misses {misses} of {lives}
           </p>
         )}
         <p data-testid="spirit-result" role="status" style={{ margin: 0, color: "#f2e2c6", minWidth: 120, textAlign: "center" }}>
-          {afterDemon
+          {unjudged
             ? enteredValue
               ? `Entered: ${enteredValue} (${enteredValue === word.toUpperCase() ? "right" : "wrong"})`
-              : "Watch the demon, then enter the word."
+              : afterDemon
+                ? "Watch the demon, then enter the word."
+                : "Spell the word."
             : result
               ? `Result: ${result}`
               : "Spell the word."}

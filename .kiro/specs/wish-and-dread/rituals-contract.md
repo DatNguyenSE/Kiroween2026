@@ -417,3 +417,55 @@ Ownership (wave 2):
 | Player | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `components/player/scare/ImpactOverlay.tsx` (the hide-read prop only), `app/globals.css` (player rules), `components/player/box3d/box3d.css` (layout only) |
 | E2E | `e2e/**` |
 | Spec | `.kiro/specs/wish-and-dread/requirements.md`, `design.md`, `tasks.md`, `.kiro/steering/product.md`, `docs/HANDOFF.md` (START HERE only) |
+
+
+---
+
+# Carton box sprint (decided 2026-12-03, replaces the wooden box and the key-before-board flow)
+
+## Decisions (final, from the user)
+
+- Two occasions only: **Christmas** and **Halloween** (Congrats and Something else are dropped from the box flow).
+- One shared background for every card: the team's own photo of a dark room with a pale tablecloth table lit from above (`public/photo/carton/table.webp`, wide screens `table-wide.webp`).
+- On the table: a real **carton box** from the team's own photos (`public/photo/carton/*`, built by `scripts/prepare-carton.ts`). Christmas: a green pine garland wraps the box. Halloween: a plain carton. Before the first tap the scene is identical in both moods.
+- Image policy exception: the head peeking from the box is a photo made by the team for this project (the user confirmed it), recorded in `docs/attributions/carton.md`.
+- **Wish:** tap "Open the box" -> the two side flaps fold open (3D) -> a realistic surprise rises from inside (Christmas snow and a small star; Halloween candies and a small friendly ghost) -> the final card.
+- **Dread:**
+  1. Tap "Open the box" -> the box stays shut (a small jolt) -> the KeyModal opens `locked` ("This box needs a key.", input blurred and disabled, button "Summon the demon"). Room light dims slowly.
+  2. "Summon the demon" -> the box slides back to the far end of the table (smaller, dimmer) and the spirit board (table look of branch `dat`, with its candles) slides in at the front of the table.
+  3. The recipient spells exactly N letters on the board (`entry="spell"`): nothing is judged on the board; the spirit pulls the planchette gently toward wrong letters.
+  4. After the N-th letter the board slides away, the box comes back to the front, and the KeyModal opens `unlocked`. The recipient types the key (all N letters) and submits ONCE.
+  5. Wrong key: the box flaps open by themselves, the head rises slowly from inside and stares for at least 2 s, then the Hand_Scare, then the ImpactOverlay with ONLY "Try again" (no Skip, no Read). Try again -> back to step 2 (board), the next hand faster.
+  6. Right key: the flaps open, the letter (card) rises in front of the viewer with the opening text for about 2 s, it drops, the box is shut again, about 1 s pause, the head rises and stares about 2 s, then the Hand_Scare `tooEasy`, then the ImpactOverlay with ONLY "Read the letter", then the final card ("Prank someone else").
+- No Skip anywhere in Dread; Mute stays.
+
+## CartonScene contract (Carton agent)
+
+`components/player/carton/CartonScene.tsx`:
+```tsx
+<CartonScene theme="christmas" | "halloween" mood="wish" | "dread"
+  stage="closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "lettered" | "letterDrop" | "burst"
+  light={0..1} recipientName senderName cardText reduced sfx
+  onOpenRequest onStageDone={(stage) => void} board={ReactNode} />
+```
+- `closed`: the box on the table with the card lying on top (`box-card`, readable at 360 px) and the button `open-box` "Open the box" (DOM, at least 44 px, autofocus). Identical markup in both moods.
+- `jolt` (Dread, about 600 ms): the box jumps a little, `sfx("thud")`, then `onStageDone("jolt")`.
+- `opening` (Wish): the flaps fold open (CSS 3D on `flap-left`/`flap-right` from `box-open-body`), the surprise, `onStageDone("opening")` after `BOX.wishSurpriseMs`.
+- `back`: the box slides to the far end of the table (smaller, darker) and `board` children render at the front of the table; `front`: the box returns to the front (board gone), `onStageDone("front")` when settled (about 900 ms).
+- `head`: the flaps open by themselves (creak), the head rises slowly behind the front wall (head layer masked by `box-open-front`), the fingers grip the edge, a held stare with a tiny tilt, `onStageDone("head")` after about 2500 ms (2000 ms of stare).
+- `lettered`: flaps open and the card rises in front of the viewer with the opening text, `onStageDone("lettered")` after `SPIRIT.tooEasyHoldMs`.
+- `letterDrop`: the card falls back, the flaps close, `onStageDone("letterDrop")` after about 1000 ms (the pause before the head).
+- `burst`: dark, the hand is mounted by the Player on top.
+- `light` dims everything (the room and the box). Root `data-testid="carton"` with `data-stage`, `data-theme`.
+- Reduced motion: opacity only, same timings.
+
+## SpiritBoard (Board agent): `entry="spell"` is built (no demon, no judging, gentle pull toward wrong letters, `onEntered(value)` after N letters).
+
+## Ownership
+
+| Agent | Owns |
+|---|---|
+| Carton | `components/player/carton/**`, `public/photo/carton/**`, `scripts/prepare-carton.ts`, `app/dev/carton/**`, `docs/attributions/carton.md` |
+| Player (wave B) | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `app/globals.css` (player rules), `components/player/scare/ImpactOverlay.tsx` (props only) |
+| Occasions (wave B) | `lib/cards/types.ts`, `lib/cards/defaults.ts`, `lib/templates.ts`, `templates/manifest.json`, `lib/cards/service.ts` (theme fallback only), `components/landing/**`, `components/creator/Creator.tsx` (occasion chips only), tests that depend on occasions |
+| E2E (wave B) | `e2e/**` |
