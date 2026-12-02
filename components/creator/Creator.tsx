@@ -97,11 +97,12 @@ export function Creator({ mood, initialOccasion }: Props) {
   const copy = COPY[mood];
   const say = hauntedVoice(mood); // haunted creator (43): Dread wording for the Creator's own errors
   const [recipientName, setRecipientName] = useState("");
-  const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "congrats");
+  const [occasion, setOccasionState] = useState<OccasionId>(initialOccasion ?? "christmas");
   // Each occasion brings its own Template in this mood (35.3).
   const template: TemplateEntry = templateFor(occasion, mood);
   const isCard = template.kind === "card";
-  const [customOccasion, setCustomOccasion] = useState("");
+  // Christmas and Halloween only (carton box sprint): no custom occasion name any more.
+  const customOccasion = "";
   const [openingDraft, setOpeningText] = useState("");
   const [finalDraft, setFinalMessage] = useState("");
   const [edited, setEdited] = useState({ opening: false, final: false });
@@ -466,7 +467,7 @@ export function Creator({ mood, initialOccasion }: Props) {
     </p>
   );
   const editable = step === "style";
-  const occasionLabel = occasion === "custom" ? customOccasion.trim() || "Something else" : OCCASIONS.find((o) => o.id === occasion)?.label;
+  const occasionLabel = OCCASIONS.find((o) => o.id === occasion)?.label;
   const clipName = (slot: Slot) => (slots[slot].kind === "template" ? builtIn(slot).label : slots[slot].fileName ?? "Your upload");
 
   return (
@@ -549,19 +550,6 @@ export function Creator({ mood, initialOccasion }: Props) {
                   ))}
                 </div>
               </fieldset>
-              {occasion === "custom" && (
-                <div className="field">
-                  <label htmlFor="customOccasion">Your occasion</label>
-                  <input
-                    id="customOccasion"
-                    type="text"
-                    value={customOccasion}
-                    maxLength={TEXT_LIMITS.customOccasion}
-                    placeholder="e.g. first marathon"
-                    onChange={(e) => setCustomOccasion(e.target.value)}
-                  />
-                </div>
-              )}
             </>
           )}
 

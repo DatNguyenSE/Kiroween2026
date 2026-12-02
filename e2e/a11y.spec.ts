@@ -18,7 +18,7 @@ test("no horizontal scroll at 360 px and no serious axe violations", async ({ pa
 
 test("a Dread card works with the keyboard only: Open the box, sound, the spirit board, Try again, Read the letter", async ({ page }) => {
   test.setTimeout(150_000);
-  await fillBasics(page, { recipient: "Kai", occasion: "congrats", spiritWord: "owl" });
+  await fillBasics(page, { recipient: "Kai", occasion: "halloween", spiritWord: "owl" });
   const link = await publish(page);
   await page.goto(link);
   await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
@@ -32,10 +32,10 @@ test("a Dread card works with the keyboard only: Open the box, sound, the spirit
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
   await expect(page.getByTestId("skip")).toHaveCount(0);
-  // Tab to the hidden letter input and type the demon's LWO; the message's only button takes focus.
-  await passDread(page, { word: "OWL", answer: "wrong-board", keyboard: true });
+  // Tab to the hidden letter input, spell OWL, then a wrong key; the message's only button takes focus.
+  await passDread(page, { word: "OWL", answer: "wrong-key", keyboard: true });
   await retryAfterScare(page, { keyboard: true });
-  // OWL on the board, then OWL in the focused key input and Enter.
+  // OWL on the board again, then OWL in the focused key input and Enter.
   await passDread(page, { word: "OWL", answer: "right", keyboard: true });
   await readAfterScare(page, { keyboard: true });
   await page.getByTestId("prank-cta").focus();
@@ -77,10 +77,10 @@ test("reduced motion: no drip animation, a still board and opacity-only scare, a
       return name;
     });
   expect(anim).toBe("none");
-  await expect(page.getByTestId("wood-box")).toHaveClass(/\bis-reduced\b/);
+  await expect(page.getByTestId("carton")).toHaveClass(/\bis-reduced\b/);
   await summonDemon(page);
   await expect(page.getByTestId("spirit-board")).toHaveClass(/\bspirit-reduced\b/);
-  await passDread(page, { word: "KIRO", answer: "wrong-board" });
+  await passDread(page, { word: "KIRO", answer: "wrong-key" });
   await expect(page.getByTestId("impact-overlay")).toHaveClass(/\bimpact-reduced\b/, { timeout: 25_000 });
   await retryAfterScare(page);
   await passDread(page, { word: "KIRO", answer: "right" });

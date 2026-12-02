@@ -1,46 +1,27 @@
-import type { Mood, OccasionId, TextStyle } from "./types";
+import type { Mood, TextStyle } from "./types";
 
 /**
  * Editable default text suggested from the occasion and name (Requirement 1.2), in the voice of the
- * mood (31.7): sincere for Wish, teasing for Dread.
+ * mood (31.7): sincere for Wish, teasing for Dread. Removed or unknown occasions get the Halloween text,
+ * like `themeOf`. `customOccasion` is kept for older callers and ignored.
  */
-export function suggestText(occasion: OccasionId, recipientName: string, customOccasion = "", mood: Mood = "dread"): { opening: string; final: string } {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so older callers keep their argument order
+export function suggestText(occasion: string, recipientName: string, _customOccasion = "", mood: Mood = "dread"): { opening: string; final: string } {
   const name = recipientName.trim() || "you";
-  const custom = customOccasion.trim();
   const wish = mood === "wish";
-  switch (occasion) {
-    case "christmas":
-      return {
-        opening: `Merry Christmas, ${name}!`,
-        final: wish
-          ? `Merry Christmas, ${name}. Wishing you a warm, bright season and a year full of good things.`
-          : `Merry Christmas, ${name}. Sorry about the fright. You are on my nice list, always.`,
-      };
-    case "congrats":
-      return {
-        opening: `Congratulations, ${name}!`,
-        final: wish
-          ? `Congratulations, ${name}! You worked so hard for this. I am so proud of you.`
-          : `Congratulations, ${name}. Sorry for the scare. You earned every bit of this.`,
-      };
-    case "halloween":
-      return {
-        opening: `Happy Halloween, ${name}!`,
-        final: wish ? `Happy Halloween, ${name}. Here is to sweet treats and good company.` : `Happy Halloween, ${name}. Thanks for being a good sport. Treats are on me.`,
-      };
-    case "custom":
-    default:
-      if (wish) {
-        return custom
-          ? { opening: `Happy ${custom}, ${name}!`, final: `Happy ${custom}, ${name}. Thinking of you and wishing you every good thing.` }
-          : { opening: `Something special for ${name}!`, final: `${name}, thinking of you and wishing you every good thing.` };
-      }
-      return custom
-        ? { opening: `Happy ${custom}, ${name}!`, final: `Happy ${custom}, ${name}. Sorry for the fright. You deserve every good thing.` }
-        : { opening: `Something special for ${name}!`, final: `${name}, sorry for the fright. You deserve every good thing.` };
+  if (occasion === "christmas") {
+    return {
+      opening: `Merry Christmas, ${name}!`,
+      final: wish
+        ? `Merry Christmas, ${name}. Wishing you a warm, bright season and a year full of good things.`
+        : `Merry Christmas, ${name}. Sorry about the fright. You are on my nice list, always.`,
+    };
   }
+  return {
+    opening: `Happy Halloween, ${name}!`,
+    final: wish ? `Happy Halloween, ${name}. Here is to sweet treats and good company.` : `Happy Halloween, ${name}. Thanks for being a good sport. Treats are on me.`,
+  };
 }
-
 /**
  * Auto Style presets (Requirement 3.1). The opening text is the same in both moods, because the greeting and
  * the ritual wait must look identical until the first gesture (32.4, 41.3). Only the final card differs:

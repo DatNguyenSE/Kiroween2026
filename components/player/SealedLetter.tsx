@@ -10,7 +10,6 @@ import "./envelope.css";
 export const WAX_TONE: Record<PlayableCard["theme"], WaxTone> = {
   christmas: "oxblood",
   halloween: "plum",
-  congrats: "gold",
 };
 /** Longer names get smaller handwriting so "For …" never runs into the seal at 360 px (names allow 60). */
 const LONG_NAME = 14;

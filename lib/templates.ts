@@ -1,5 +1,5 @@
 import manifestJson from "@/templates/manifest.json";
-import type { Mood, OccasionId } from "./cards/types";
+import type { Mood } from "./cards/types";
 
 /** The only reader of templates/manifest.json (Requirement 24.1). */
 export interface TemplateClip {
@@ -16,15 +16,15 @@ export interface TemplateClip {
   momentaryMaxLufs: number | null;
 }
 
-/** The occasion look a Template belongs to (Requirement 35). `custom` cards use `congrats`. */
-export type OccasionTheme = "christmas" | "halloween" | "congrats";
-export const OCCASION_THEMES: readonly OccasionTheme[] = ["christmas", "halloween", "congrats"];
+/** The occasion look a Template belongs to (Requirement 35, carton box sprint: Christmas and Halloween only). */
+export type OccasionTheme = "christmas" | "halloween";
+export const OCCASION_THEMES: readonly OccasionTheme[] = ["christmas", "halloween"];
 /**
- * The look of an occasion. `custom` and any unknown value (an old card row or a stale client that still
- * sends a removed occasion) fall back to `congrats`, so `templateFor` never throws for an occasion.
+ * The look of an occasion. Removed occasions (`congrats`, `custom`, `anniversary`, `birthday`) and any
+ * unknown value (an old card row or a stale client) fall back to `halloween`, so `templateFor` never throws.
  */
 export const themeOf = (occasion: string): OccasionTheme =>
-  (OCCASION_THEMES as readonly string[]).includes(occasion) ? (occasion as OccasionTheme) : "congrats";
+  (OCCASION_THEMES as readonly string[]).includes(occasion) ? (occasion as OccasionTheme) : "halloween";
 
 /** Animated cards are drawn by the Player (components/player/AnimatedCard.tsx); they have no video file. */
 export type CardTheme = "christmas" | "halloween";
@@ -70,8 +70,8 @@ export function getTemplate(id: string): TemplateEntry | undefined {
   return manifest.templates.find((t) => t.id === id);
 }
 
-/** The Template the Creator uses for an occasion in a mood (35.3). */
-export function templateFor(occasion: OccasionId, mood: Mood): TemplateEntry {
+/** The Template the Creator uses for an occasion in a mood (35.3). Removed or unknown occasions use `themeOf`. */
+export function templateFor(occasion: string, mood: Mood): TemplateEntry {
   const theme = themeOf(occasion);
   const t = manifest.templates.find((x) => x.occasion === theme && x.mood === mood);
   if (!t) throw new Error(`No ${mood} template for ${theme} in templates/manifest.json.`);

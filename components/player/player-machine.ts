@@ -42,6 +42,19 @@ import type { RitualKind } from "@/lib/rituals";
  * (OPEN_AT_SCARE) goes from the box straight to hand, kind "wrong". The gift-box lid events (SPIRIT_MISS,
  * SPIRIT_WRONG, SPIRIT_RIGHT) are ignored in the box flow; `misses` stays 0 and is kept for the old states.
  *
+ * The carton box (`carton: true`, rituals contract "Carton box sprint") replaces the wooden box. Stage-done
+ * events (STAGE_DONE) come from CartonScene `onStageDone`:
+ *   Wish:  box -> BOX_OPEN -> opening (flaps fold open, the surprise) -> STAGE_DONE opening -> final
+ *   Dread: box -> BOX_OPEN -> jolt -> STAGE_DONE jolt -> keyLocked -> SUMMON -> board (CartonScene `back`, the
+ *          recipient spells N letters, nothing judged) -> BOARD_ENTERED -> boxFront -> STAGE_DONE front -> keyOpen
+ *          keyOpen -> KEY_SUBMITTED {right: false} -> head (wrong) -> STAGE_DONE head -> hand (wrong)
+ *                  -> HAND_IMPACT -> aftermath -> RETRY -> board (attempts + 1; only RETRY)
+ *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered -> STAGE_DONE lettered -> letterDrop
+ *                  -> STAGE_DONE letterDrop -> head (tooEasy) -> STAGE_DONE head -> hand (tooEasy)
+ *                  -> HAND_IMPACT -> aftermath -> READ -> final (only READ)
+ * No Skip in Dread; Wish keeps Skip in the opening. The wrong-answer preview (OPEN_AT_SCARE) goes from the box
+ * straight to head, kind wrong, then the hand.
+ *
  * The Open Letter (or Open the box) tap turns sound on (39.1, 49.7). The recipient never picks the mood (32.2).
  */
 export type Scene =
@@ -59,6 +72,10 @@ export type Scene =
   | "keyLocked"
   | "keyOpen"
   | "lettered"
+  | "jolt"
+  | "boxFront"
+  | "head"
+  | "letterDrop"
   | "hand"
   | "aftermath"
   | "final"
@@ -96,12 +113,19 @@ export interface PlayerState {
   box: boolean;
   /** Box flow, Dread: wrong letters on the current board, 0 to SPIRIT.lives. Never shown as a number. */
   misses: number;
+  /** The carton box flow (implies `box`). */
+  carton: boolean;
 }
 
 export interface PlayerOptions {
   spirit?: boolean;
   box?: boolean;
+  /** The carton box flow; sets `box` too. */
+  carton?: boolean;
 }
+
+/** CartonScene stages that report STAGE_DONE. */
+export type CartonDoneStage = "jolt" | "opening" | "front" | "head" | "lettered" | "letterDrop";
 
 export type PlayerEvent =
   | { type: "OPEN" }
@@ -147,10 +171,12 @@ export type PlayerEvent =
   /** Wooden box, Dread: the board's N letters are in; `right` when they equal the secret word. */
   | { type: "BOARD_ENTERED"; right: boolean }
   /** Wooden box, Dread: the key lock was submitted; `right` when the key equals the secret word. */
-  | { type: "KEY_SUBMITTED"; right: boolean };
+  | { type: "KEY_SUBMITTED"; right: boolean }
+  /** Carton box: CartonScene finished a timed stage (`onStageDone`). */
+  | { type: "STAGE_DONE"; stage: CartonDoneStage };
 
 export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritual: RitualKind | null = null, options: PlayerOptions = {}): PlayerState => ({
-  scene: options.box ? "box" : "sealed",
+  scene: options.box || options.carton ? "box" : "sealed",
   kind,
   hasScare,
   ritual,
@@ -163,8 +189,9 @@ export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritu
   spirit: options.spirit ?? false,
   attempts: 0,
   scareKind: null,
-  box: options.box ?? false,
+  box: (options.box || options.carton) ?? false,
   misses: 0,
+  carton: options.carton ?? false,
 });
 
 /** A Dread video card's starting state (without a spirit challenge). */
@@ -175,7 +202,85 @@ const SKIPPABLE: Scene[] = ["greeting", "jumpscare", "card", "ritual", "opening"
 /** The old gift-box lid board events, ignored in the wooden box flow. */
 const LID_EVENTS: PlayerEvent["type"][] = ["SPIRIT_MISS", "SPIRIT_WRONG", "SPIRIT_RIGHT"];
 
+/** Which CartonScene stage finishes each carton scene. */
+const CARTON_DONE: Partial<Record<Scene, CartonDoneStage>> = {
+  jolt: "jolt",
+  opening: "opening",
+  boxFront: "front",
+  head: "head",
+  lettered: "lettered",
+  letterDrop: "letterDrop",
+};
+
+/** The carton box flow. Returns null for events it leaves to the shared handlers (sound, reset). */
+function cartonReducer(state: PlayerState, event: PlayerEvent): PlayerState | null {
+  const s = state.scene;
+  switch (event.type) {
+    case "SOUND_ON":
+    case "MUTE":
+    case "RESET":
+      return null;
+    case "BOX_OPEN":
+      if (s !== "box") return state;
+      return {
+        ...state,
+        scene: state.spirit ? "jolt" : "opening",
+        soundOn: true,
+        attempts: 0,
+        scareKind: null,
+        misses: 0,
+        transitioning: false,
+        run: state.run + 1,
+      };
+    case "OPEN_AT_SCARE":
+      // The wrong-answer preview: the head rises at once, then the hand.
+      return s === "box" && state.spirit ? { ...state, scene: "head", scareKind: "wrong", attempts: 0, soundOn: true, run: state.run + 1 } : state;
+    case "STAGE_DONE": {
+      if (CARTON_DONE[s] !== event.stage) return state;
+      switch (s) {
+        case "opening":
+          return { ...state, scene: "final" };
+        case "jolt":
+          return { ...state, scene: "keyLocked" };
+        case "boxFront":
+          return { ...state, scene: "keyOpen" };
+        case "lettered":
+          return { ...state, scene: "letterDrop" };
+        case "letterDrop":
+          return { ...state, scene: "head" };
+        case "head":
+          return { ...state, scene: "hand" };
+        default:
+          return state;
+      }
+    }
+    case "SUMMON":
+      return s === "keyLocked" ? { ...state, scene: "board", scareKind: null } : state;
+    case "BOARD_ENTERED":
+      // The board judges nothing: the key decides.
+      return s === "board" ? { ...state, scene: "boxFront" } : state;
+    case "KEY_SUBMITTED":
+      if (s !== "keyOpen") return state;
+      return event.right ? { ...state, scene: "lettered", scareKind: "tooEasy" } : { ...state, scene: "head", scareKind: "wrong" };
+    case "HAND_IMPACT":
+      return s === "hand" ? { ...state, scene: "aftermath" } : state;
+    case "RETRY":
+      return s === "aftermath" && state.scareKind === "wrong" ? { ...state, scene: "board", scareKind: null, attempts: state.attempts + 1 } : state;
+    case "READ":
+      return s === "aftermath" && state.scareKind === "tooEasy" ? { ...state, scene: "final" } : state;
+    case "SKIP":
+      return !state.spirit && s === "opening" ? { ...state, scene: "final" } : state;
+    default:
+      // Envelope, media, ritual, lid-board and wooden-box events do nothing here.
+      return state;
+  }
+}
+
 export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerState {
+  if (state.carton) {
+    const next = cartonReducer(state, event);
+    if (next) return next;
+  }
   if (state.box && state.spirit) {
     // The wooden box, Dread: no Skip anywhere, and the lid board is gone.
     if (event.type === "SKIP" || LID_EVENTS.includes(event.type)) return state;
@@ -252,7 +357,7 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
     case "MUTE":
       return { ...state, soundOn: false };
     case "RESET":
-      return { ...playerStateFor(state.hasScare, state.kind, state.ritual, { spirit: state.spirit, box: state.box }), run: state.run };
+      return { ...playerStateFor(state.hasScare, state.kind, state.ritual, { spirit: state.spirit, box: state.box, carton: state.carton }), run: state.run };
     case "REFUSED_DONE":
       return state.scene === "refuse" ? { ...state, scene: "board", scareKind: null } : state;
     case "SPIRIT_WRONG":

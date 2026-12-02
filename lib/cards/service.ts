@@ -11,7 +11,7 @@ import { getTemplate, templateFor, themeOf, type TemplateEntry } from "../templa
 import { AUTO_FINAL_STYLE, AUTO_OVERLAY_STYLE } from "./defaults";
 import { timedDurationMs } from "./duration";
 import { isWellFormedToken, newCardToken, sha256 } from "./token";
-import { OCCASIONS, parseMood, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
+import { parseMood, type Mood, type OccasionId, type PlayableCard, type PlayableClip, type Slot, type SlotChoice } from "./types";
 import { spiritDefaults } from "./spirit";
 import { parsePublishInput, type SlotInput } from "./validate";
 
@@ -164,7 +164,7 @@ export async function lookupCard(token: string): Promise<CardLookup> {
 
 /**
  * The Template a stored slot names. Older rows may name a Template that was removed or renamed
- * (anniversary, birthday): they use the current Template of their occasion and mood, so reading never throws.
+ * (anniversary, birthday, congrats): they use the current Template of their occasion and mood, so reading never throws.
  */
 function slotTemplate(choice: SlotChoice | null, occasion: OccasionId, mood: Mood): TemplateEntry | undefined {
   if (choice?.kind !== "template") return undefined;
@@ -198,7 +198,8 @@ async function clipFor(token: string, slot: Slot, choice: SlotChoice | null, t: 
 
 export async function toPlayable(card: CardRow): Promise<PlayableCard> {
   const mood = parseMood(card.mood);
-  const occasion = (OCCASIONS.some((o) => o.id === card.occasion) ? card.occasion : "custom") as OccasionId;
+  // Rows from removed occasions (congrats, custom, anniversary, birthday) play in the Halloween look.
+  const occasion: OccasionId = themeOf(card.occasion ?? "");
   const g = slotTemplate(card.greetingSlot, occasion, mood);
   const kind: PlayableCard["kind"] = g?.kind === "card" ? "card" : "video";
   return {

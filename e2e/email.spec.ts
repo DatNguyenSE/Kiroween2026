@@ -5,7 +5,7 @@ import { fillBasics, openAsRecipient, openCard, passDread, publish, readAfterSca
 // Scenario 6 (Req 27.8): email through the LOCAL MOCK MAILBOX (no live provider credentials).
 test("named email: subject names the sender and the link opens the card", async ({ page, browser }) => {
   const addr = `named-${Date.now()}@example.com`;
-  await fillBasics(page, { recipient: "Robin", occasion: "congrats", sender: "Quinn" });
+  await fillBasics(page, { recipient: "Robin", occasion: "christmas", sender: "Quinn" });
   await publish(page);
   await page.getByTestId("recipient-email").fill(addr);
   await page.getByTestId("send-email").click();
@@ -17,7 +17,7 @@ test("named email: subject names the sender and the link opens the card", async 
   const text = await item.getByTestId("mail-text").textContent();
   const link = /(http\S+\/c\/[A-Za-z0-9_-]{22})/.exec(text ?? "")![1];
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  // The card on the gift box names the sender (49).
+  // The card on the carton names the sender.
   await expect(r.getByTestId("box-card")).toContainText("For Robin", { timeout: 60_000 });
   await expect(r.getByTestId("box-card")).toContainText("From Quinn");
   await ctx.close();
@@ -26,7 +26,7 @@ test("named email: subject names the sender and the link opens the card", async 
 test("anonymous email hides the sender everywhere and double submit sends once", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const addr = `anon-${Date.now()}@example.com`;
-  await fillBasics(page, { recipient: "Robin", occasion: "custom", anonymous: true });
+  await fillBasics(page, { recipient: "Robin", occasion: "halloween", anonymous: true });
   const link = await publish(page);
   await page.getByTestId("recipient-email").fill(addr);
   await page.getByTestId("send-email").dblclick();
@@ -38,7 +38,7 @@ test("anonymous email hides the sender everywhere and double submit sends once",
   await expect(items).toHaveCount(1);
   await expect(items.getByTestId("mail-subject")).toHaveText("You have a mystery letter");
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  // An anonymous card never shows a sender on the gift box (19.4, 49).
+  // An anonymous card never shows a sender on the carton (19.4).
   await expect(r.getByTestId("box-card")).toContainText("From someone who knows you", { timeout: 60_000 });
   await openCard(r);
   // An anonymous card never falls back to the sender name for the secret word (19.4, 45).
@@ -52,7 +52,7 @@ test("anonymous email hides the sender everywhere and double submit sends once",
 });
 
 test("provider failure keeps the card and Copy Link available", async ({ page, browser }) => {
-  await fillBasics(page, { recipient: "Ash", occasion: "congrats", sender: "Bo" });
+  await fillBasics(page, { recipient: "Ash", occasion: "christmas", sender: "Bo" });
   const link = await publish(page);
   await page.getByTestId("recipient-email").fill("nobody@fail.test");
   await page.getByTestId("send-email").click();
@@ -61,6 +61,6 @@ test("provider failure keeps the card and Copy Link available", async ({ page, b
   await expect(page.getByTestId("copy-link")).toBeEnabled();
   await expect(page.getByTestId("card-link")).toHaveValue(link);
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  await expect(r.getByTestId("wood-box")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
+  await expect(r.getByTestId("carton")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   await ctx.close();
 });

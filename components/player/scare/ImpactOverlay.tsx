@@ -36,6 +36,8 @@ export interface ImpactOverlayProps {
   hideRead?: boolean;
   onTryAgain: () => void;
   onRead: () => void;
+  /** Creator preview only: closes the preview from inside the overlay. */
+  onClosePreview?: () => void;
 }
 
 /** How long the cracked glass and the smearing print hold before the cut to black. */
@@ -227,7 +229,7 @@ function HandShape({ creases }: { creases: boolean }) {
   );
 }
 
-export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRead = false, onTryAgain, onRead }: ImpactOverlayProps) {
+export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRead = false, onTryAgain, onRead, onClosePreview }: ImpactOverlayProps) {
   // True only in the browser, so the portal never renders on the server.
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [phase, setPhase] = useState<ImpactPhase>("impact");
@@ -456,6 +458,11 @@ export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRea
                 Read the letter
               </button>
             )}
+            {onClosePreview ? (
+              <button type="button" className="btn impact-btn" data-testid="scare-close-preview" onClick={onClosePreview}>
+                Close preview
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}

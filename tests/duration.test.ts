@@ -5,7 +5,7 @@ import { manifest, templateFor } from "@/lib/templates";
 
 describe("Timed_Duration with the ritual (Req 6.1, 31.5, 41.18)", () => {
   it("Wish: the greeting plus the reward", () => {
-    expect(timedDurationMs({ mood: "wish", occasion: "congrats", greetingMs: 9010, kind: "video" })).toBe(9010 + RITUAL.rewardMs);
+    expect(timedDurationMs({ mood: "wish", occasion: "halloween", greetingMs: 9010, kind: "video" })).toBe(9010 + RITUAL.rewardMs);
     expect(timedDurationMs({ mood: "wish", occasion: "christmas", greetingMs: 6000, kind: "card" })).toBe(6000 + RITUAL.rewardMs);
   });
 
@@ -14,7 +14,7 @@ describe("Timed_Duration with the ritual (Req 6.1, 31.5, 41.18)", () => {
   });
 
   it("Dread video: the greeting, the fake-out, the scare and the cut", () => {
-    const parts = timedDuration({ mood: "dread", occasion: "congrats", greetingMs: 9010, scareMs: 4018, kind: "video" });
+    const parts = timedDuration({ mood: "dread", occasion: "christmas", greetingMs: 9010, scareMs: 4018, kind: "video" });
     expect(parts).toEqual({ greetingMs: 9010, ritualMs: RITUAL.fakeoutMs, scareMs: 4018 + LIMITS.transitionAddedMs, totalMs: 9010 + RITUAL.fakeoutMs + 4018 + LIMITS.transitionAddedMs });
   });
 
@@ -23,8 +23,8 @@ describe("Timed_Duration with the ritual (Req 6.1, 31.5, 41.18)", () => {
     expect(timedDurationMs({ mood: "dread", occasion: "christmas", greetingMs: 6000, scareMs: 6000, kind: "card" })).toBe(6000 + RITUAL.fakeoutMs + 6000);
   });
 
-  it("the ritual follows the occasion: custom and removed occasions use the Congrats popper", () => {
-    for (const occasion of ["custom", "anniversary", "birthday", ""]) {
+  it("the ritual follows the occasion: removed occasions use the Halloween knock", () => {
+    for (const occasion of ["congrats", "custom", "anniversary", "birthday", ""]) {
       expect(timedDuration({ mood: "dread", occasion, greetingMs: 1000, scareMs: 1000, kind: "video" }).ritualMs).toBe(RITUAL.fakeoutMs);
       expect(timedDuration({ mood: "wish", occasion, greetingMs: 1000, kind: "video" }).ritualMs).toBe(RITUAL.rewardMs);
     }

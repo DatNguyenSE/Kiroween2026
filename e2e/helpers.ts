@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { CREATOR, SPIRIT } from "../lib/config";
+import { BOX, CREATOR, SPIRIT } from "../lib/config";
 
 export const fixture = (name: string) => path.join(process.cwd(), "fixtures", name);
 export const DAY = 24 * 60 * 60 * 1000;
@@ -55,7 +55,7 @@ export async function fillBasics(
   await page.goto(mood === "dread" ? "/create?mood=dread" : "/create");
   // Typing before React hydrates would be wiped by hydration.
   await expect(page.getByTestId("creator")).toHaveAttribute("data-hydrated", "true", { timeout: 60_000 });
-  await page.getByTestId(`occasion-${opts.occasion ?? "congrats"}`).check({ force: true });
+  await page.getByTestId(`occasion-${opts.occasion ?? "christmas"}`).check({ force: true });
   await page.getByTestId("recipient-name").fill(opts.recipient);
   await goToStep(page, "words");
   if (opts.anonymous) await page.getByTestId("anonymous").check();
@@ -156,17 +156,17 @@ export interface ApiCardInput {
 
 export const newRequestId = (tag = "e2e") => `${tag}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`.padEnd(26, "0").slice(0, 64);
 
-/** POST /api/cards with sensible defaults (a Congrats card for Mia from Alex). Returns the raw response. */
+/** POST /api/cards with sensible defaults (a Christmas card for Mia from Alex). Returns the raw response. */
 export async function apiPublishRaw(page: Page, input: ApiCardInput = {}) {
   const mood = input.mood ?? "dread";
-  const occasion = input.occasion ?? "congrats";
+  const occasion = input.occasion ?? "christmas";
   const data: Record<string, unknown> = {
     publishRequestId: input.publishRequestId ?? newRequestId(),
     mood,
     recipientName: input.recipientName ?? "Mia",
     occasion,
-    openingText: input.openingText ?? "Congratulations, Mia!",
-    finalMessage: input.finalMessage ?? "So proud of you, Mia.",
+    openingText: input.openingText ?? "Merry Christmas, Mia!",
+    finalMessage: input.finalMessage ?? "Love you, Mia.",
     senderName: input.senderName ?? "Alex",
     anonymous: input.anonymous ?? false,
     greeting: input.greeting ?? { kind: "template", templateId: `${occasion}-${mood}` },
@@ -188,20 +188,40 @@ export async function apiPublish(page: Page, input: ApiCardInput = {}): Promise<
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Player (wooden box, rituals-contract.md "Wooden box and the lying demon" and "Wooden box, wave 2")
+// Player (carton box, rituals-contract.md "Carton box sprint")
 //
-// Every card starts at scene `box`: `wood-box[data-stage=closed]` with the `box-card` and `open-box`.
-//   Wish:  open-box -> stage `opening` -> scene `final`.
-//   Dread: open-box -> scene `locked` -> scene `keyLocked` (`key-modal[data-state=locked]`, `key-input`
-//          disabled) -> `key-summon` -> scene `board` (`spirit-board[data-phase=demon]`, the demon spells the
-//          word reversed) -> `data-phase=entry` -> N letters:
-//            right -> scene `keyOpen` (`key-modal[data-state=unlocked]`) -> the word in `key-input`, `key-submit`
-//                     -> scene `lettered` -> hand `tooEasy` -> overlay with only `scare-read` -> `final`
-//            wrong (board or key) -> hand `wrong` -> overlay with only `scare-retry` -> scene `board` again.
-//   No `skip` anywhere in Dread; `sound-toggle` stays.
+// Every card starts at scene `box`: `carton[data-stage=closed]` with the `box-card` and `open-box`.
+//   Wish:  open-box -> scene `opening` (carton stage `opening`) -> scene `final`.
+//   Dread: open-box -> `jolt` -> `keyLocked` (`key-modal[data-state=locked]`, `key-input` disabled)
+//          -> `key-summon` -> `board` (carton stage `back`, `spirit-board` with `entry="spell"`: N letters,
+//          nothing judged) -> `boxFront` (carton stage `front`) -> `keyOpen` (`key-modal[data-state=unlocked]`)
+//          -> the key in `key-input`, `key-submit`:
+//            wrong -> `head` (carton stage `head`) -> `hand` (kind `wrong`) -> overlay with only `scare-retry`
+//                     -> `board` again
+//            right -> `lettered` -> `letterDrop` -> `head` -> `hand` (kind `tooEasy`) -> overlay with only
+//                     `scare-read` -> `final` ("Prank someone else")
+//   No `skip` anywhere in Dread; `sound-toggle` stays (hidden during the Hand_Scare).
 // ---------------------------------------------------------------------------------------------------------
 
-export type DreadAnswer = "right" | "wrong-board" | "wrong-key";
+export type Occasion = "christmas" | "halloween";
+export const OCCASIONS: Occasion[] = ["christmas", "halloween"];
+export type DreadAnswer = "right" | "wrong-key";
+
+/**
+ * Carton stage lengths, mirrored from `CARTON_MS` in components/player/carton/CartonScene.tsx (that file
+ * imports CSS, so the Node test runner cannot load it).
+ */
+export const CARTON = {
+  jolt: 600,
+  opening: BOX.wishSurpriseMs,
+  front: 900,
+  head: 2900,
+  lettered: 600 + SPIRIT.tooEasyHoldMs,
+  letterDrop: 1000,
+} as const;
+
+/** The hand needs up to 3 s to load its 3D scene before the 2D fallback. */
+const HAND_LOAD_MS = 3_000;
 
 export async function scene(page: Page) {
   return page.getByTestId("player").first().getAttribute("data-scene");
@@ -212,6 +232,11 @@ export async function waitScene(page: Page, name: string | RegExp, timeout = 45_
   await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", name, { timeout });
 }
 
+/** Wait for a carton stage (`closed`, `jolt`, `opening`, `back`, `front`, `head`, `lettered`, `letterDrop`, `burst`). */
+export async function waitStage(page: Page, stage: string | RegExp, timeout = 20_000) {
+  await expect(page.getByTestId("carton").first()).toHaveAttribute("data-stage", stage, { timeout });
+}
+
 /** A–Z only, uppercase (the same rule as the board and the key). */
 export const normWord = (word: string) =>
   word
@@ -220,20 +245,26 @@ export const normWord = (word: string) =>
     .toUpperCase()
     .replace(/[^A-Z]/g, "");
 
-/** The demon's lie: the word reversed (POD -> DOP). */
-export const reversed = (word: string) => [...normWord(word)].reverse().join("");
+/**
+ * `n` different letters that are not in `word`, so the result can never equal the word. The order is fixed.
+ */
+export function wrongLetters(word: string, n: number = normWord(word).length): string[] {
+  const w = normWord(word);
+  const out = [..."QZJXVWKYFPBGHUDMCTNSLRIOEA"].filter((c) => !w.includes(c)).slice(0, n);
+  if (out.length < n) throw new Error(`Not enough letters outside "${word}".`);
+  return out;
+}
 
-/** How long the demon spells (SpiritBoard: 700 ms lead, 900 ms per letter, 800 ms tail). */
-export const demonMs = (word: string) => 700 + 900 * normWord(word).length + 800;
+/** A wrong key of the right length. */
+export const wrongKey = (word: string) => wrongLetters(word).join("");
 
 /**
- * Wait for the closed wooden box (both moods look the same here) and press "Open the box". A click before
+ * Wait for the closed carton (both moods look the same here) and press "Open the box". A click before
  * hydration does nothing, so press again while the Player is still at scene `box`.
  */
 export async function openCard(page: Page) {
-  const box = page.getByTestId("wood-box").first();
-  await expect(box).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
-  await expect(box).toHaveAttribute("data-render", /^(3d|2d)$/);
+  const carton = page.getByTestId("carton").first();
+  await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   await expect(page.getByTestId("box-card").first()).toBeVisible();
   const player = page.getByTestId("player").first();
   await expect(async () => {
@@ -246,15 +277,21 @@ export async function openCard(page: Page) {
  * Load a sample card on the dev review page (`/dev/cards`, `next dev` only: Mia from Alex, so the Dread
  * word is ALEX) and open the box.
  */
-export async function openSample(page: Page, occasion: "christmas" | "halloween" | "congrats", mood: "wish" | "dread") {
-  await page.goto(`/dev/cards?occasion=${occasion}&mood=${mood}`);
-  await expect(page.getByTestId("player").first()).toHaveAttribute("data-mood", mood, { timeout: 60_000 });
+export async function openSample(page: Page, occasion: Occasion, mood: "wish" | "dread") {
+  await gotoSample(page, occasion, mood);
   await openCard(page);
 }
 
-/** Dread: the locked key modal after the box refuses to open. The key input cannot be used yet. */
+/** Load a sample card on `/dev/cards` and wait for the closed carton, without opening it. */
+export async function gotoSample(page: Page, occasion: Occasion, mood: "wish" | "dread") {
+  await page.goto(`/dev/cards?occasion=${occasion}&mood=${mood}`);
+  await expect(page.getByTestId("player").first()).toHaveAttribute("data-mood", mood, { timeout: 60_000 });
+  await waitStage(page, "closed", 60_000);
+}
+
+/** Dread: the locked key modal after the box jolts and stays shut. The key input cannot be used yet. */
 export async function waitKeyLocked(page: Page) {
-  await waitScene(page, "keyLocked", 20_000);
+  await waitScene(page, "keyLocked", CARTON.jolt + 15_000);
   const modal = page.getByTestId("key-modal");
   await expect(modal).toHaveAttribute("data-state", "locked");
   await expect(page.getByTestId("key-input")).toBeDisabled();
@@ -264,8 +301,9 @@ export async function waitKeyLocked(page: Page) {
 }
 
 /**
- * Dread, from the locked key modal: "Summon the demon" -> scene `board` with the demon spelling
- * (`data-phase=demon`). With `keyboard`, Enter on the focused summon button.
+ * Dread, from the locked key modal: "Summon the demon" -> scene `board`: the box slides back (carton stage
+ * `back`) and the spirit board takes N letters at once (`entry="spell"`, `data-phase=entry`, nothing entered).
+ * With `keyboard`, Enter on the focused summon button.
  */
 export async function summonDemon(page: Page, opts: { keyboard?: boolean } = {}) {
   await waitKeyLocked(page);
@@ -276,21 +314,30 @@ export async function summonDemon(page: Page, opts: { keyboard?: boolean } = {})
   } else {
     await summon.click();
   }
+  return waitBoard(page);
+}
+
+/** The spell board on the table (after Summon or Try again): empty, ready for letters, no key modal. */
+export async function waitBoard(page: Page) {
   await waitScene(page, "board", 10_000);
   await expect(page.getByTestId("key-modal")).toHaveCount(0);
+  await waitStage(page, "back", 5_000);
   const board = page.getByTestId("spirit-board");
   await expect(board).toBeVisible();
-  await expect(board).toHaveAttribute("data-variant", "table");
+  await expect(board).toHaveAttribute("data-phase", "entry");
+  await expect(board).toHaveAttribute("data-entered", "");
+  await expect(board).toHaveAttribute("data-progress", "0");
+  await expect(page.getByTestId("skip"), "no Skip in Dread (board)").toHaveCount(0);
   return board;
 }
 
-/** Wait until the demon has spelled and let go of the planchette (`data-phase=entry`). Returns its lie. */
-export async function waitDemonDone(page: Page, word: string): Promise<string> {
-  const board = page.getByTestId("spirit-board");
-  await expect(board).toHaveAttribute("data-phase", "entry", { timeout: demonMs(word) + 10_000 });
-  await expect(board).toHaveAttribute("data-entered", "");
-  const lie = ((await page.getByTestId("spirit-demon").textContent()) ?? "").replace(/^.*?:/, "").replace(/[^A-Z]/g, "");
-  return lie;
+/** Press Tab until the element with this test id has focus (at most 80 presses). */
+export async function tabTo(page: Page, testId: string) {
+  for (let i = 0; i < 80; i++) {
+    if ((await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null)) === testId) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Tab never reached ${testId}.`);
 }
 
 /**
@@ -308,12 +355,12 @@ async function focusTyping(page: Page, keyboard?: boolean) {
 }
 
 /**
- * Enter `value` on the board after the demon (exactly N letters; the board does not judge them one by one).
- * `type` (default) types into the hidden `spirit-type` input in one go (a planchette left resting on a letter
- * would select it again after a while); `tap` activates the letter buttons. With `keyboard`, Tab reaches the
- * input. Waits until the board has all N letters.
+ * Spell `value` on the board (exactly N letters; the board judges nothing). `type` (default) types into the
+ * hidden `spirit-type` input in one go (a planchette left resting on a letter would select it again after a
+ * while); `tap` activates the letter buttons. With `keyboard`, Tab reaches the input. Waits until the board
+ * has all N letters, or has already left (scenes `boxFront` or `keyOpen`).
  */
-export async function enterOnBoard(page: Page, value: string, opts: { how?: "type" | "tap"; keyboard?: boolean } = {}) {
+export async function spellOnBoard(page: Page, value: string, opts: { how?: "type" | "tap"; keyboard?: boolean } = {}) {
   const board = page.getByTestId("spirit-board");
   await expect(board).toHaveAttribute("data-phase", "entry", { timeout: 20_000 });
   const v = normWord(value);
@@ -324,7 +371,6 @@ export async function enterOnBoard(page: Page, value: string, opts: { how?: "typ
     await focusTyping(page, opts.keyboard);
     await page.keyboard.type(v);
   }
-  // The board leaves the screen soon after the N-th letter, so accept the next scene too.
   await expect
     .poll(
       () =>
@@ -335,20 +381,22 @@ export async function enterOnBoard(page: Page, value: string, opts: { how?: "typ
         ),
       { message: `the board takes ${v}`, timeout: 5_000 },
     )
-    .toMatch(new RegExp(`^(${v}|scene:(keyOpen|hand|aftermath))$`));
+    .toMatch(new RegExp(`^(${v}|scene:(boxFront|keyOpen))$`));
 }
 
 /**
- * Dread: the unlocked key modal (scene `keyOpen`). Types `value` into `key-input` and submits. With
- * `keyboard`, the input must already have focus and Enter submits; otherwise `key-submit` is clicked.
+ * Dread: the unlocked key modal (scene `keyOpen`, after the box came back to the front). Types `value` into
+ * `key-input` and submits once. With `keyboard`, the input must already have focus and Enter submits;
+ * otherwise `key-submit` is clicked.
  */
 export async function enterKey(page: Page, value: string, opts: { keyboard?: boolean } = {}) {
-  await waitScene(page, "keyOpen", 10_000);
+  await waitScene(page, "keyOpen", CARTON.front + 10_000);
   await expect(page.getByTestId("key-modal")).toHaveAttribute("data-state", "unlocked");
   const input = page.getByTestId("key-input");
   await expect(input).toBeEnabled();
   await expect(page.getByTestId("key-summon")).toHaveCount(0);
   await expect(page.getByTestId("key-submit")).toHaveText("Open the box");
+  await expect(page.getByTestId("skip"), "no Skip in Dread (unlocked key)").toHaveCount(0);
   if (opts.keyboard) {
     await expect(input).toBeFocused();
     await page.keyboard.type(value);
@@ -361,56 +409,53 @@ export async function enterKey(page: Page, value: string, opts: { keyboard?: boo
   }
 }
 
-/** A wrong N-letter answer for the board: the demon's reversed word (the trap), unless that is the word. */
-export function trapAnswer(word: string): string {
-  const w = normWord(word);
-  const lie = reversed(w);
-  return lie !== w ? lie : wrongLetters(w, w.length).join("");
-}
-
 /**
- * The whole Dread flow from wherever it stands (scene `keyLocked` after `openCard`, or `board` after Try
- * again) to the Hand_Scare:
- *   right       the word on the board, the word as the key -> `lettered` -> hand `tooEasy`
- *   wrong-board the demon's reversed word on the board -> hand `wrong`
- *   wrong-key   the word on the board, a wrong key -> hand `wrong`
- * Asserts there is no Skip control on the way. Returns the hand and the demon's lie.
+ * The whole Dread flow from wherever it stands (scene `jolt` or `keyLocked` after `openCard`, or `board`
+ * after Try again) to the Hand_Scare:
+ *   right      `board` letters (default: the word), the word as the key -> `lettered` -> `letterDrop` ->
+ *              `head` -> hand `tooEasy`
+ *   wrong-key  `board` letters (default: the word), a wrong key -> `head` -> hand `wrong`
+ * Asserts there is no Skip control on the way. Returns the hand.
  */
-export async function passDread(page: Page, opts: { word: string; answer: DreadAnswer; keyboard?: boolean; how?: "type" | "tap" }) {
+export async function passDread(
+  page: Page,
+  opts: { word: string; answer: DreadAnswer; keyboard?: boolean; how?: "type" | "tap"; board?: string; key?: string },
+) {
   const word = normWord(opts.word);
-  await waitScene(page, /^(locked|keyLocked|board)$/, 30_000);
+  await waitScene(page, /^(jolt|keyLocked|board)$/, 30_000);
   if ((await scene(page)) !== "board") {
-    await waitScene(page, "keyLocked", 20_000);
+    await waitScene(page, "keyLocked", CARTON.jolt + 15_000);
     await expect(page.getByTestId("skip"), "no Skip in Dread (key modal)").toHaveCount(0);
     await summonDemon(page, { keyboard: opts.keyboard });
+  } else {
+    await waitBoard(page);
   }
-  await expect(page.getByTestId("skip"), "no Skip in Dread (board)").toHaveCount(0);
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
-  const lie = await waitDemonDone(page, word);
-  if (opts.answer === "wrong-board") {
-    await enterOnBoard(page, trapAnswer(word), { how: opts.how, keyboard: opts.keyboard });
-    return { hand: await waitHand(page, "wrong"), lie };
-  }
-  await enterOnBoard(page, word, { how: opts.how, keyboard: opts.keyboard });
-  await expect(page.getByTestId("skip"), "no Skip in Dread (unlocked key)").toHaveCount(0);
+  await spellOnBoard(page, opts.board ?? word, { how: opts.how, keyboard: opts.keyboard });
   if (opts.answer === "wrong-key") {
-    await enterKey(page, wrongLetters(word, word.length).join(""), { keyboard: opts.keyboard });
-    return { hand: await waitHand(page, "wrong"), lie };
+    await enterKey(page, opts.key ?? wrongKey(word), { keyboard: opts.keyboard });
+    await waitStage(page, "head", 10_000);
+    await expect(page.getByTestId("skip"), "no Skip in Dread (head)").toHaveCount(0);
+    return { hand: await waitHand(page, "wrong") };
   }
-  await enterKey(page, word, { keyboard: opts.keyboard });
+  await enterKey(page, opts.key ?? word, { keyboard: opts.keyboard });
   await waitScene(page, "lettered", 10_000);
-  await expect(page.getByTestId("wood-box")).toHaveAttribute("data-stage", "lettered");
-  return { hand: await waitHand(page, "tooEasy"), lie };
+  await waitStage(page, "lettered", 5_000);
+  await waitStage(page, /^(letterDrop|head|burst)$/, CARTON.lettered + 10_000);
+  await waitStage(page, /^(head|burst)$/, CARTON.letterDrop + 10_000);
+  return { hand: await waitHand(page, "tooEasy") };
 }
 
 /**
- * `n` different letters that are not in `word`, so the result can never equal the word. The order is fixed.
+ * Wait for the Hand_Scare. It comes after the head's stare (CARTON.head), and for the right key after the
+ * raised card and its drop as well.
  */
-export function wrongLetters(word: string, n: number = SPIRIT.lives): string[] {
-  const w = word.toUpperCase();
-  const out = [..."QZJXVWKYFPBGHUDMCTNSLRIOEA"].filter((c) => !w.includes(c)).slice(0, n);
-  if (out.length < n) throw new Error(`Not enough letters outside "${word}".`);
-  return out;
+export async function waitHand(page: Page, kind: "wrong" | "tooEasy") {
+  const hand = page.getByTestId("hand-scare");
+  await expect(hand).toBeAttached({ timeout: CARTON.lettered + CARTON.letterDrop + CARTON.head + HAND_LOAD_MS + 15_000 });
+  await expect(hand).toHaveAttribute("data-kind", kind);
+  await expect(hand).toHaveAttribute("data-render", /^(3d|2d)$/);
+  return hand;
 }
 
 /**
@@ -424,29 +469,8 @@ export async function startJumpscarePreview(page: Page) {
     const now = await scene(page);
     if (now === "hand" || now === "aftermath") return;
     if (await gate.isVisible()) await gate.click({ timeout: 2_000 });
-    await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", /^(hand|aftermath)$/, { timeout: 2_000 });
+    await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", /^(head|hand|aftermath)$/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-}
-
-/** Press Tab until the element with this test id has focus (at most 80 presses). */
-export async function tabTo(page: Page, testId: string) {
-  for (let i = 0; i < 80; i++) {
-    if ((await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? null)) === testId) return;
-    await page.keyboard.press("Tab");
-  }
-  throw new Error(`Tab never reached ${testId}.`);
-}
-
-/**
- * Wait for the Hand_Scare. A wrong answer brings it after SPIRIT.silenceBeforeScareMs; the right key after
- * the lid opens and SPIRIT.tooEasyHoldMs.
- */
-export async function waitHand(page: Page, kind: "wrong" | "tooEasy") {
-  const hand = page.getByTestId("hand-scare");
-  await expect(hand).toBeAttached({ timeout: SPIRIT.silenceBeforeScareMs + SPIRIT.tooEasyHoldMs + 15_000 });
-  await expect(hand).toHaveAttribute("data-kind", kind);
-  await expect(hand).toHaveAttribute("data-render", /^(3d|2d)$/);
-  return hand;
 }
 
 export function impactLineFor(kind: "wrong" | "tooEasy", name: string) {
@@ -493,7 +517,7 @@ export async function readAfterScare(page: Page, opts: { keyboard?: boolean } = 
   await expect(page.getByTestId("impact-overlay")).toHaveCount(0);
 }
 
-/** After a wrong answer's scare: "Try again" returns to a fresh board where the demon spells again. */
+/** After a wrong key's scare: "Try again" returns to a fresh, empty board (the box slides back again). */
 export async function retryAfterScare(page: Page, opts: { keyboard?: boolean } = {}) {
   await waitScareMessage(page, "wrong");
   const retry = page.getByTestId("scare-retry");
@@ -503,13 +527,8 @@ export async function retryAfterScare(page: Page, opts: { keyboard?: boolean } =
   } else {
     await retry.click();
   }
-  await waitScene(page, "board", 10_000);
+  await waitBoard(page);
   await expect(page.getByTestId("impact-overlay")).toHaveCount(0);
-  await expect(page.getByTestId("key-modal")).toHaveCount(0);
-  const board = page.getByTestId("spirit-board");
-  await expect(board).toHaveAttribute("data-phase", "demon");
-  await expect(board).toHaveAttribute("data-progress", "0");
-  await expect(page.getByTestId("skip")).toHaveCount(0);
 }
 
 /** Open a link in a fresh browser context, like a different person would. */
@@ -527,7 +546,7 @@ export async function playingVideos(page: Page) {
 
 /**
  * True when visible text counts tries or lives ("3 tries", "2 lives left", "attempts remaining", hearts).
- * The Dread board never shows how many tries are left (51.4).
+ * The Dread board and key never show how many tries are used or left.
  */
 export async function showsLivesIndicator(page: Page): Promise<string | null> {
   const text = await page.getByTestId("player").first().innerText();
@@ -536,20 +555,20 @@ export async function showsLivesIndicator(page: Page): Promise<string | null> {
 }
 
 /**
- * The closed wooden box as plain data: its attributes (without data-render, which flips from the 2D poster to
- * 3D when the scene is ready), its DOM text and the card text. The 3D canvas is not compared.
+ * The closed carton as plain data: its attributes, its DOM markup and text, and the card text. Both moods must
+ * give the same snapshot for one occasion (the closed box gives nothing away).
  */
 export async function closedBoxSnapshot(page: Page) {
-  const box = page.getByTestId("wood-box");
-  await expect(box).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
+  const carton = page.getByTestId("carton");
+  await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   await expect(page.getByTestId("open-box")).toBeVisible();
   // Let the card fit its text.
   await page.waitForTimeout(400);
-  return box.evaluate((el) => ({
+  return carton.evaluate((el) => ({
     attrs: Array.from(el.attributes)
-      .filter((a) => a.name !== "data-render")
       .map((a) => `${a.name}=${a.value}`)
       .sort(),
+    html: el.innerHTML,
     text: (el as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
     card: ((el.querySelector('[data-testid="box-card"]') as HTMLElement | null)?.innerText ?? "").replace(/\s+/g, " ").trim(),
   }));

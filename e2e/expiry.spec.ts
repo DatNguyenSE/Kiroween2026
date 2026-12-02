@@ -7,10 +7,20 @@ test.afterEach(async ({ page }) => setClockOffset(page, null));
 test("after 7 days the card and its media are gone, cleanup deletes uploads, templates and demo stay", async ({ page }) => {
   await setClockOffset(page, null);
   // The Dread Creator has no clips step any more, so the jumpscare upload goes through the uploader's API.
-  // Congrats is a video pair, so its jumpscare slot takes an upload on its own.
+  // The built-in Templates are Animated_Cards, which cannot be mixed with uploads (35.3), so both slots are uploads.
+  const greeting = await apiUpload(page, "greeting", "silent-greeting.mp4");
+  expect(greeting.status.status).toBe("safe");
   const scare = await apiUpload(page, "scare", "landscape-scare.mp4");
   expect(scare.status.status).toBe("safe");
-  const link = await apiPublish(page, { mood: "dread", occasion: "congrats", recipientName: "Dana", senderName: "Eli", scare: uploadSlotInput(scare), spiritWord: "lantern" });
+  const link = await apiPublish(page, {
+    mood: "dread",
+    occasion: "halloween",
+    recipientName: "Dana",
+    senderName: "Eli",
+    greeting: uploadSlotInput(greeting),
+    scare: uploadSlotInput(scare),
+    spiritWord: "lantern",
+  });
   const token = link.split("/c/")[1];
   expect((await page.request.get(`/api/cards/${token}/media/scare`)).status()).toBe(200);
 

@@ -1302,6 +1302,29 @@ body:has(.player-box[data-mood="wish"][data-scene="final"]:not([data-mode="previ
   pointer-events: none;
   animation: fade-in 1.2s ease both;
 }
+/* ---------- the carton box flow (rituals contract, "Carton box sprint") ---------- */
+/* CartonScene fills .box-stage; at the final card it stays mounted behind it, soft and dim. */
+.carton-stage.is-backdrop {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 0;
+  width: min(100vw, 1040px);
+  height: 100%;
+  min-height: 480px;
+  margin: 0;
+  transform: translateX(-50%);
+  opacity: 0.42;
+  filter: blur(1.5px) saturate(0.9);
+  pointer-events: none;
+  animation: fade-in 1.2s ease both;
+}
+.player-box:has(.cs-christmas) {
+  --final-ribbon: #9e1b22;
+}
+.player-box:has(.cs-halloween) {
+  --final-ribbon: #e0761f;
+}
 .player-box:has(.w3b-christmas) {
   --final-ribbon: #9e1b22;
 }

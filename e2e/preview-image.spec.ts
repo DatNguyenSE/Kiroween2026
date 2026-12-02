@@ -8,12 +8,12 @@ async function publish(request: import("@playwright/test").APIRequestContext, mo
       publishRequestId: `preview-${mood}-${id}`.padEnd(26, "0"),
       mood,
       recipientName: "Mia",
-      occasion: "congrats",
-      openingText: "Congratulations, Mia!",
+      occasion: "christmas",
+      openingText: "Merry Christmas, Mia!",
       finalMessage: "So proud of you.",
       senderName: "Alex",
-      greeting: { kind: "template", templateId: `congrats-${mood}` },
-      ...(mood === "dread" ? { scare: { kind: "template", templateId: "congrats-dread" } } : {}),
+      greeting: { kind: "template", templateId: `christmas-${mood}` },
+      ...(mood === "dread" ? { scare: { kind: "template", templateId: "christmas-dread" } } : {}),
     },
   });
   expect(res.status(), await res.text()).toBe(201);

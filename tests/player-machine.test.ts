@@ -508,3 +508,103 @@ describe("box flow (Req 49 to 51, the wooden box and the lying demon)", () => {
     });
   });
 });
+
+describe("carton box flow (rituals contract, Carton box sprint)", () => {
+  const wish = playerStateFor(false, "card", "unwrap", { carton: true });
+  const dread = playerStateFor(true, "card", "unwrap", { spirit: true, carton: true });
+  const go = (events: PlayerEvent[], from: PlayerState) => events.reduce(playerReducer, from);
+  const done = (stage: "jolt" | "opening" | "front" | "head" | "lettered" | "letterDrop"): PlayerEvent => ({ type: "STAGE_DONE", stage });
+  const entered: PlayerEvent = { type: "BOARD_ENTERED", right: false };
+  const key = (right: boolean): PlayerEvent => ({ type: "KEY_SUBMITTED", right });
+  const keyLocked = go([{ type: "BOX_OPEN" }, done("jolt")], dread);
+  const onBoard = go([{ type: "SUMMON" }], keyLocked);
+  const keyOpen = go([entered, done("front")], onBoard);
+
+  it("starts at the closed box, silent, in both moods", () => {
+    for (const s of [wish, dread]) expect(s).toMatchObject({ scene: "box", box: true, carton: true, soundOn: false, run: 0 });
+    expect(initialPlayerState.carton).toBe(false);
+    for (const sc of ["jolt", "boxFront", "head", "letterDrop"] as const) expect(scenePlaysMedia(sc)).toBeNull();
+  });
+
+  it("Wish: box -> opening (sound on) -> STAGE_DONE opening -> final; Skip works in the opening", () => {
+    const s = go([{ type: "BOX_OPEN" }], wish);
+    expect(s).toMatchObject({ scene: "opening", soundOn: true, run: 1 });
+    expect(go([done("jolt"), { type: "BOX_OPENED" }], s)).toEqual(s);
+    expect(go([done("opening")], s).scene).toBe("final");
+    expect(go([{ type: "SKIP" }], s).scene).toBe("final");
+    expect(go([{ type: "OPEN_AT_SCARE" }], wish)).toEqual(wish);
+  });
+
+  it("Dread: box -> jolt -> keyLocked -> SUMMON -> board -> BOARD_ENTERED -> boxFront -> keyOpen", () => {
+    const j = go([{ type: "BOX_OPEN" }], dread);
+    expect(j).toMatchObject({ scene: "jolt", soundOn: true, run: 1, attempts: 0, scareKind: null });
+    expect(go([{ type: "SUMMON" }, done("opening"), done("head")], j)).toEqual(j);
+    expect(keyLocked.scene).toBe("keyLocked");
+    expect(go([entered, key(true), done("front")], keyLocked)).toEqual(keyLocked);
+    expect(onBoard).toMatchObject({ scene: "board", scareKind: null });
+    // The board judges nothing: a right or wrong flag both bring the box back.
+    expect(go([{ type: "BOARD_ENTERED", right: true }], onBoard).scene).toBe("boxFront");
+    const front = go([entered], onBoard);
+    expect(front.scene).toBe("boxFront");
+    expect(go([key(true), done("head")], front)).toEqual(front);
+    expect(keyOpen).toMatchObject({ scene: "keyOpen", scareKind: null });
+  });
+
+  it("a wrong key: head (wrong) -> hand -> aftermath, where only Try again works", () => {
+    let s = go([key(false)], keyOpen);
+    expect(s).toMatchObject({ scene: "head", scareKind: "wrong" });
+    expect(go([{ type: "HAND_IMPACT" }, done("lettered")], s)).toEqual(s);
+    s = go([done("head")], s);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong" });
+    s = go([{ type: "HAND_IMPACT" }], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "wrong" });
+    expect(go([{ type: "READ" }, { type: "SKIP" }, { type: "SUMMON" }], s)).toEqual(s);
+    const again = go([{ type: "RETRY" }], s);
+    expect(again).toMatchObject({ scene: "board", attempts: 1, scareKind: null, run: s.run });
+  });
+
+  it("the right key: lettered -> letterDrop -> head (tooEasy) -> hand -> aftermath, where only Read works", () => {
+    let s = go([key(true)], keyOpen);
+    expect(s).toMatchObject({ scene: "lettered", scareKind: "tooEasy" });
+    s = go([done("lettered")], s);
+    expect(s.scene).toBe("letterDrop");
+    s = go([done("letterDrop")], s);
+    expect(s).toMatchObject({ scene: "head", scareKind: "tooEasy" });
+    s = go([done("head"), { type: "HAND_IMPACT" }], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "tooEasy" });
+    expect(go([{ type: "RETRY" }], s)).toEqual(s);
+    expect(go([{ type: "READ" }], s).scene).toBe("final");
+  });
+
+  it("a right key after a retry keeps the attempt count", () => {
+    const s = go([key(false), done("head"), { type: "HAND_IMPACT" }, { type: "RETRY" }, entered, done("front"), key(true)], keyOpen);
+    expect(s).toMatchObject({ scene: "lettered", attempts: 1 });
+  });
+
+  it("Skip does nothing anywhere in Dread, and old events are ignored", () => {
+    const scenes = [go([{ type: "BOX_OPEN" }], dread), keyLocked, onBoard, go([entered], onBoard), keyOpen, go([key(false)], keyOpen), go([key(true)], keyOpen)];
+    for (const s of scenes) {
+      expect(go([{ type: "SKIP" }], s)).toEqual(s);
+      expect(run(["OPEN", "BOX_OPENED", "OPENED_DONE", "SPIRIT_WRONG", "SPIRIT_RIGHT", "SPIRIT_MISS", "REFUSED_DONE", "MEDIA_ERROR", "GREETING_ENDED", "CARD_ENDED", "RITUAL_DONE"], s)).toEqual(s);
+    }
+  });
+
+  it("mute and sound on keep the scene", () => {
+    for (const s of [keyLocked, onBoard, keyOpen]) {
+      const m = run(["MUTE"], s);
+      expect(m).toMatchObject({ scene: s.scene, soundOn: false });
+      expect(run(["SOUND_ON"], m)).toMatchObject({ scene: s.scene, soundOn: true });
+    }
+  });
+
+  it("the wrong-answer preview goes from the box straight to the head, then the hand", () => {
+    const s = go([{ type: "OPEN_AT_SCARE" }], dread);
+    expect(s).toMatchObject({ scene: "head", scareKind: "wrong", soundOn: true, run: 1 });
+    expect(go([done("head")], s).scene).toBe("hand");
+  });
+
+  it("reset returns to the closed box and keeps the carton flag", () => {
+    const s = go([key(false), { type: "RESET" }], keyOpen);
+    expect(s).toMatchObject({ scene: "box", carton: true, spirit: true, attempts: 0, scareKind: null, run: 1 });
+  });
+});

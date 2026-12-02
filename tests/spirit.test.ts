@@ -102,7 +102,7 @@ describe("demo and sample cards (Req 44, 45)", () => {
     expect(demoCard().spirit).toEqual({ word: "KIRO", clue: "Spell the name of the spirit who helped build this." });
   });
   it("Dread samples follow the default rule, Wish samples have none", () => {
-    expect(sampleCard("congrats", "dread", { recipientName: "Sam", senderName: "Alex" }).spirit).toEqual({ word: "ALEX", clue: SPIRIT.clueFromSender });
-    expect(sampleCard("congrats", "wish", { recipientName: "Sam", senderName: "Alex" }).spirit).toBeNull();
+    expect(sampleCard("halloween", "dread", { recipientName: "Sam", senderName: "Alex" }).spirit).toEqual({ word: "ALEX", clue: SPIRIT.clueFromSender });
+    expect(sampleCard("halloween", "wish", { recipientName: "Sam", senderName: "Alex" }).spirit).toBeNull();
   });
 });

@@ -15,8 +15,11 @@ afterEach(() => setClock(null));
 describe("expiry and cleanup (Req 16, 17)", () => {
   it("purges expired cards, deletes their media, keeps templates", async () => {
     setClock("2026-11-01T00:00:00.000Z");
+    // The bundled Templates are Animated_Cards, which cannot mix with uploads, so both parts are uploads.
+    const templatesBefore = fs.readdirSync(path.join(process.cwd(), "public", "templates")).sort();
+    const g = await uploadFixture(store, "greeting", "short-greeting.webm");
     const up = await uploadFixture(store, "scare", "loud-scare.mp4");
-    const r = await publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, spiritWord: "Đạt", spiritClue: "Who wrote this?" }), "k1");
+    const r = await publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: g.assetId, secret: g.secret }, scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, spiritWord: "Đạt", spiritClue: "Who wrote this?" }), "k1");
     const db = await getDb();
     const [fresh] = await db.select().from(cards).where(eq(cards.token, r.token));
     expect([fresh.spiritWord, fresh.spiritClue]).toEqual(["DAT", "Who wrote this?"]);
@@ -39,6 +42,7 @@ describe("expiry and cleanup (Req 16, 17)", () => {
     expect([purged.recipientName, purged.finalMessage, purged.openingText, purged.senderDisplayName, purged.greetingSlot, purged.spiritWord, purged.spiritClue]).toEqual([null, null, null, null, null, null, null]);
     expect(purged.publishedAt).toBeInstanceOf(Date);
     for (const { clip } of videoClips()) expect(fs.existsSync(path.join(process.cwd(), clip.file))).toBe(true);
+    expect(fs.readdirSync(path.join(process.cwd(), "public", "templates")).sort()).toEqual(templatesBefore);
   });
 
   it("deletes abandoned uploads after 24 hours", async () => {

@@ -9,14 +9,12 @@ import type { PlayableCard, TextStyle } from "@/lib/cards/types";
 import { ritualFor } from "@/lib/rituals";
 import { Drips, WaxSeal } from "../decor";
 import { AnimatedCard, GHOST_RED_VIDEO } from "./AnimatedCard";
-import type { WoodStage } from "./box3d/assets";
-import { Table } from "./box3d/Table";
-import { WoodBox, preloadWoodBox } from "./box3d/WoodBox";
+import { CartonScene, type CartonStage, type CartonTheme } from "./carton/CartonScene";
 import { HandScare, preloadHand } from "./hand/HandScare";
 import { KeyModal } from "./key/KeyModal";
 import { createSfx, isSfxName, type Sfx, type SfxLoop } from "./sfx";
 import { FinalCard } from "./FinalCard";
-import { playerReducer, playerStateFor, type PlayerState, type Scene } from "./player-machine";
+import { playerReducer, playerStateFor, type CartonDoneStage, type PlayerState, type Scene } from "./player-machine";
 import { Ritual, type RitualStep } from "./rituals";
 import { IMPACT_MS, ImpactOverlay } from "./scare/ImpactOverlay";
 import { EnvelopePaper, SealedLetter, WAX_TONE } from "./SealedLetter";
@@ -54,34 +52,46 @@ const BOX_FLOW = true;
 /** A Dread card always has a word (the server fills one); this only guards older rows. */
 const FALLBACK_SPIRIT = { word: SPIRIT.fallbackWord, clue: SPIRIT.clueDefault };
 
-/** The wooden box: the candlelit room before the first tap, the same in both moods. */
+/** The carton box: the room before the first tap, the same in both moods. */
 export const ROOM_LIGHT = 0.6;
-/** Dread: the room after the lid jolts, while the key lock, the demon and the board run. */
-export const GLOOM_LIGHT = 0.3;
-/** Dread: the lid opens and the card rises (a breath of relief before the hand). */
+/** Dread: the room after the jolt, while the key modal, the board and the box run. */
+export const GLOOM_LIGHT = 0.35;
+/** Dread: the flaps open and the card rises (a breath of relief before the head). */
 export const LETTERED_LIGHT = 0.45;
-/** Dread: the lid opens and the card rises (WoodBox `lettered`), before SPIRIT.tooEasyHoldMs of reading. */
-export const LETTER_RISE_MS = 1400;
-/** Dread: how long the room takes to grow gloomy after the lid jolts. */
+/** Dread: the head stares out of the box. */
+export const HEAD_LIGHT = 0.2;
+/** Dread: near black, just before the hand. */
+export const HAND_LIGHT = 0.03;
+/** Dread: how long the room takes to grow gloomy after the jolt. */
 export const GLOOM_FADE_MS = 2000;
+/** Dread: the dark between the head and the Hand_Scare. */
+export const HAND_DARK_MS = 500;
 
-/** The room light for a scene (0 dark to 1 bright): Table, WoodBox candles and `--box-light`. */
+/** The carton for an occasion: Christmas has its own; every other theme uses the Halloween carton for now. */
+export const cartonThemeFor = (theme: string): CartonTheme => (theme === "christmas" ? "christmas" : "halloween");
+
+/** The room light for a scene (0 dark to 1 bright): CartonScene `light` and `--box-light`. */
 export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "dread"): number {
   switch (state.scene) {
     case "opening":
       return BOX.openLight;
     case "final":
       return mood === "wish" ? BOX.openLight : GLOOM_LIGHT;
+    case "jolt":
     case "locked":
     case "keyLocked":
     case "board":
+    case "boxFront":
     case "keyOpen":
+    case "letterDrop":
       return GLOOM_LIGHT;
     case "lettered":
       return LETTERED_LIGHT;
+    case "head":
+      return HEAD_LIGHT;
     case "hand":
     case "aftermath":
-      return BOX.missLight[BOX.missLight.length - 1];
+      return HAND_LIGHT;
     default:
       return ROOM_LIGHT;
   }
@@ -89,11 +99,14 @@ export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "d
 
 /** How long the light takes to reach a scene's value. */
 function lightFadeMs(scene: Scene): number {
-  if (scene === "locked") return GLOOM_FADE_MS;
+  if (scene === "jolt" || scene === "keyLocked" || scene === "locked") return GLOOM_FADE_MS;
   if (scene === "opening") return 900;
-  if (scene === "hand") return 500;
+  if (scene === "head") return 1200;
+  if (scene === "hand") return HAND_DARK_MS;
   return 600;
 }
+
+const CARTON_DONE_STAGES: readonly CartonStage[] = ["jolt", "opening", "front", "head", "lettered", "letterDrop"];
 
 /** Eases a number toward `target` over `ms`, updating at most every 50 ms (the light moves slowly). */
 function useTweenedLight(target: number, ms: number): number {
@@ -169,7 +182,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const spirit = card.mood === "dread" ? (card.spirit ?? (BOX_FLOW ? FALLBACK_SPIRIT : null)) : null;
   const spiritFlow = spirit !== null;
   const [state, dispatch] = useReducer(playerReducer, undefined, () =>
-    playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme), { spirit: spiritFlow, box: BOX_FLOW }),
+    playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme), { spirit: spiritFlow, carton: BOX_FLOW }),
   );
   const reduced = usePrefersReducedMotion();
   // The ritual's step, reported by the ritual itself. Only `dud` and `again` (the Dread fake-out) change the stage.
@@ -453,7 +466,9 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const boxSfx = useCallback((n: string) => {
     if (isSfxName(n)) sfx.current?.play(n);
   }, []);
-  const onBoxOpened = useCallback(() => dispatch({ type: "BOX_OPENED" }), []);
+  const onStageDone = useCallback((stage: CartonStage) => {
+    if (CARTON_DONE_STAGES.includes(stage)) dispatch({ type: "STAGE_DONE", stage: stage as CartonDoneStage });
+  }, []);
   // The wooden box, Dread: the secret word the board and the key lock are checked against.
   const secret = useMemo(() => (spirit ? normalizeSpiritWord(spirit.word) || SPIRIT.fallbackWord : ""), [spirit]);
   /** A wrong answer (board or key): silence now, inside the recipient's tap or key, the hand after the pause. */
@@ -462,11 +477,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     sfx.current?.unlock();
     silenceFirst.current = true;
   };
+  // The carton board judges nothing: the box comes back to the front and the key decides.
   const onBoardEntered = (value: string) => {
-    const right = normalizeSpiritWord(value) === secret;
-    if (right) stopLoops(400);
-    else wrongAnswer();
-    dispatch({ type: "BOARD_ENTERED", right });
+    stopLoops(400);
+    dispatch({ type: "BOARD_ENTERED", right: normalizeSpiritWord(value) === secret });
   };
   const onKeySubmit = (value: string) => {
     const right = normalizeSpiritWord(value) === secret;
@@ -534,18 +548,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     };
   }, [scene, state.attempts]);
 
-  // The wooden box: warm up the 3D box for this occasion as soon as the Player mounts.
+  // The carton: warm up the hand before the head rises (the board already did on the usual path).
   useEffect(() => {
-    if (state.box) void preloadWoodBox(card.theme);
-  }, [state.box, card.theme]);
-
-  // lettered: the lid opens and the card rises with the opening text (WoodBox plays the lid), then the hand anyway.
-  useEffect(() => {
-    if (scene !== "lettered") return;
-    void preloadHand();
-    const id = window.setTimeout(() => dispatch({ type: "OPENED_DONE" }), (reduced ? 300 : LETTER_RISE_MS) + SPIRIT.tooEasyHoldMs);
-    return () => window.clearTimeout(id);
-  }, [scene, reduced]);
+    if (scene === "lettered" || scene === "head") void preloadHand();
+  }, [scene]);
 
   // opened: the seal cracks and the letter rises, then the hand anyway.
   useEffect(() => {
@@ -567,10 +573,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   useEffect(() => {
     if (scene !== "hand") return;
     // A wrong letter sets silenceFirst; the preview and the tooEasy path leave it false.
-    const wait = silenceFirst.current && state.scareKind === "wrong" ? SPIRIT.silenceBeforeScareMs : 0;
+    // The carton: always a short dark after the head.
+    const wait = state.carton ? HAND_DARK_MS : silenceFirst.current && state.scareKind === "wrong" ? SPIRIT.silenceBeforeScareMs : 0;
     const id = window.setTimeout(() => setHandOn(handKey), wait);
     return () => window.clearTimeout(id);
-  }, [scene, handKey, state.scareKind]);
+  }, [scene, handKey, state.scareKind, state.carton]);
 
   // aftermath: the overlay mounted in the same render as the impact; the hand goes when the screen cuts to black.
   useEffect(() => {
@@ -582,7 +589,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // Leaving the flow (Skip, Read) never leaves a loop running.
   useEffect(() => {
     // The wooden box: the board's whispers end with the board (keyOpen, the hand).
-    if (scene === "final" || scene === "sealed" || scene === "box" || scene === "keyOpen" || scene === "lettered") stopLoops(250);
+    if (scene === "final" || scene === "sealed" || scene === "box" || scene === "boxFront" || scene === "keyOpen" || scene === "lettered" || scene === "head") stopLoops(250);
   }, [scene, stopLoops]);
 
   const onMeta = (v: HTMLVideoElement) => {
@@ -651,6 +658,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           hideRead={state.box && state.scareKind === "wrong"}
           onTryAgain={() => dispatch({ type: "RETRY" })}
           onRead={() => dispatch({ type: "READ" })}
+          // The Creator preview covers its own Close button with this overlay, so the Sender gets one here.
+          onClosePreview={mode === "preview" ? onClose : undefined}
         />
       )}
     </>
@@ -706,79 +715,85 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     </>
   ) : null;
 
-  // ---------- Gift box flow (Requirements 49 to 51) ----------
-  // One Table and one WoodBox for every box scene, kept mounted into the final card (as its soft backdrop), so
-  // the 3D scene never reloads and the lid sounds never replay.
+  // ---------- Carton box flow (rituals contract, "Carton box sprint") ----------
+  // One CartonScene for every box scene, kept mounted into the final card (as its soft backdrop), so the photos
+  // never reload. Stage-done events come back through onStageDone.
   const dread = card.mood === "dread";
-  const woodStage: WoodStage = (() => {
+  const cartonStage: CartonStage = (() => {
     switch (scene) {
       case "box":
         return "closed";
       case "opening":
         return "opening";
+      case "jolt":
+      case "keyLocked":
+        // The box stays shut where it jolted while the key modal is locked.
+        return "jolt";
+      case "board":
+        return "back";
+      case "boxFront":
+      case "keyOpen":
+        return "front";
       case "lettered":
         return "lettered";
+      case "letterDrop":
+        return "letterDrop";
+      case "head":
+        return "head";
+      case "hand":
+        // The head keeps staring through the short dark until the hand mounts.
+        return handMounted ? "burst" : "head";
       case "aftermath":
         return "burst";
       case "final":
         return dread ? "burst" : "open";
-      case "hand":
-        // During the held silence the box stays as it was (shut, or the card risen for "too easy").
-        return handMounted ? "burst" : state.scareKind === "tooEasy" ? "lettered" : "locked";
       default:
-        // locked, keyLocked, board, keyOpen: the lid stays shut.
-        return "locked";
+        return "closed";
     }
   })();
-  // The board slides onto the table between the candles; the box steps back, dimmed.
   const onBoard = scene === "board";
   const keyState = scene === "keyLocked" ? "locked" : scene === "keyOpen" ? "unlocked" : null;
-  // Mute while the box opens, at the key lock, on the board and while the card rises; never during the hand or
-  // the overlay. Skip only in the Wish opening: the Dread flow has none.
-  const showMute = scene === "opening" || scene === "locked" || scene === "keyLocked" || onBoard || scene === "keyOpen" || scene === "lettered";
+  // Mute: Wish while the box opens; Dread everywhere after the first tap except the Hand_Scare and its overlay.
+  // Skip only in the Wish opening: Dread has none.
+  const showMute = dread ? scene !== "box" && scene !== "hand" && scene !== "aftermath" && scene !== "final" : scene === "opening";
   const showSkip = scene === "opening" && !dread;
+  const boardNode =
+    onBoard && spirit ? (
+      <SpiritBoard
+        key={`board-${state.run}-${state.attempts}`}
+        entry="spell"
+        word={secret}
+        clue={spirit.clue}
+        reduced={reduced}
+        sfx={spiritSfx}
+        sfxLoop={spiritLoop}
+        onResult={() => undefined}
+        onEntered={onBoardEntered}
+      />
+    ) : null;
   const boxView = (
-      <div
-        ref={seanceRef}
-        className={`box-stage wood-stage${onBoard ? " is-board" : ""}${scene === "final" ? " is-backdrop" : ""}`}
-        data-testid="box-stage"
-        data-scene={scene}
-        aria-hidden={scene === "final" ? true : undefined}
-      >
-        <Table light={light} reduced={reduced}>
-          <div className="wood-box-layer">
-            <WoodBox
-              theme={card.theme}
-              mood={card.mood}
-              stage={woodStage}
-              light={light}
-              recipientName={card.recipientName}
-              senderName={card.senderName}
-              cardText={card.openingText}
-              reduced={reduced}
-              sfx={boxSfx}
-              onOpenRequest={openBox}
-              onOpened={onBoxOpened}
-            />
-          </div>
-          {onBoard && spirit && (
-            <div className="wood-board-layer">
-              <SpiritBoard
-                key={`board-${state.run}-${state.attempts}`}
-                entry="after-demon"
-                word={secret}
-                demonWord={secret}
-                clue={spirit.clue}
-                reduced={reduced}
-                sfx={spiritSfx}
-                sfxLoop={spiritLoop}
-                onResult={() => undefined}
-                onEntered={onBoardEntered}
-              />
-            </div>
-          )}
-        </Table>
-      </div>
+    <div
+      ref={seanceRef}
+      className={`box-stage carton-stage${scene === "final" ? " is-backdrop" : ""}`}
+      data-testid="box-stage"
+      data-scene={scene}
+      aria-hidden={scene === "final" ? true : undefined}
+    >
+      <CartonScene
+        theme={cartonThemeFor(card.theme)}
+        mood={card.mood}
+        stage={cartonStage}
+        light={light}
+        recipientName={card.recipientName}
+        senderName={card.senderName}
+        cardText={card.openingText}
+        reduced={reduced}
+        sfx={boxSfx}
+        onOpenRequest={openBox}
+        onStageDone={onStageDone}
+        board={boardNode}
+      />
+    </div>
   );
   const keyModal =
     keyState && spirit ? (
@@ -793,7 +808,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       />
     ) : null;
   // Under the stage, so they never cover the box or the board. The row keeps its height while empty, so the box
-  // does not move when they appear. At the key lock it sits above the modal's dimmed scene, so Mute stays usable.
+  // does not move when they appear. At the key modal it sits above the modal's dimmed scene, so Mute stays usable.
   const boxControlRow =
     scene !== "final" ? (
       <div className={`player-controls box-controls${keyState ? " is-over-modal" : ""}`} data-testid="box-controls">

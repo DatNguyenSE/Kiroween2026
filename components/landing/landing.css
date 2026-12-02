@@ -1261,9 +1261,10 @@
   line-height: 1.15;
   text-wrap: balance;
 }
+/* Two occasions: Christmas as the wide hero banner, Halloween as a wide strip below it. */
 .lp-banners {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .lp-banner {
@@ -1281,8 +1282,10 @@
   box-shadow: 0 24px 50px -30px rgba(20, 28, 48, 0.55);
 }
 .lp-banner-0 {
-  grid-column: 1 / -1;
   aspect-ratio: 2 / 1;
+}
+.lp-banner-1 {
+  aspect-ratio: 5 / 2;
 }
 /* The scene is the art: a Canva picture with the props on the right and open sky on the left for the words. */
 .lp-banner-img {
@@ -1307,18 +1310,12 @@
   z-index: -1;
   background: radial-gradient(70% 90% at 0% 40%, rgba(255, 251, 240, 0.82), rgba(255, 251, 240, 0.35) 55%, transparent 80%);
 }
-/* The Congrats photo has open cream wall on the left, so its words need only a light wash. */
 @media (min-width: 821px) {
-  .lp-banner.lp-banner-congrats::before {
-    background: linear-gradient(90deg, rgba(255, 251, 240, 0.7), rgba(255, 251, 240, 0.45) 40%, transparent 62%);
-  }
-  .lp-dread .lp-banner.lp-banner-halloween::before,
-  .lp-dread .lp-banner.lp-banner-congrats::before {
+  .lp-dread .lp-banner.lp-banner-halloween::before {
     background: linear-gradient(90deg, rgba(4, 6, 10, 0.86), rgba(4, 6, 10, 0.6) 34%, rgba(4, 6, 10, 0.12) 56%, transparent 70%);
   }
-  /* Keep the words clear of the lanterns and the balloons, which start just past the middle of the picture. */
-  .lp-banner.lp-banner-halloween .lp-banner-copy,
-  .lp-banner.lp-banner-congrats .lp-banner-copy {
+  /* Keep the words clear of the lanterns, which start just past the middle of the picture. */
+  .lp-banner.lp-banner-halloween .lp-banner-copy {
     max-width: min(42%, 340px);
   }
 }
@@ -2339,7 +2336,8 @@
   }
   /* Phones: the words sit in the sky at the top, the props show along the bottom. */
   .lp-banner,
-  .lp-banner-0 {
+  .lp-banner-0,
+  .lp-banner-1 {
     aspect-ratio: auto;
     min-height: 440px;
     align-items: start;

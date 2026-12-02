@@ -17,7 +17,7 @@ import type { Mood } from "./types";
  */
 export interface DurationInput {
   mood: Mood;
-  /** The occasion ID (or its theme). `custom` and unknown values use the Congrats theme, like `themeOf`. */
+  /** The occasion ID (or its theme). Removed and unknown values use the Halloween theme, like `themeOf`. */
   occasion: string;
   /** The Greeting_Clip, or the Animated_Card letter (`card.durationMs`). */
   greetingMs: number;

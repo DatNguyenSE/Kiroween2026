@@ -21,7 +21,7 @@ async function flow(browser: Browser, tag: string, viewport: { width: number; he
   await page.goto(`${base}/`);
   await shoot(page, `${tag}-home`);
   await page.goto(`${base}/create`);
-  await page.getByTestId("occasion-congrats").check({ force: true });
+  await page.getByTestId("occasion-halloween").check({ force: true });
   await page.getByTestId("recipient-name").fill("Jordan");
   await page.getByTestId("sender-name").fill("Riley");
   await page.waitForTimeout(800);
