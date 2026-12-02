@@ -8,13 +8,16 @@ export interface Step {
   title: string;
   body: string;
 }
+/** The example scenes. Each has a Wish photo and a Dread twin of the same composition. */
+export type BannerScene = "christmas" | "halloween" | "congrats" | "grad";
 export interface Banner {
   key: string;
   occasion: OccasionId;
+  /** Background picture, see `bannerSrc`. */
+  scene: BannerScene;
   title: string;
   body: string;
   action: string;
-  card: { lead: string; title: string; lines: string[] };
 }
 export interface SiteCopy {
   headline: string;
@@ -33,12 +36,9 @@ export interface SiteCopy {
 }
 
 export const OCCASION_CHIPS: { id: OccasionId; label: string }[] = [
-  { id: "birthday", label: "Birthday" },
-  { id: "anniversary", label: "Anniversary" },
-  { id: "graduation", label: "Graduation" },
-  { id: "ceremony", label: "Ceremony" },
-  { id: "job-offer", label: "Job offer" },
+  { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
+  { id: "congrats", label: "Congrats" },
   { id: "custom", label: "Something else" },
 ];
 
@@ -48,7 +48,7 @@ export const COPY: Record<Mood, SiteCopy> = {
     sub: "Write a few words, add a short clip, and seal it in an envelope. Free, no account, and it disappears after seven days.",
     primary: "Create a card",
     secondary: "See how it works",
-    card: { lead: "Five years of us", title: "Happy Anniversary", lines: ["Still my favourite person", "to do nothing with."] },
+    card: { lead: "For Mia", title: "Merry Christmas", lines: ["May your days be merry", "and your nights be bright."] },
     chipsLabel: "Browse by occasion",
     howLabel: "How it works",
     steps: [
@@ -61,28 +61,28 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesTitle: "Something for every kind of celebration.",
     banners: [
       {
-        key: "b1",
-        occasion: "anniversary",
-        title: "Anniversaries",
-        body: "A clip of the two of you, then the words you mean most.",
-        action: "Start an anniversary card",
-        card: { lead: "Sam & Alex", title: "Five Years", lines: ["Thank you for every", "ordinary Tuesday."] },
+        key: "b-christmas",
+        occasion: "christmas",
+        scene: "christmas",
+        title: "Christmas",
+        body: "A letter from a snowy cabin with a gift tucked inside. Unwrap it.",
+        action: "Start a Christmas card",
       },
       {
-        key: "b2",
-        occasion: "birthday",
-        title: "Birthdays",
-        body: "Confetti first, kind words last.",
-        action: "Start a birthday card",
-        card: { lead: "For Mia", title: "Hooray!", lines: ["Thirty looks good", "on you."] },
+        key: "b-halloween",
+        occasion: "halloween",
+        scene: "halloween",
+        title: "Halloween",
+        body: "Candy, costumes and a friendly ghost at the door. Knock three times.",
+        action: "Start a Halloween card",
       },
       {
-        key: "b3",
-        occasion: "graduation",
-        title: "Graduations",
-        body: "Cheer them across the stage, wherever you are.",
-        action: "Start a graduation card",
-        card: { lead: "Class of 2026", title: "You Did It", lines: ["The future is lucky", "to have you."] },
+        key: "b-congrats",
+        occasion: "congrats",
+        scene: "congrats",
+        title: "Congrats",
+        body: "A new job, a new home, a big win. Pull the string.",
+        action: "Start a congrats card",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
@@ -92,7 +92,7 @@ export const COPY: Record<Mood, SiteCopy> = {
     sub: "It opens like a kind greeting. Then the lights go out. It ends with what you really meant.",
     primary: "Plan the scare",
     secondary: "See how it works",
-    card: { lead: "Five years of us", title: "Happy Anniversary", lines: ["Till death do us part.", "Soon, perhaps."] },
+    card: { lead: "For Mia", title: "Merry Christmas", lines: ["He sees you when you're sleeping.", "Leave the door unlocked."] },
     chipsLabel: "Pick your occasion",
     howLabel: "How it works",
     steps: [
@@ -105,33 +105,42 @@ export const COPY: Record<Mood, SiteCopy> = {
     examplesTitle: "Something for every kind of victim.",
     banners: [
       {
-        key: "b1",
-        occasion: "anniversary",
-        title: "Anniversaries",
-        body: "Five years together. One tiny heart attack.",
-        action: "Scare your sweetheart",
-        card: { lead: "Sam & Alex", title: "Five Years", lines: ["I would die for you.", "Shall we test it?"] },
+        key: "b-christmas",
+        occasion: "christmas",
+        scene: "christmas",
+        title: "Christmas",
+        body: "The lights are on, but nobody answers. Something waits in the box. Unwrap it.",
+        action: "Wrap a scare",
       },
       {
-        key: "b2",
-        occasion: "birthday",
-        title: "Birthdays",
-        body: "Blow out the candles. Then the lights.",
-        action: "Scare the birthday girl",
-        card: { lead: "For Mia", title: "Surprise", lines: ["Thirty looks good", "on you. For now."] },
+        key: "b-halloween",
+        occasion: "halloween",
+        scene: "halloween",
+        title: "Halloween",
+        body: "The candles are lit. Someone is home. Knock three times.",
+        action: "Haunt the doorstep",
       },
       {
-        key: "b3",
-        occasion: "graduation",
-        title: "Graduations",
-        body: "Walk the stage. Look behind you.",
-        action: "Scare the graduate",
-        card: { lead: "Class of 2026", title: "Rest In Peace", lines: ["Your student life,", "that is."] },
+        key: "b-congrats",
+        occasion: "congrats",
+        scene: "congrats",
+        title: "Congrats",
+        body: "Big news. Bigger fright. Pull the string.",
+        action: "Scare the winner",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
   },
 };
+
+/**
+ * The picture behind a banner. The occasion scenes are real photographs (`public/photo/landing/`, made by
+ * `scripts/prepare-photos-landing.ts`, credits in `docs/attributions/landing.md`); the older graduation
+ * scene stays in `public/mood/scene/`.
+ */
+export function bannerSrc(scene: BannerScene, mood: Mood): string {
+  return scene === "grad" ? `/mood/scene/ex-grad-${mood}.webp` : `/photo/landing/ex-${scene}-${mood}.webp`;
+}
 
 /** Where each Creator link goes, carrying the mood and an optional occasion. */
 export function createHref(mood: Mood, occasion?: OccasionId): string {

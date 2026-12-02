@@ -266,13 +266,12 @@ async function main() {
   ];
   const manifestPath = path.join(ROOT, "templates", "manifest.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const entry = manifest.templates[0];
   for (const c of clips) {
     const raw = await encode(c.slot, c.durationS, c.render, c.audio);
     const out = path.join(OUT_DIR, c.file);
     const res = await processClip(raw, out, c.slot);
-    entry[c.slot] = {
-      ...entry[c.slot],
+    // Every video Template that uses this file gets the measured metadata.
+    const fresh = {
       file: `public/templates/${c.file}`,
       src: `/templates/${c.file}`,
       durationMs: res.probe.durationMs,
@@ -282,6 +281,10 @@ async function main() {
       shortTermMaxLufs: res.output?.shortTermMaxLufs ?? null,
       momentaryMaxLufs: res.output?.momentaryMaxLufs ?? null,
     };
+    for (const entry of manifest.templates as Array<Record<string, { file?: string; label?: string } | undefined>>) {
+      const clip = entry[c.slot];
+      if (clip?.file === fresh.file) entry[c.slot] = { ...clip, ...fresh };
+    }
     console.log(`${c.slot}: ${res.probe.durationMs} ms, ${(res.probe.sizeBytes / 1024).toFixed(0)} KB`, res.input, "->", res.output);
   }
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");

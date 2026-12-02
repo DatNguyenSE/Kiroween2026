@@ -33,6 +33,10 @@ export const cards = pgTable(
     isAnonymous: boolean("is_anonymous").notNull().default(false),
     /** wish | dread (Requirement 31.6). Cards published before moods existed are dread. */
     mood: varchar("mood", { length: 8 }).notNull().default("dread"),
+    /** Dread only (Requirement 45): the word the recipient spells on the spirit board, A to Z. */
+    spiritWord: varchar("spirit_word", { length: 12 }),
+    /** Dread only (Requirement 45): the Sender's clue shown on the spirit board. */
+    spiritClue: varchar("spirit_clue", { length: 80 }),
     greetingSlot: jsonb("greeting_slot").$type<SlotChoice>(),
     scareSlot: jsonb("scare_slot").$type<SlotChoice>(),
     overlayTextStyle: jsonb("overlay_text_style").$type<TextStyle>(),

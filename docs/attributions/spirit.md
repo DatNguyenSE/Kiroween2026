@@ -1,0 +1,16 @@
+# Spirit board photo art: attributions
+
+Built by `npx tsx scripts/prepare-photos-spirit.ts` from originals kept in `.local-shots/photo-src/spirit/` (ignored by Git; the script reads `wood-28101667.jpg`, `candle-39572248.jpg` and `smoke-11230057.jpg`, or `PHOTO_SOURCE_DIR`). Every picture is a real photograph from Pexels, cropped, resized, color graded and exported as WebP by `sharp`. No AI images. The engraved letters, sun, blood moon, burned edge, scratches, flames, candle glow, the planchette shape and its glass eye are drawn in code by `components/player/spirit/BoardFace.tsx`, `SpiritBoard.tsx` and `spirit.css`. The board design is our own; it is called a spirit board everywhere. The docs agent merges this table into `docs/ATTRIBUTIONS.md`.
+
+| Output file | What it shows | Photographer | Source page | License |
+|---|---|---|---|---|
+| `public/photo/spirit/table.webp` | An old scratched wooden plank table, graded to the garden-dread night (navy, nearly colorless, black corners) | Askara Svarga | [pexels.com/photo/28101667](https://www.pexels.com/photo/28101667/) | [Pexels License](https://www.pexels.com/license/) |
+| `public/photo/spirit/board.webp` | The same plank, burnished amber-brown, its knife scratches kept: the wood of the board (wide layout) | Askara Svarga | [pexels.com/photo/28101667](https://www.pexels.com/photo/28101667/) | [Pexels License](https://www.pexels.com/license/) |
+| `public/photo/spirit/board-tall.webp` | A tall crop of the same plank, same grade (narrow layout) | Askara Svarga | [pexels.com/photo/28101667](https://www.pexels.com/photo/28101667/) | [Pexels License](https://www.pexels.com/license/) |
+| `public/photo/spirit/planchette.webp` | A darker crop of the same plank: the planchette wood and the spelled-letters strip | Askara Svarga | [pexels.com/photo/28101667](https://www.pexels.com/photo/28101667/) | [Pexels License](https://www.pexels.com/license/) |
+| `public/photo/spirit/candle.webp` | The body of a lit wax candle with its drips, cut out with a feathered mask and graded to old tallow; the photographed flame is cropped off (the flame is drawn in code). Used for both candles | Jahra Tasfia Reza | [pexels.com/photo/39572248](https://www.pexels.com/photo/39572248/) | [Pexels License](https://www.pexels.com/license/) |
+| `public/photo/spirit/smoke.webp` | Incense smoke on black, gray and softened, for a faint screen blend over the table and above the candles | Attila Pergel | [pexels.com/photo/11230057](https://www.pexels.com/photo/11230057/) | [Pexels License](https://www.pexels.com/license/) |
+
+License check (2026-12-02): each source page was read by the local script `.local-shots/photo-src/xc-page.mjs` (a headless Chromium visit, because Pexels refuses plain HTTP clients), which returned the photographer credits above. Every photo on Pexels is published under the Pexels License: free to use and modify, attribution not required (credited here anyway). The license does not allow selling unaltered copies or redistributing the photos as stock; shipping edited pictures inside this open-source app follows the team's image policy (`.kiro/specs/wish-and-dread/rituals-contract.md`, "Image policy").
+
+Downloaded and not used: a dark plank wall (pexels 12932247, too clean) and two candles with motion-blurred flames (pexels 8564615, the blur read as a fault).

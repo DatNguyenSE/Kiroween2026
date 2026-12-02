@@ -1,4 +1,5 @@
-import { TEXT_LIMITS } from "../config";
+import { SPIRIT, TEXT_LIMITS } from "../config";
+import { isSpiritWord, normalizeSpiritWord } from "./spirit";
 import { AppError } from "../errors";
 import { SIZE_RANGE } from "./defaults";
 import { FONT_PRESETS, OCCASIONS, parseMood, type Mood, type OccasionId, type TextStyle } from "./types";
@@ -21,6 +22,10 @@ export interface PublishInput {
   scare: SlotInput | null;
   overlayStyle: TextStyle;
   finalStyle: TextStyle;
+  /** Dread only (45): the normalized secret word, or "" for the default. Always "" for Wish. */
+  spiritWord: string;
+  /** Dread only (45): the clue, or "" for the default. Always "" for Wish. */
+  spiritClue: string;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -76,6 +81,16 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   if (!greeting) errors.greeting = "Choose a greeting clip.";
   if (mood === "dread" && !scare) errors.scare = "Choose a jumpscare clip.";
   if (mood === "wish" && b.scare != null) errors.scare = "A Wish card has no jumpscare. Remove the jumpscare clip, or start a Dread card from the home page.";
+  // The spirit board challenge (45): Dread only, both optional; blank means the default rule.
+  const rawWord = clean(b.spiritWord);
+  const spiritClue = clean(b.spiritClue).replace(/\s+/g, " ");
+  const spiritWord = normalizeSpiritWord(rawWord);
+  if (mood === "wish") {
+    if (rawWord || spiritClue) errors.spiritWord = "A Wish card has no spirit board. Remove the secret word and clue, or start a Dread card from the home page.";
+  } else {
+    if (rawWord && (!isSpiritWord(spiritWord) || rawWord.length > 64)) errors.spiritWord = `The secret word needs ${SPIRIT.wordMinLetters} to ${SPIRIT.wordMaxLetters} letters (A to Z).`;
+    if (spiritClue.length > SPIRIT.clueMaxChars) errors.spiritClue = `The clue must be ${SPIRIT.clueMaxChars} characters or fewer.`;
+  }
   const publishRequestId = str(b.publishRequestId);
   if (!/^[A-Za-z0-9_-]{22,64}$/.test(publishRequestId)) errors.publishRequestId = "Reload the page and try again.";
   if (Object.keys(errors).length) {
@@ -95,5 +110,7 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
     scare: mood === "dread" ? scare! : null,
     overlayStyle: parseStyle(b.overlayStyle, fallbackStyles.overlay),
     finalStyle: parseStyle(b.finalStyle, fallbackStyles.final),
+    spiritWord: mood === "dread" ? spiritWord : "",
+    spiritClue: mood === "dread" ? spiritClue : "",
   };
 }

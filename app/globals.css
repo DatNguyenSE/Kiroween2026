@@ -147,6 +147,18 @@ a {
 .brand span {
   color: var(--blood-bright);
 }
+/* The plain wordmark of the Wish landing (TopBar brand="wish"), for pages seen before Open Letter. */
+.brand-wish {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-size: clamp(22px, 5vw, 26px);
+  letter-spacing: -0.01em;
+  color: var(--bone);
+  text-decoration: none;
+}
 
 /* ---------- landing ---------- */
 .hero {
@@ -415,6 +427,23 @@ a {
   filter: blur(0.4px);
   transform: translate(-50%, -46%);
 }
+/* The Ghost_Text over a dark video (Player, Dread fake-out and scare): brighter blood (GHOST_RED_VIDEO in
+   AnimatedCard.tsx) with a dark outline, so large text keeps at least 3:1 against any frame. */
+.ghost-on-video > .stage-text,
+.mood-dread .ghost-on-video > .stage-text {
+  /* Above the ritual layer (z-index 20), whose fake-out shade would otherwise dim it; never takes a tap. */
+  z-index: 21;
+  pointer-events: none;
+  color: #e3242b !important;
+  filter: none;
+  text-shadow:
+    -1px -1px 0 #120203,
+    1px -1px 0 #120203,
+    -1px 1px 0 #120203,
+    1px 1px 0 #120203,
+    0 0 3px #120203,
+    0 2px 10px rgba(0, 0, 0, 0.85);
+}
 .stage-text.draggable {
   cursor: grab;
   outline: 2px dashed rgba(255, 247, 230, 0.75);
@@ -458,6 +487,29 @@ a {
 }
 .final-card .stage-text {
   text-shadow: none;
+}
+/* The Wish ending (32.3, 32.6): a light, warm page and a navy button, with no horror chrome. The creator has
+   its own white Wish page (creator.css), so its preview is left alone. Dread keeps the night page. */
+body:has(.player[data-mood="wish"][data-scene="final"]):not(:has(.cr)) {
+  color: #1f2a44;
+  background:
+    radial-gradient(ellipse at top, rgba(255, 214, 160, 0.45), transparent 60%),
+    #fbf6ee;
+}
+.player[data-mood="wish"] .final-wrap .btn-primary {
+  background: #1f2a44;
+  color: #ffffff;
+  border-color: #1f2a44;
+  box-shadow: 0 4px 0 #0e1526;
+}
+.player[data-mood="wish"] .final-wrap .btn-primary:hover:not(:disabled) {
+  background: #2d3c60;
+}
+.player[data-mood="wish"] .final-wrap :focus-visible {
+  outline-color: #1f2a44;
+}
+.player[data-mood="wish"] .final-wrap .hint {
+  color: #4a5468;
 }
 .final-card .signature {
   position: absolute;
@@ -547,6 +599,11 @@ a {
   color: #ffb4a8;
   font-weight: 700;
   font-size: 15px;
+}
+/* Dread creator: the creatures let out by typing (TypingCritters.tsx) live in the field they came from and
+   paint in document order, so the labels, inputs and help of the fields below stay on top of them (31.9). */
+.cr[data-mood="dread"] .field > :is(label, legend, input, textarea, select, .help, .error) {
+  position: relative;
 }
 input[type="text"],
 input[type="email"],
@@ -822,5 +879,413 @@ input[type="range"] {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+/* ---------- Card_Fly_In (Requirement 37.1): the card comes out of the envelope toward the viewer ---------- */
+.stage.fly-in {
+  border: 6px solid #fffdf7;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.08),
+    0 30px 70px rgba(0, 0, 0, 0.55);
+  animation: fly-in 1.05s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  transform-origin: 50% 80%;
+  transition: border-color 0.15s ease;
+}
+/* Dread: the white card edge goes dark at the fake-out (the stage gets `mood-dread` only after the first
+   ritual gesture, so the wait screen is the same in both moods) and stays dark through the scare clip. */
+.stage.fly-in.mood-dread,
+.player[data-mood="dread"][data-scene="jumpscare"] .stage.fly-in {
+  border-color: #140607;
+}
+@keyframes fly-in {
+  0% {
+    transform: perspective(900px) translateY(46%) rotateX(38deg) scale(0.34);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    transform: perspective(900px) translateY(-2%) rotateX(-4deg) scale(1.02);
+  }
+  100% {
+    transform: none;
+  }
+}
+.stage.stage-card {
+  background: #08170f;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage.fly-in {
+    animation: fade-in 0.6s ease both;
+  }
+}
+/* ---------- Theme envelopes (Requirement 38.1): one per occasion, the same for Wish and Dread ---------- */
+.envelope[class*="env-"] {
+  --paper: #f3e6c8;
+  --paper-2: #e6d2a8;
+  --flap: #e3cd9e;
+  --flap-2: #cfb27c;
+  --ink-env: #3a2a1a;
+  color: var(--ink-env);
+  background: linear-gradient(160deg, var(--paper), var(--paper-2));
+  box-shadow:
+    inset 0 0 30px rgba(0, 0, 0, 0.12),
+    0 26px 50px -18px rgba(0, 0, 0, 0.6);
+}
+.envelope[class*="env-"] .flap {
+  background: linear-gradient(180deg, var(--flap), var(--flap-2));
+}
+.envelope[class*="env-"] .address .from {
+  color: var(--ink-env);
+  opacity: 0.8;
+}
+.env-pattern {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.envelope.env-christmas {
+  --paper: #2f6b3a;
+  --paper-2: #1f4a2c;
+  --flap: #3a7a46;
+  --flap-2: #24543a;
+  --ink-env: #fff6e4;
+}
+.envelope.env-christmas .env-pattern {
+  opacity: 0.35;
+  background:
+    radial-gradient(circle, #fff 1.2px, transparent 1.6px) 0 0 / 22px 22px,
+    radial-gradient(circle, #fff 0.8px, transparent 1.2px) 11px 11px / 22px 22px;
+}
+.envelope.env-halloween {
+  --paper: #4a2d6b;
+  --paper-2: #2f1b47;
+  --flap: #5a3a80;
+  --flap-2: #3b2358;
+  --ink-env: #ffe8c4;
+}
+.envelope.env-halloween .env-pattern {
+  opacity: 0.35;
+  background: radial-gradient(circle, #f08a36 1.4px, transparent 2px) 0 0 / 26px 26px;
+}
+.envelope.env-congrats {
+  --paper: #fbf3dc;
+  --paper-2: #f0dfae;
+  --flap: #f6e6b8;
+  --flap-2: #e1c37a;
+  --ink-env: #3a2a10;
+}
+.envelope.env-congrats .env-pattern {
+  background: repeating-linear-gradient(135deg, rgba(201, 154, 69, 0.28) 0 2px, transparent 2px 16px);
+}
+/* The quiet invitation to open (38.2): one wiggle, one glint on the seal. */
+.envelope[class*="env-"] {
+  animation: env-wiggle 0.9s ease-in-out 1.2s both;
+}
+@keyframes env-wiggle {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-1.6deg);
+  }
+  55% {
+    transform: rotate(1.2deg);
+  }
+  80% {
+    transform: rotate(-0.5deg);
+  }
+}
+.seal-glint {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 92px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 240, 220, 0.7) 50%, transparent 65%) -120% 0 / 250% 100% no-repeat;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: seal-glint 1.1s ease 2.2s both;
+}
+@keyframes seal-glint {
+  to {
+    background-position: 120% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope[class*="env-"],
+  .seal-glint {
+    animation: none;
+  }
+}/* Illustrated envelopes (38.1): the paper, flap and decorations are one picture, the seal and the name are
+   drawn over it. Sizes follow the envelope width so the name clears the seal and the border at 360 px. */
+.envelope.env-art {
+  container-type: inline-size;
+  background: var(--env-art) center / cover no-repeat, var(--paper);
+  border-radius: 12px;
+}
+.envelope.env-halloween {
+  --env-art: url("/mood/envelope/halloween.webp");
+  --paper: #5b2a46;
+}
+.envelope.env-art .wax-seal,
+.envelope.env-art .seal-glint {
+  top: var(--tip-y, 51%);
+  width: clamp(58px, 19cqw, 92px);
+  height: clamp(58px, 19cqw, 92px);
+}
+.envelope.env-art .address {
+  inset: auto 14% 14% 14%;
+}
+.envelope.env-art .address .to {
+  font-size: clamp(20px, 6.4cqw, 30px);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.envelope.env-art .address .from {
+  opacity: 0.92;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Spirit flow (Dread, Requirements 45 to 48): refuse, the seance table, the opened letter ---------- */
+/* refuse: the Open Letter tap is answered by a shudder; the seal holds and the light gutters once. */
+.envelope.env-refuse {
+  animation: env-refuse 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.env-refuse .wax-seal {
+  animation: seal-hold 0.8s ease-in-out both;
+}
+/* The light dips on the envelope only; the caption stays readable throughout. */
+.letter-wrap.is-refusing {
+  position: relative;
+  isolation: isolate;
+}
+.letter-wrap.is-refusing .envelope {
+  animation:
+    env-refuse 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both,
+    refuse-gutter 0.9s ease-in-out both;
+}
+.letter-wrap.is-refusing .letter-actions .refuse-hint {
+  font-style: italic;
+  font-size: 17px;
+  color: #d9c7a8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+/* One guttering candle beside the envelope: warm light that sinks, catches once and settles. Slow
+   opacity changes only, well under 3 per second. */
+.refuse-candle {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 46%;
+  width: min(140vw, 760px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 170, 84, 0.3), rgba(255, 130, 50, 0.1) 32%, rgba(255, 110, 40, 0) 62%);
+  animation: refuse-candle 0.9s ease-in-out both;
+}
+@keyframes refuse-candle {
+  0% {
+    opacity: 0.9;
+  }
+  40% {
+    opacity: 0.2;
+  }
+  70% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+@keyframes env-refuse {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translate(-6px, 1px) rotate(-1.4deg);
+  }
+  22% {
+    transform: translate(7px, -1px) rotate(1.6deg);
+  }
+  34% {
+    transform: translate(-5px, 0) rotate(-1deg);
+  }
+  48% {
+    transform: translate(4px, 1px) rotate(0.8deg);
+  }
+  62% {
+    transform: translate(-2px, 0) rotate(-0.4deg);
+  }
+  76% {
+    transform: translate(1px, 0);
+  }
+}
+@keyframes seal-hold {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  30% {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  55% {
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+/* One slow dip of the light, like a candle guttering. Not a flash: a single 0.9 s fade. */
+@keyframes refuse-gutter {
+  0%,
+  100% {
+    filter: none;
+  }
+  45% {
+    filter: brightness(0.55);
+  }
+}
+
+/* The seance table: fills the space the board needs (taller than 9:16 on phones), never wider than the page. */
+.seance {
+  position: relative;
+  width: min(100%, 1040px);
+  /* Leaves room for the page header and the Mute and Skip row under it (both fully on screen at 360x740). */
+  height: clamp(400px, calc(100dvh - 260px), 900px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 3, 0.9) 100%),
+    url("/photo/spirit/table.webp") center / cover no-repeat,
+    #04050b;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.seance-env-row {
+  flex: none;
+  height: clamp(46px, 8.5dvh, 104px);
+  display: grid;
+  place-items: center;
+  padding-top: 8px;
+  position: relative;
+  z-index: 2;
+}
+/* The sealed envelope lies on the candlelit table: graded down to the room's light, with a cast shadow. */
+.seance .seance-envelope {
+  width: auto;
+  height: 100%;
+  margin: 0;
+  animation: none;
+  filter: brightness(0.55) saturate(0.6) sepia(0.25) drop-shadow(0 10px 10px rgba(0, 0, 0, 0.9)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+  box-shadow: none;
+}
+.seance .seance-env-row .seance-envelope {
+  transform: rotate(-3deg);
+}
+.seance .seance-envelope .wax-seal {
+  width: 30%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.seance-board {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  animation: board-slide 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.seance-board > .spirit {
+  background: transparent;
+}
+@keyframes board-slide {
+  from {
+    opacity: 0;
+    transform: translateY(14%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* A wrong letter: the table goes dark and still before the hand. */
+.seance-dim .seance-board,
+.seance-dim .seance-env-row {
+  filter: brightness(0.22) saturate(0.6);
+  transition: filter 0.6s ease-out;
+}
+
+/* The word was right: the seal cracks and the letter rises out of the envelope. */
+.seance-opened {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 6%;
+}
+.seance-letter-rise {
+  height: 64%;
+  aspect-ratio: 3 / 4;
+  max-width: 88%;
+  margin-bottom: -16%;
+  position: relative;
+  z-index: 1;
+  animation: letter-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+}
+.seance-letter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 248, 230, 0.6), rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, #f1e2bf, #dcc596);
+  box-shadow:
+    inset 0 0 40px rgba(90, 50, 20, 0.35),
+    0 18px 40px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.seance-letter .stage-text {
+  text-shadow: none;
+}
+.seance-opened .seance-envelope {
+  width: min(82%, 420px);
+  height: auto;
+  position: relative;
+  z-index: 2;
+}
+.seance-opened .seance-envelope .wax-seal {
+  width: 22%;
+}
+@keyframes letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(45%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope.env-refuse,
+  .env-refuse .wax-seal,
+  .letter-wrap.is-refusing .envelope {
+    animation: none;
+  }
+  .refuse-candle {
+    animation: none;
+    opacity: 0.45;
+  }
+  .seance-board,
+  .seance-letter-rise {
+    animation: fade-in 0.3s ease both;
   }
 }

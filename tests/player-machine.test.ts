@@ -5,7 +5,7 @@ const run = (events: PlayerEvent["type"][], from: PlayerState = initialPlayerSta
   events.reduce((s, type) => playerReducer(s, { type } as PlayerEvent), from);
 
 describe("player state machine (Req 5, 8, 9)", () => {
-  it("starts sealed, muted, and plays nothing before Open Letter", () => {
+  it("starts sealed and silent, and plays nothing before Open Letter", () => {
     expect(initialPlayerState.scene).toBe("sealed");
     expect(initialPlayerState.soundOn).toBe(false);
     expect(scenePlaysMedia("sealed")).toBeNull();
@@ -48,11 +48,13 @@ describe("player state machine (Req 5, 8, 9)", () => {
     expect(run(["CONTINUE"], b).scene).toBe("jumpscare");
   });
 
-  it("sound toggles without changing the scene", () => {
-    const s = run(["OPEN", "SOUND_ON"]);
+  it("the Open Letter tap turns sound on, and mute and sound on toggle without changing the scene (Req 39.1)", () => {
+    const s = run(["OPEN"]);
     expect(s.soundOn).toBe(true);
-    expect(run(["MUTE"], s).soundOn).toBe(false);
-    expect(s.scene).toBe("greeting");
+    const m = run(["MUTE"], s);
+    expect(m.soundOn).toBe(false);
+    expect(m.scene).toBe("greeting");
+    expect(run(["SOUND_ON"], m).soundOn).toBe(true);
   });
 
   it("jumpscare preview opens at the cut", () => {
@@ -75,5 +77,275 @@ describe("Wish cards have no jumpscare (Req 32.3)", () => {
   });
   it("reset keeps the mood", () => {
     expect(run(["OPEN", "SKIP", "RESET"], wish)).toMatchObject({ scene: "sealed", hasScare: false });
+  });
+});
+describe("animated cards (Req 36)", () => {
+  const dread = playerStateFor(true, "card");
+  const wish = playerStateFor(false, "card");
+  it("open the card with sound, then end on the final card", () => {
+    const s = run(["OPEN"], dread);
+    expect(s).toMatchObject({ scene: "card", cardFrom: "start", soundOn: true });
+    expect(scenePlaysMedia("card")).toBe("card");
+    expect(run(["CARD_ENDED"], s).scene).toBe("final");
+    expect(run(["OPEN", "CARD_ENDED"], wish).scene).toBe("final");
+  });
+  it("ignore video events, and Skip goes to the final card", () => {
+    const s = run(["OPEN", "GREETING_ENDED", "SCARE_ENDED", "MEDIA_ERROR"], dread);
+    expect(s.scene).toBe("card");
+    expect(run(["SKIP"], s).scene).toBe("final");
+  });
+  it("the jumpscare preview starts the Dread card at the burn, and a Wish card has none", () => {
+    expect(run(["OPEN_AT_SCARE"], dread)).toMatchObject({ scene: "card", cardFrom: "scare" });
+    expect(run(["OPEN_AT_SCARE"], wish).scene).toBe("sealed");
+  });
+  it("reset keeps the kind", () => {
+    expect(run(["OPEN", "SKIP", "RESET"], dread)).toMatchObject({ scene: "sealed", kind: "card" });
+  });
+});
+
+describe("rituals between the greeting and the ending (Req 41)", () => {
+  const videoDread = playerStateFor(true, "video", "popper");
+  const videoWish = playerStateFor(false, "video", "popper");
+  const cardDread = playerStateFor(true, "card", "unwrap");
+  const cardWish = playerStateFor(false, "card", "knock");
+
+  it("cards without a ritual keep ritual null", () => {
+    expect(initialPlayerState.ritual).toBeNull();
+    expect(playerStateFor(true).ritual).toBeNull();
+    expect(playerStateFor(false, "card").ritual).toBeNull();
+    expect(videoDread).toMatchObject({ scene: "sealed", ritual: "popper", cardFrom: "start" });
+  });
+
+  describe("video, Dread", () => {
+    it("runs greeting -> ritual -> jumpscare -> final", () => {
+      let s = run(["OPEN"], videoDread);
+      expect(s).toMatchObject({ scene: "greeting", soundOn: true });
+      s = run(["GREETING_ENDED"], s);
+      expect(s).toMatchObject({ scene: "ritual", transitioning: false, ritual: "popper" });
+      s = run(["RITUAL_DONE"], s);
+      expect(s).toMatchObject({ scene: "jumpscare", transitioning: false });
+      s = run(["SCARE_ENDED"], s);
+      expect(s.scene).toBe("final");
+    });
+
+    it("ignores TRANSITION_START, so the ritual wait looks the same in both moods", () => {
+      const s = run(["OPEN", "TRANSITION_START"], videoDread);
+      expect(s).toMatchObject({ scene: "greeting", transitioning: false });
+      expect(run(["GREETING_ENDED"], s)).toMatchObject({ scene: "ritual", transitioning: false });
+    });
+  });
+
+  describe("video, Wish", () => {
+    it("runs greeting -> ritual -> final", () => {
+      const s = run(["OPEN", "GREETING_ENDED"], videoWish);
+      expect(s).toMatchObject({ scene: "ritual", transitioning: false });
+      expect(run(["RITUAL_DONE"], s).scene).toBe("final");
+    });
+  });
+
+  describe("animated card, Dread", () => {
+    it("runs card -> ritual -> card after the ritual -> final", () => {
+      let s = run(["OPEN"], cardDread);
+      expect(s).toMatchObject({ scene: "card", cardFrom: "start", run: 1 });
+      s = run(["LETTER_ENDED"], s);
+      expect(s).toMatchObject({ scene: "ritual", cardFrom: "start" });
+      s = run(["RITUAL_DONE"], s);
+      // Not a fresh open: run stays, so the resting letter is not remounted.
+      expect(s).toMatchObject({ scene: "card", cardFrom: "afterRitual", run: 1 });
+      s = run(["CARD_ENDED"], s);
+      expect(s.scene).toBe("final");
+    });
+  });
+
+  describe("animated card, Wish", () => {
+    it("runs card -> ritual -> final", () => {
+      const s = run(["OPEN", "LETTER_ENDED"], cardWish);
+      expect(s.scene).toBe("ritual");
+      expect(run(["RITUAL_DONE"], s).scene).toBe("final");
+    });
+  });
+
+  describe("LETTER_ENDED", () => {
+    it("is ignored without a ritual", () => {
+      const s = run(["OPEN", "LETTER_ENDED"], playerStateFor(true, "card"));
+      expect(s).toMatchObject({ scene: "card", cardFrom: "start" });
+      expect(run(["OPEN", "LETTER_ENDED"], playerStateFor(false, "card")).scene).toBe("card");
+    });
+
+    it("is ignored when the card did not start at the letter", () => {
+      const atScare = run(["OPEN_AT_SCARE", "LETTER_ENDED"], cardDread);
+      expect(atScare).toMatchObject({ scene: "card", cardFrom: "scare" });
+      const after = run(["OPEN", "LETTER_ENDED", "RITUAL_DONE", "LETTER_ENDED"], cardDread);
+      expect(after).toMatchObject({ scene: "card", cardFrom: "afterRitual" });
+    });
+
+    it("is ignored outside the card scene and for video cards", () => {
+      expect(run(["LETTER_ENDED"], cardDread).scene).toBe("sealed");
+      expect(run(["OPEN", "LETTER_ENDED"], videoDread).scene).toBe("greeting");
+      expect(run(["OPEN", "SKIP", "LETTER_ENDED"], cardDread).scene).toBe("final");
+    });
+  });
+
+  it("Skip goes from the ritual straight to the final card", () => {
+    expect(run(["OPEN", "GREETING_ENDED", "SKIP"], videoDread)).toMatchObject({ scene: "final", transitioning: false });
+    expect(run(["OPEN", "LETTER_ENDED", "SKIP"], cardDread).scene).toBe("final");
+    expect(run(["OPEN", "GREETING_ENDED", "SKIP"], videoWish).scene).toBe("final");
+  });
+
+  it("a broken greeting continues to the ritual", () => {
+    const err = run(["OPEN", "MEDIA_ERROR"], videoDread);
+    expect(err).toMatchObject({ scene: "error", errorKind: "media", resumeScene: "greeting" });
+    expect(run(["CONTINUE"], err)).toMatchObject({ scene: "ritual", errorKind: null, resumeScene: null, transitioning: false });
+    expect(run(["OPEN", "MEDIA_ERROR", "CONTINUE"], videoWish).scene).toBe("ritual");
+    // A broken jumpscare after the ritual still ends on the final card.
+    expect(run(["OPEN", "GREETING_ENDED", "RITUAL_DONE", "MEDIA_ERROR", "CONTINUE"], videoDread).scene).toBe("final");
+    // Blocked playback resumes the greeting, as before.
+    expect(run(["OPEN", "PLAY_BLOCKED", "CONTINUE"], videoDread).scene).toBe("greeting");
+  });
+
+  it("the jumpscare preview bypasses the ritual", () => {
+    const v = run(["OPEN_AT_SCARE"], videoDread);
+    expect(v.scene).toBe("jumpscare");
+    expect(run(["SCARE_ENDED"], v).scene).toBe("final");
+    const c = run(["OPEN_AT_SCARE"], cardDread);
+    expect(c).toMatchObject({ scene: "card", cardFrom: "scare" });
+    expect(run(["CARD_ENDED"], c).scene).toBe("final");
+    expect(run(["OPEN_AT_SCARE"], videoWish).scene).toBe("sealed");
+  });
+
+  it("reset keeps the ritual and starts sealed again", () => {
+    expect(run(["OPEN", "GREETING_ENDED", "RESET"], videoDread)).toMatchObject({ scene: "sealed", ritual: "popper", hasScare: true, kind: "video", run: 1 });
+    expect(run(["OPEN", "LETTER_ENDED", "RITUAL_DONE", "RESET"], cardDread)).toMatchObject({ scene: "sealed", ritual: "unwrap", kind: "card", cardFrom: "start" });
+  });
+
+  it("the ritual plays no media and ignores media errors", () => {
+    expect(scenePlaysMedia("ritual")).toBeNull();
+    const r = run(["OPEN", "GREETING_ENDED"], videoDread);
+    expect(run(["MEDIA_ERROR"], r)).toEqual(r);
+    expect(run(["PLAY_BLOCKED"], r)).toEqual(r);
+    expect(run(["SCARE_ENDED", "CARD_ENDED", "GREETING_ENDED", "TRANSITION_START"], r)).toEqual(r);
+  });
+
+  it("RITUAL_DONE outside the ritual scene is ignored", () => {
+    expect(run(["RITUAL_DONE"], videoDread).scene).toBe("sealed");
+    expect(run(["OPEN", "RITUAL_DONE"], videoDread).scene).toBe("greeting");
+    expect(run(["OPEN", "RITUAL_DONE"], cardDread)).toMatchObject({ scene: "card", cardFrom: "start" });
+    expect(run(["OPEN", "GREETING_ENDED", "RITUAL_DONE", "RITUAL_DONE"], videoDread).scene).toBe("jumpscare");
+    expect(run(["OPEN", "MEDIA_ERROR", "RITUAL_DONE"], videoDread).scene).toBe("error");
+    expect(run(["OPEN", "SKIP", "RITUAL_DONE"], videoDread).scene).toBe("final");
+    // A ritual-less card never enters the ritual.
+    expect(run(["OPEN", "GREETING_ENDED", "RITUAL_DONE"], playerStateFor(true)).scene).toBe("jumpscare");
+  });
+
+  it("mute and sound on work during the ritual", () => {
+    const r = run(["OPEN", "GREETING_ENDED", "MUTE"], videoDread);
+    expect(r).toMatchObject({ scene: "ritual", soundOn: false });
+    expect(run(["SOUND_ON"], r)).toMatchObject({ scene: "ritual", soundOn: true });
+  });
+});
+
+describe("Dread spirit board flow (Req 45 to 48)", () => {
+  // A Dread card with a spirit challenge. The template kind and ritual stay in the data but are not played.
+  const spirit = playerStateFor(true, "card", "unwrap", { spirit: true });
+  const spiritVideo = playerStateFor(true, "video", "popper", { spirit: true });
+
+  it("defaults: no spirit flag on old states, zero attempts, no scare kind", () => {
+    expect(initialPlayerState).toMatchObject({ spirit: false, attempts: 0, scareKind: null });
+    expect(playerStateFor(false, "card", "knock")).toMatchObject({ spirit: false });
+    expect(spirit).toMatchObject({ scene: "sealed", spirit: true, attempts: 0, scareKind: null });
+  });
+
+  it("Open Letter goes to refuse with sound on, for card and video templates alike", () => {
+    expect(run(["OPEN"], spirit)).toMatchObject({ scene: "refuse", soundOn: true, run: 1 });
+    expect(run(["OPEN"], spiritVideo)).toMatchObject({ scene: "refuse", soundOn: true });
+  });
+
+  it("refuse -> board on REFUSED_DONE, and nothing else moves refuse", () => {
+    const r = run(["OPEN"], spirit);
+    expect(run(["GREETING_ENDED", "LETTER_ENDED", "CARD_ENDED", "SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT", "READ", "RETRY"], r).scene).toBe("refuse");
+    expect(run(["REFUSED_DONE"], r).scene).toBe("board");
+  });
+
+  it("a wrong letter: board -> hand (wrong) -> aftermath -> final via READ", () => {
+    let s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong", attempts: 0 });
+    s = run(["HAND_IMPACT"], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "wrong" });
+    expect(run(["READ"], s).scene).toBe("final");
+  });
+
+  it("RETRY after a wrong letter returns to a fresh board and increments attempts", () => {
+    const a = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT"], spirit);
+    const b = run(["RETRY"], a);
+    expect(b).toMatchObject({ scene: "board", attempts: 1, scareKind: null, run: a.run });
+    const c = run(["SPIRIT_WRONG", "HAND_IMPACT", "RETRY"], b);
+    expect(c).toMatchObject({ scene: "board", attempts: 2 });
+  });
+
+  it("the whole word right: board -> opened -> hand (tooEasy) -> aftermath, where only READ works", () => {
+    let s = run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT"], spirit);
+    expect(s).toMatchObject({ scene: "opened", scareKind: "tooEasy" });
+    s = run(["OPENED_DONE"], s);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "tooEasy" });
+    s = run(["HAND_IMPACT"], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "tooEasy" });
+    expect(run(["RETRY"], s)).toEqual(s);
+    expect(run(["READ"], s).scene).toBe("final");
+  });
+
+  it("a right word after a retry keeps the attempt count", () => {
+    const s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT", "RETRY", "SPIRIT_RIGHT", "OPENED_DONE"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "tooEasy", attempts: 1 });
+  });
+
+  it("Skip goes from board and opened to the final card", () => {
+    expect(run(["OPEN", "REFUSED_DONE", "SKIP"], spirit).scene).toBe("final");
+    expect(run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT", "SKIP"], spirit).scene).toBe("final");
+  });
+
+  it("Skip is ignored during hand and aftermath", () => {
+    const hand = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG"], spirit);
+    expect(run(["SKIP"], hand)).toEqual(hand);
+    const after = run(["HAND_IMPACT"], hand);
+    expect(run(["SKIP"], after)).toEqual(after);
+    const tooEasy = run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT", "OPENED_DONE"], spirit);
+    expect(run(["SKIP"], tooEasy)).toEqual(tooEasy);
+  });
+
+  it("events out of order are ignored", () => {
+    const board = run(["OPEN", "REFUSED_DONE"], spirit);
+    expect(run(["OPENED_DONE", "HAND_IMPACT", "READ", "RETRY", "REFUSED_DONE"], board)).toEqual(board);
+    const opened = run(["SPIRIT_RIGHT"], board);
+    expect(run(["SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT", "READ"], opened)).toEqual(opened);
+    const hand = run(["SPIRIT_WRONG"], board);
+    expect(run(["SPIRIT_WRONG", "SPIRIT_RIGHT", "OPENED_DONE", "READ", "RETRY"], hand)).toEqual(hand);
+    // The spirit events do nothing on a card without the spirit flag.
+    const wish = run(["OPEN"], playerStateFor(false, "card", "knock"));
+    expect(run(["REFUSED_DONE", "SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT"], wish)).toEqual(wish);
+  });
+
+  it("the spirit scenes ignore media and template events", () => {
+    const board = run(["OPEN", "REFUSED_DONE"], spirit);
+    expect(run(["MEDIA_ERROR", "PLAY_BLOCKED", "GREETING_ENDED", "SCARE_ENDED", "CARD_ENDED", "LETTER_ENDED", "RITUAL_DONE", "TRANSITION_START"], board)).toEqual(board);
+    for (const sc of ["refuse", "board", "opened", "hand", "aftermath"] as const) expect(scenePlaysMedia(sc)).toBeNull();
+  });
+
+  it("the jumpscare preview goes straight to the hand, kind wrong, then the overlay and the final card", () => {
+    const s = run(["OPEN_AT_SCARE"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong", attempts: 0, soundOn: true, run: 1 });
+    expect(run(["HAND_IMPACT", "READ"], s).scene).toBe("final");
+    expect(run(["OPEN_AT_SCARE"], spiritVideo).scene).toBe("hand");
+  });
+
+  it("mute and sound on work in the board and keep the scene", () => {
+    const m = run(["OPEN", "REFUSED_DONE", "MUTE"], spirit);
+    expect(m).toMatchObject({ scene: "board", soundOn: false });
+    expect(run(["SOUND_ON"], m)).toMatchObject({ scene: "board", soundOn: true });
+  });
+
+  it("reset keeps the spirit flag and clears attempts and the scare kind", () => {
+    const s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT", "RETRY", "SPIRIT_WRONG", "RESET"], spirit);
+    expect(s).toMatchObject({ scene: "sealed", spirit: true, attempts: 0, scareKind: null, run: 1 });
+    expect(run(["OPEN"], s)).toMatchObject({ scene: "refuse", run: 2, attempts: 0 });
   });
 });

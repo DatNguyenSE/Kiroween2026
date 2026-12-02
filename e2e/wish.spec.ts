@@ -1,23 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openAsRecipient, openLetter, publish, waitScene } from "./helpers";
+import { fillBasics, goToStep, openAsRecipient, openLetter, passRitual, publish, waitScene } from "./helpers";
 
-// Requirements 31 and 32: a Wish card has one clip, no jumpscare, and its own onward action.
+// Requirements 31, 32 and 41: a Wish card has one clip, a ritual with a warm reward, no jumpscare,
+// and its own onward action.
 test("a Wish card has no jumpscare from creator to final card", async ({ page, browser }) => {
   test.setTimeout(120_000);
-  await fillBasics(page, { recipient: "Mia", occasion: "birthday", sender: "Leo", mood: "wish" });
+  await fillBasics(page, { recipient: "Mia", occasion: "congrats", sender: "Leo", mood: "wish" });
   await expect(page.getByTestId("creator")).toHaveAttribute("data-mood", "wish");
+  await expect(page.getByTestId("final-text")).not.toHaveValue(/scare|fright/i);
+  await goToStep(page, "clips");
   await expect(page.getByTestId("slot-greeting")).toBeVisible();
   await expect(page.getByTestId("slot-scare")).toHaveCount(0);
+  await goToStep(page, "seal");
   await expect(page.getByTestId("preview-jumpscare")).toHaveCount(0);
-  await expect(page.getByTestId("final-text")).not.toHaveValue(/scare|fright/i);
   const link = await publish(page);
 
   const { ctx, r } = await openAsRecipient(browser, page, link);
   await openLetter(r);
   await waitScene(r, "greeting", 10_000);
   await expect(r.getByTestId("scare-video")).toHaveCount(0);
-  // The greeting ends on its own and goes straight to the final card.
-  await waitScene(r, "final", 40_000);
+  // The greeting ends on the Congrats ritual; the reward plays, then the final card (32.3, 41.4).
+  expect(await passRitual(r, { mood: "wish", timeout: 40_000 })).toBe("popper");
+  await expect(r.getByTestId("ritual-again")).toHaveCount(0);
+  await waitScene(r, "final", 15_000);
+  await expect(r.getByTestId("scare-video")).toHaveCount(0);
   await expect(r.getByTestId("final-card")).toHaveAttribute("data-mood", "wish");
   const cta = r.getByTestId("prank-cta");
   await expect(cta).toHaveText("Make your own card");
@@ -31,11 +37,11 @@ test("the server refuses a Wish card that carries a jumpscare (31.6)", async ({ 
       publishRequestId: "wish-with-scare-0000000000",
       mood: "wish",
       recipientName: "Mia",
-      occasion: "birthday",
+      occasion: "congrats",
       openingText: "Hi",
       finalMessage: "Hello",
-      greeting: { kind: "template", templateId: "classic" },
-      scare: { kind: "template", templateId: "classic" },
+      greeting: { kind: "template", templateId: "congrats-wish" },
+      scare: { kind: "template", templateId: "congrats-dread" },
     },
   });
   expect(res.status()).toBe(400);

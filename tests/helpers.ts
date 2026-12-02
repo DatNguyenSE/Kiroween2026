@@ -16,7 +16,8 @@ export function setClock(iso: string | null) {
   else delete process.env.CLOCK_OVERRIDE_ISO;
 }
 
-export const templateSlot = { kind: "template", templateId: "classic" };
+export const templateSlot = { kind: "template", templateId: "congrats-dread" };
+export const wishTemplateSlot = { kind: "template", templateId: "congrats-wish" };
 
 let n = 0;
 export function cardBody(over: Record<string, unknown> = {}) {
@@ -24,8 +25,8 @@ export function cardBody(over: Record<string, unknown> = {}) {
   return {
     publishRequestId: `req-${Date.now()}-${n}-padpadpadpadpad`,
     recipientName: "Sam",
-    occasion: "anniversary",
-    openingText: "Happy anniversary, Sam!",
+    occasion: "congrats",
+    openingText: "Congratulations, Sam!",
     finalMessage: "I love you.",
     senderName: "Alex",
     anonymous: false,

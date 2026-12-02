@@ -1,0 +1,590 @@
+/* Spirit board: an old engraved board on a dark table, two tallow candles, a heavy planchette with a
+   glass eye. Photos in public/photo/spirit (docs/attributions/spirit.md); everything else is code. */
+
+.spirit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  isolation: isolate;
+  background: #04050b;
+  color: #f2e2c6;
+  font-family: var(--font-ui);
+  --lean-l: 0deg;
+  --lean-r: 0deg;
+  --dwell: 0;
+  --dread: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------- the table ---------- */
+.spirit-table {
+  position: absolute;
+  inset: 0;
+  background: url("/photo/spirit/table.webp") center / cover no-repeat;
+}
+.spirit-table::before {
+  /* Real smoke hanging over the table, barely there. */
+  content: "";
+  position: absolute;
+  inset: -10%;
+  background: url("/photo/spirit/smoke.webp") 30% 40% / 60% auto no-repeat, url("/photo/spirit/smoke.webp") 85% 70% / 45% auto no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.09;
+  animation: spirit-haze 26s ease-in-out infinite alternate;
+}
+.spirit-table::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 62% at 50% 52%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 3, 0.92) 100%);
+  opacity: calc(0.7 + var(--dread) * 0.3);
+  transition: opacity 1.2s ease-out;
+}
+
+.spirit-stack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ---------- the board ---------- */
+.spirit-board {
+  position: relative;
+  flex: none;
+  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.8)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
+}
+.spirit-wood {
+  position: absolute;
+  inset: 0;
+  background: url("/photo/spirit/board.webp") center / cover no-repeat;
+  /* A burned, broken outline: the rectangle pushed around by noise. */
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'><filter id='f' x='-10%' y='-10%' width='120%' height='120%'><feTurbulence type='fractalNoise' baseFrequency='0.022' numOctaves='3' seed='5'/><feDisplacementMap in='SourceGraphic' scale='30'/></filter><rect x='16' y='16' width='968' height='968' rx='30' fill='white' filter='url(%23f)'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='none'><filter id='f' x='-10%' y='-10%' width='120%' height='120%'><feTurbulence type='fractalNoise' baseFrequency='0.022' numOctaves='3' seed='5'/><feDisplacementMap in='SourceGraphic' scale='30'/></filter><rect x='16' y='16' width='968' height='968' rx='30' fill='white' filter='url(%23f)'/></svg>");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.spirit-wood-tall {
+  background-image: url("/photo/spirit/board-tall.webp");
+}
+.spirit-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Candlelight pooling at the two bottom corners; darkness creeping in from the edges as the word fills. */
+.spirit-pool {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 97%, rgba(255, 168, 80, 0.42), rgba(255, 140, 60, 0.12) 22%, rgba(0, 0, 0, 0) 42%),
+    radial-gradient(circle at 92% 97%, rgba(255, 168, 80, 0.42), rgba(255, 140, 60, 0.12) 22%, rgba(0, 0, 0, 0) 42%),
+    radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 196, 130, 0.1), rgba(0, 0, 0, 0) 70%),
+    /* A warm light over the letter rows, so the inlay reads. */
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
+  mix-blend-mode: screen;
+  transition: opacity 0.6s ease-in;
+}
+/* Wide: the candles stand on the table beside the board, so their light enters from the sides. */
+.spirit-wide .spirit-pool {
+  background:
+    radial-gradient(circle at -4% 88%, rgba(255, 168, 80, 0.36), rgba(255, 140, 60, 0.1) 22%, rgba(0, 0, 0, 0) 40%),
+    radial-gradient(circle at 104% 88%, rgba(255, 168, 80, 0.36), rgba(255, 140, 60, 0.1) 22%, rgba(0, 0, 0, 0) 40%),
+    radial-gradient(ellipse 60% 50% at 50% 46%, rgba(255, 196, 130, 0.1), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
+}
+.spirit-pool::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 72% 70% at 50% 58%, rgba(0, 0, 0, 0) 38%, rgba(4, 2, 6, 0.85) 100%);
+  opacity: calc(0.45 + var(--dread) * 0.4);
+  mix-blend-mode: normal;
+  transition: opacity 1.2s ease-out;
+}
+
+/* ---------- the clue ---------- */
+.spirit-clue-band {
+  position: absolute;
+  left: 21%;
+  right: 21%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+}
+.spirit-tall .spirit-clue-band {
+  left: 7%;
+  right: 7%;
+}
+.spirit-clue {
+  margin: 0;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  font-size: clamp(19px, calc(var(--u) * 38), 32px);
+  line-height: 1.15;
+  color: #f4e4c4;
+  text-wrap: balance;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.85), 0 0 26px rgba(255, 150, 70, 0.18);
+  transform: rotate(-1.2deg);
+}
+.spirit-rule {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+  color: #dcc8a8;
+  text-wrap: balance;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- letters (transparent targets over the engraving) ---------- */
+.spirit-letter {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.25s ease-out, box-shadow 0.25s ease-out;
+}
+@media (hover: hover) {
+  .spirit-letter:hover {
+    background: radial-gradient(circle, rgba(255, 186, 110, 0.18), rgba(255, 186, 110, 0) 62%);
+  }
+}
+.spirit-letter:focus-visible {
+  outline: 2px solid #f4dcb2;
+  outline-offset: -6px;
+  box-shadow: 0 0 22px rgba(255, 170, 90, 0.45);
+}
+.spirit-letter[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* The wrong letter, stained. */
+/* The wrong letter keeps burning in the dark, the color of the moon. */
+.spirit-mark {
+  position: absolute;
+  z-index: 3;
+  font-family: "IM Fell English", Georgia, serif;
+  line-height: 1;
+  color: #a3100e;
+  text-shadow: 0 0 10px rgba(200, 20, 14, 0.85), 0 0 28px rgba(150, 0, 0, 0.6);
+  pointer-events: none;
+  animation: spirit-ember 1.6s ease-out both;
+}
+/* While the board pulls, the letter it wants smolders, rising and falling once over the pull. */
+.spirit-mark-pull {
+  color: #6e0c0a;
+  text-shadow: 0 0 8px rgba(170, 14, 10, 0.6);
+  animation: spirit-smolder 1.6s ease-in-out both;
+}
+@keyframes spirit-smolder {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  75% {
+    opacity: 0.85;
+  }
+}
+@keyframes spirit-ember {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.8;
+  }
+}
+
+/* ---------- the planchette ---------- */
+.spirit-planchette {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  touch-action: none;
+  cursor: grab;
+  will-change: transform;
+  filter: drop-shadow(0 9px 7px rgba(0, 0, 0, 0.7)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+  transition: filter 0.25s ease-out;
+}
+.spirit-lifted .spirit-planchette {
+  cursor: grabbing;
+  filter: drop-shadow(0 20px 14px rgba(0, 0, 0, 0.6)) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.7));
+}
+.spirit-planchette-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.spirit-lens {
+  position: absolute;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1b0f08;
+}
+.spirit-lens-view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  filter: brightness(1.18) contrast(1.08) saturate(0.9);
+}
+.spirit-lens-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 27%, rgba(255, 250, 235, 0.42), rgba(255, 250, 235, 0) 20%),
+    radial-gradient(circle at 70% 76%, rgba(255, 220, 170, 0.12), rgba(255, 220, 170, 0) 18%),
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 56%, rgba(10, 18, 26, 0.55) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 210, 0.2), inset 0 -6px 12px rgba(0, 0, 0, 0.5);
+}
+/* Dwell: a thin ember ring fills around the eye while it rests on a letter. */
+.spirit-lens-dwell {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(255, 176, 96, 0.9) calc(var(--dwell) * 360deg), rgba(0, 0, 0, 0) 0);
+  -webkit-mask: radial-gradient(circle, transparent 82%, #000 84%, #000 94%, transparent 96%);
+  mask: radial-gradient(circle, transparent 82%, #000 84%, #000 94%, transparent 96%);
+}
+
+/* ---------- candles ---------- */
+.spirit-candle {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+.spirit-candle-left {
+  --lean: var(--lean-l);
+}
+.spirit-candle-right {
+  --lean: var(--lean-r);
+}
+.spirit-candle-wax {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.75));
+  transition: filter 0.8s ease-in;
+}
+.spirit-wick {
+  position: absolute;
+  left: 50%;
+  top: -5%;
+  width: max(2px, 5%);
+  height: 8%;
+  border-radius: 2px;
+  background: linear-gradient(#0c0605, #2a1710);
+  transform: translateX(-50%) rotate(calc(var(--lean) * 0.4));
+  transform-origin: 50% 100%;
+}
+.spirit-flame-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 101%;
+  width: 52%;
+  height: 92%;
+  margin-left: -26%;
+  transform: rotate(var(--lean));
+  transform-origin: 50% 100%;
+  transition: transform 0.45s ease-out, opacity 0.35s ease-in;
+}
+.spirit-flame {
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 46% 46% / 66% 66% 34% 34%;
+  background: radial-gradient(ellipse 50% 62% at 50% 80%, #fffbea 0 16%, #ffd98a 30%, #ffa244 48%, rgba(255, 112, 32, 0.55) 62%, rgba(255, 90, 20, 0) 76%);
+  filter: blur(0.7px);
+  transform-origin: 50% 100%;
+  animation: spirit-flicker 2.7s ease-in-out infinite;
+}
+.spirit-flame::before {
+  /* The blue root of a real flame. */
+  content: "";
+  position: absolute;
+  left: 34%;
+  right: 34%;
+  bottom: 4%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(110, 140, 255, 0.55), rgba(110, 140, 255, 0) 70%);
+}
+.spirit-flame[data-flare] {
+  animation: spirit-flare 0.6s ease-out, spirit-flicker 2.7s ease-in-out 0.6s infinite;
+}
+.spirit-candle-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 96%;
+  width: 520%;
+  aspect-ratio: 1;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 176, 88, 0.36), rgba(255, 140, 60, 0.12) 28%, rgba(255, 120, 40, 0) 60%);
+  mix-blend-mode: screen;
+  animation: spirit-breathe 3.6s ease-in-out infinite;
+  transition: opacity 0.5s ease-in;
+}
+.spirit-smoke {
+  position: absolute;
+  left: 50%;
+  bottom: 150%;
+  width: 260%;
+  height: 230%;
+  transform: translateX(-50%);
+  background: url("/photo/spirit/smoke.webp") center bottom / contain no-repeat;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 55%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 55%, #000 45%, transparent 100%);
+  mix-blend-mode: screen;
+  opacity: 0.1;
+  animation: spirit-rise 11s ease-in-out infinite;
+  transition: opacity 1s ease-out;
+}
+
+/* ---------- the spelled strip ---------- */
+.spirit-strip {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background:
+    linear-gradient(rgba(12, 7, 5, 0.5), rgba(8, 4, 3, 0.74)),
+    repeating-linear-gradient(-14deg, rgba(255, 228, 196, 0.06) 0 1px, rgba(0, 0, 0, 0) 1px 11px),
+    repeating-linear-gradient(71deg, rgba(0, 0, 0, 0.35) 0 1px, rgba(0, 0, 0, 0) 1px 17px),
+    url("/photo/spirit/planchette.webp") center / cover;
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 214, 170, 0.14), inset 0 3px 12px rgba(0, 0, 0, 0.85);
+}
+.spirit-spelled {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  height: 40px;
+  margin: 0;
+  font-family: "IM Fell English", Georgia, serif;
+  font-size: 32px;
+  line-height: 40px;
+  color: #f4e2c2;
+  text-shadow: 0 0 12px rgba(255, 140, 60, 0.5), 0 1px 0 #000;
+}
+.spirit-slot {
+  display: block;
+  width: 20px;
+  height: 2px;
+  margin-bottom: 7px;
+  background: rgba(244, 226, 194, 0.3);
+}
+.spirit-got {
+  display: block;
+  min-width: 20px;
+  text-align: center;
+  animation: spirit-ink 0.8s ease-out both;
+}
+
+/* ---------- endings ---------- */
+.spirit[data-state="drifting"] .spirit-lens-view {
+  filter: brightness(1.05) contrast(1.15) saturate(0.6) hue-rotate(-10deg);
+}
+.spirit[data-state="wrong"] .spirit-flame-wrap {
+  opacity: 0;
+  transform: rotate(var(--lean)) scale(0.3, 0.1);
+  transition: transform 0.3s ease-in, opacity 0.3s ease-in;
+}
+.spirit[data-state="wrong"] .spirit-candle-glow,
+.spirit[data-state="wrong"] .spirit-pool {
+  opacity: 0;
+}
+.spirit[data-state="wrong"] .spirit-smoke {
+  opacity: 0.45;
+}
+.spirit[data-state="wrong"] .spirit-candle-wax {
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.75)) brightness(0.3);
+}
+.spirit[data-state="wrong"] .spirit-table::after {
+  opacity: 1;
+}
+.spirit[data-state="wrong"] .spirit-board {
+  animation: spirit-slam 0.42s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.spirit[data-state="wrong"] .spirit-wood::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 1, 4, 0.62);
+  animation: spirit-fade-in 0.35s ease-in both;
+}
+.spirit-clue-band {
+  transition: opacity 0.6s ease-in;
+}
+.spirit[data-state="wrong"] .spirit-clue-band {
+  opacity: 0.3;
+}
+.spirit[data-state="right"] .spirit-spelled {
+  color: #ffe9c4;
+  text-shadow: 0 0 16px rgba(255, 160, 70, 0.75), 0 1px 0 #000;
+  transition: color 0.6s ease-out, text-shadow 0.6s ease-out;
+}
+
+/* ---------- motion ---------- */
+@keyframes spirit-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  23% {
+    transform: scale(0.95, 1.05) skewX(2.5deg);
+  }
+  47% {
+    transform: scale(1.03, 0.96) skewX(-2deg);
+  }
+  71% {
+    transform: scale(0.98, 1.03) skewX(1.5deg);
+  }
+}
+@keyframes spirit-flare {
+  0% {
+    transform: scale(1, 1);
+    filter: blur(0.7px) brightness(1);
+  }
+  35% {
+    transform: scale(1.35, 1.7);
+    filter: blur(1px) brightness(1.25);
+  }
+  100% {
+    transform: scale(1, 1);
+    filter: blur(0.7px) brightness(1);
+  }
+}
+@keyframes spirit-breathe {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes spirit-rise {
+  0% {
+    transform: translate(-50%, 8%) scale(0.9);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.12;
+  }
+  100% {
+    transform: translate(-46%, -14%) scale(1.08);
+    opacity: 0;
+  }
+}
+@keyframes spirit-haze {
+  from {
+    transform: translate(-2%, 1%);
+  }
+  to {
+    transform: translate(2%, -2%);
+  }
+}
+@keyframes spirit-ink {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(5px) scale(1.25);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+@keyframes spirit-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes spirit-slam {
+  0% {
+    transform: translate(0, 0);
+  }
+  18% {
+    transform: translate(-7px, 5px) rotate(-0.5deg);
+  }
+  38% {
+    transform: translate(6px, -3px) rotate(0.4deg);
+  }
+  60% {
+    transform: translate(-3px, 2px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* Reduced motion: nothing moves on its own; feedback is opacity only. */
+.spirit-reduced .spirit-flame,
+.spirit-reduced .spirit-flame[data-flare],
+.spirit-reduced .spirit-candle-glow,
+.spirit-reduced .spirit-table::before,
+.spirit-reduced .spirit-board {
+  animation: none;
+}
+.spirit-reduced .spirit-smoke {
+  animation: none;
+  opacity: 0.08;
+}
+.spirit-reduced .spirit-flame-wrap {
+  transform: none;
+  transition: opacity 0.35s ease-in;
+}
+.spirit-reduced[data-state="wrong"] .spirit-flame-wrap {
+  transform: none;
+}
+.spirit-reduced .spirit-got {
+  animation: spirit-fade-in 0.4s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spirit .spirit-flame,
+  .spirit .spirit-candle-glow,
+  .spirit .spirit-table::before,
+  .spirit .spirit-smoke,
+  .spirit .spirit-board {
+    animation: none;
+  }
+  .spirit .spirit-flame-wrap {
+    transform: none;
+  }
+}

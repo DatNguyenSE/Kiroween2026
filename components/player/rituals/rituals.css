@@ -1,0 +1,138 @@
+/* Rituals (Requirement 41). The overlay sits inside the Player stage, above the frozen video or the resting
+   letter (stage text is z-index 5, the animated card stays inside its own isolated layer). The Player
+   controls live outside the stage, so Mute and Skip stay visible. No flashing; reduced motion keeps only
+   opacity changes. Nothing here depends on the mood. */
+
+.ritual {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px 16px 64px;
+  overflow: hidden;
+  color: var(--bone, #fff7e6);
+  /* A soft scrim so the controls read on any frame of video. */
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%);
+  animation: ritual-in 0.45s ease both;
+}
+@keyframes ritual-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ritual-visual {
+  position: relative;
+  width: min(72%, 260px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.ritual-controls {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+/* The same neutral look in both moods. */
+.ritual-btn {
+  min-height: 48px;
+  min-width: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  background: var(--bone, #fff7e6);
+  color: var(--ink, #2b1a14);
+  border-color: rgba(43, 26, 20, 0.35);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.42s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ritual-btn:hover:not([aria-disabled="true"]) {
+  background: #ffffff;
+}
+.ritual-btn:focus-visible {
+  outline: 3px solid var(--focus, #ffcf4a);
+  outline-offset: 3px;
+}
+.ritual-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+/* After the gesture the spent control steps back, so it never floats over a Reward or a Fake_Out. A keyboard
+   user still sees where focus is: the dimmed control keeps its focus ring. */
+.ritual-btn[aria-disabled="true"]:not(:focus-visible) {
+  opacity: 0;
+}
+/* The shell focuses the control on mount, so :focus-visible can match after a mouse or touch gesture too.
+   After a pointer gesture the spent control is gone; after a keyboard gesture it stays dimmed and focused. */
+.ritual[data-input="pointer"] .ritual-btn[aria-disabled="true"] {
+  opacity: 0;
+}
+
+/* Drag rituals: only the control blocks scrolling, and it follows the pointer along one axis. */
+.ritual-drag-down .ritual-action,
+.ritual-drag-right .ritual-action {
+  touch-action: none;
+  cursor: grab;
+}
+.ritual-drag-down .ritual-action {
+  transform: translate3d(0, var(--ritual-pull, 0px), 0);
+}
+.ritual-drag-right .ritual-action {
+  transform: translate3d(var(--ritual-pull, 0px), 0, 0);
+}
+.ritual-dragging .ritual-action {
+  cursor: grabbing;
+  transition: opacity 0.3s ease;
+}
+
+.ritual-hint {
+  margin: 0;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--bone, #fff7e6);
+  background: rgba(0, 0, 0, 0.62);
+  animation: ritual-in 0.6s ease both;
+}
+
+/* Reduced motion: same steps, opacity only. */
+.ritual-reduced .ritual-action,
+.ritual-reduced .ritual-visual * {
+  transform: none !important;
+  animation: none !important;
+}
+.ritual-reduced .ritual-btn {
+  transition: opacity 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ritual,
+  .ritual-hint {
+    animation: none;
+  }
+  .ritual-action,
+  .ritual-visual * {
+    transform: none !important;
+    animation: none !important;
+  }
+}

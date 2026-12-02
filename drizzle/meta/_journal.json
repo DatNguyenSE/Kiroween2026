@@ -22,6 +22,13 @@
       "when": 1796066612006,
       "tag": "0002_card_mood",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796191356233,
+      "tag": "0003_card_spirit",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,6 @@ import { Creator } from "@/components/creator/Creator";
 import { CornerWeb } from "@/components/creator/CornerWeb";
 import "@/components/creator/creator.css";
 import { moodFromQuery, occasionFromQuery } from "@/lib/cards/types";
-import { manifest } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +27,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
       {!wish && <CornerWeb />}
       <div className="shell">
         <header className="cr-top">
-          <Link href="/" className="cr-logo" aria-label={wish ? "Wish, home" : "Wish and Dread, home"}>
+          <Link href="/" className="cr-logo" aria-label={wish ? "Wish, home" : "Wish & Dread, home"}>
             {wish ? (
               "Wish"
             ) : (
@@ -48,14 +47,13 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
                   : "It starts sweet and ends sincere. The jump in the middle is up to you."}
               </p>
             </div>
-            {wish ? (
+            {/* Dread has no sticker here: the ghost that carries the step panel is its picture. */}
+            {wish && (
               // eslint-disable-next-line @next/next/no-img-element
               <img className="cr-sticker" src="/mood/wish/balloon.webp" alt="" aria-hidden="true" width={120} height={120} />
-            ) : (
-              <span className="cr-sticker cr-tint" style={{ ["--src" as string]: "url(/mood/dread/ghost.webp)" }} aria-hidden="true" />
             )}
           </div>
-          <Creator template={manifest.templates[0]} mood={mood} initialOccasion={occasion} />
+          <Creator mood={mood} initialOccasion={occasion} />
         </main>
       </div>
     </div>

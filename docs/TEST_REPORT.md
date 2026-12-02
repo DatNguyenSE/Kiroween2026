@@ -79,3 +79,20 @@ The WebKit projects first failed the `/demo` held-frame check (WebKit ignored a 
 | Real devices (iPhone Safari, Android Chrome) and Firefox | Not available in the session | Quang: test on phones and record the result |
 | Sound levels by ear | The limits are digital signal measurements | Listen on a phone at normal volume |
 | Backdrop sound on a real iPhone | iOS may refuse sound for the publish outro if the unlock inside the tap does not carry over the network call. The code then falls back to muted playback, which Playwright cannot show | Publish a card on an iPhone with sound on and listen for the outro |
+
+
+## Rituals sprint run (2026-12-02, branch `feat/rituals`)
+
+| Check | Requirements | Command | Expected | Actual | Evidence |
+|---|---|---|---|---|---|
+| Lint, typecheck, unit tests, templates, Kiro, docs | 27.1, 24.3, 25 | `npm run verify` | exit 0 | exit 0: 158 unit tests in 15 files, 6 templates OK | this run |
+| Full browser suite, 4 projects (Chromium and WebKit at 390x844 and 1280x800) | 27.2 to 27.10, 41, 43, 44 | `npx playwright test` | all pass | 163 of 164 passed; the one failure was `landing.spec.ts` "Enter on the spider" on webkit-desktop, a focus check that headless WebKit reports as "inactive" | `docs/evidence/e2e-final.txt` |
+| The failing focus check after the fix | 30.6, 30.13 | `npx playwright test e2e/landing.spec.ts -g "Enter on the spider" --project=webkit-desktop --project=webkit-mobile --repeat-each=5` | all pass | 10 of 10 passed | this run |
+| Rituals: identical wait screen in both moods, Wish reward, Dread fake-out then scare, keyboard only, drags, Skip and Mute during the ritual, reduced motion | 41.1 to 41.18 | `npx playwright test e2e/rituals.spec.ts` | all pass | passed on all 4 projects | `docs/evidence/e2e-final.txt` |
+| Haunted Dread Creator: hold to seal, second click, Enter, Ghost_Text line, Wish unchanged | 42, 43 | `npx playwright test e2e/haunted-creator.spec.ts` | all pass | passed on all 4 projects | `docs/evidence/e2e-final.txt` |
+| Judges' letter on `/demo` (Christmas Dread card, ritual, keyboard, reduced motion, expiry independence) | 18, 44 | `e2e/a11y.spec.ts`, `e2e/controls.spec.ts`, `e2e/expiry.spec.ts` | all pass | passed on all 4 projects | `docs/evidence/e2e-final.txt` |
+| Visual review against the Costume Contest goal | 41, 43 | `ui-costume-reviewer` agent with `npm run review:tour` (112 screenshots) | findings fixed | 2 blockers (mood visible before the first gesture) and 9 should-fix items fixed in commit `c3ba204` | screenshots in `.local-shots/review/` (local only) |
+
+Not verified in this run: real email delivery (mock mailbox only), the deployed app, the two Congrats Pexels video licenses (Pexels blocks automated reads; confirm in a browser), listening to the six ritual sounds, and a real iPhone.
+
+| Final polish re-run (rituals, preview image, landing, haunted creator, story, a11y) | 33, 41, 43, 27.3 | `npx playwright test` on those six specs, chromium-desktop and webkit-mobile | all pass | 51 passed, 1 skipped (the preview check runs on one project only) | `docs/evidence/e2e-polish.txt` |

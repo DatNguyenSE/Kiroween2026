@@ -56,6 +56,8 @@ export async function runCleanup(batchSize = 200): Promise<CleanupReport> {
             finalMessage: null,
             senderDisplayName: null,
             isAnonymous: false,
+            spiritWord: null,
+            spiritClue: null,
             greetingSlot: null,
             scareSlot: null,
             overlayTextStyle: null,

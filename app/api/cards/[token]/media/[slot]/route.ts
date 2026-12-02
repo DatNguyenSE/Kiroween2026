@@ -27,7 +27,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (!choice) return notFound();
   if (choice.kind === "template") {
     const t = getTemplate(choice.templateId);
-    return t ? Response.redirect(new URL(t[slot].src, req.url), 302) : notFound();
+    const clip = t?.kind === "video" ? (slot === "greeting" ? t.greeting : t.scare) : undefined;
+    return clip ? Response.redirect(new URL(clip.src, req.url), 302) : notFound();
   }
   const db = await getDb();
   const [a] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, choice.mediaAssetId)).limit(1);

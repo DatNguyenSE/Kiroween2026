@@ -13,7 +13,7 @@ Run these in order from the repository root and report each result. Stop and fix
 npm run check:templates
 ```
 
-Passes when every entry in `templates/manifest.json` matches its file (exists, decodes, duration within 100 ms, integrated loudness within 0.6 LU, audio limits met) and each pair is at most 30 s. A failure names the entry, for example `FAIL classic.greeting: durationMs is ...`.
+Passes when every entry in `templates/manifest.json` matches its file (exists, decodes, duration within 100 ms, integrated loudness within 0.6 LU, audio limits met) and each Template's timed playback (greeting + fixed ritual time + scare) is at most 30 s. A failure names the entry, for example `FAIL congrats-dread.greeting: durationMs is ...`.
 
 If clips changed on purpose: `npm run templates:generate`, then re-run the check. Replacement steps: `docs/TEMPLATES.md`.
 
@@ -34,11 +34,11 @@ npx vitest run tests/audio.test.ts tests/audio-fallback.test.ts tests/media.test
 ## 4. Preview parity and mobile playback (browser)
 
 ```
-npx playwright test e2e/loud-upload.spec.ts e2e/anniversary.spec.ts e2e/controls.spec.ts e2e/combos.spec.ts
+npx playwright test e2e/loud-upload.spec.ts e2e/story.spec.ts e2e/controls.spec.ts e2e/combos.spec.ts
 ```
 
 - `loud-upload` proves the preview and the recipient fetch byte-identical processed media.
-- `anniversary` checks text placement relative to the frame on a second browser session.
+- `story` plays the Congrats Dread card through the Ritual and checks text placement relative to the frame on a second browser session.
 - Projects: `chromium-mobile`, `chromium-desktop`, `webkit-mobile`, `webkit-desktop`. Add `--project=webkit-mobile` for a quick Safari-engine pass.
 
 ## What to report

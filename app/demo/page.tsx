@@ -7,17 +7,23 @@ import { recordDemoView } from "@/lib/demo-server";
 
 export const dynamic = "force-dynamic";
 
+// Twist-free, like every envelope (8.2, 8.11, 44.3).
 export const metadata: Metadata = {
-  title: "Judge demo | Wish & Dread",
-  description: "A sample sealed letter made with Wish & Dread.",
+  title: "A letter for the Kiroween judges | Wish & Dread",
+  description: "A thank-you letter for the Kiroween judges, made with Wish & Dread.",
+  openGraph: {
+    title: "A letter for the Kiroween judges",
+    description: "A thank-you letter for the Kiroween judges, made with Wish & Dread.",
+    type: "website",
+  },
 };
 
-/** Public judge demo, switched off by DEMO_ENABLED=false (Requirement 18). */
+/** Public judge demo: the judges' letter (Requirement 44), switched off only by DEMO_ENABLED=false (Requirement 18). */
 export default async function DemoPage() {
   if (!isDemoEnabled()) {
     return (
       <div className="shell">
-        <TopBar minimal />
+        <TopBar minimal brand="wish" />
         <main id="main" className="center-page" data-testid="demo-off">
           <div>
             <h1>The demo is closed</h1>
@@ -30,10 +36,10 @@ export default async function DemoPage() {
   await recordDemoView();
   return (
     <div className="shell">
-      <TopBar minimal />
+      <TopBar minimal brand="wish" />
       <main id="main">
         <p className="hint" style={{ textAlign: "center", margin: "0 0 4px" }}>
-          Judge demo: a sample anniversary letter from Alex to Sam, made with the built-in clips.
+          A thank-you letter for the Kiroween judges. Open it when you are ready.
         </p>
         <RecipientPlayer card={demoCard()} mode="demo" />
       </main>

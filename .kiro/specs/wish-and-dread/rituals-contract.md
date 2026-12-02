@@ -1,0 +1,247 @@
+# Rituals contract (shared by every agent; written by the lead)
+
+Repository: d:\ADMIN\Documents\Project\Kiroween2026. Branch: feat/rituals. Deadline: 3 days.
+A teammate has uncommitted edits in `components/creator/Creator.tsx`, `components/creator/creator.css` and a deleted `components/creator/GhostCarrier.tsx`. Only the agent that owns the Creator in the current wave may touch them, and it must keep its own changes small and separate (new code in new files such as `components/creator/HoldToSeal.tsx` and `components/creator/haunted.css`, a few clearly marked lines in Creator.tsx). Never revert or reformat the teammate's edits. The lead commits only the lead's own hunks of those files.
+
+## Product decisions (final)
+
+- Occasions: Christmas, Halloween, Congrats, and "Something else" (custom, uses the Congrats theme). Anniversary and Birthday are removed everywhere.
+- Every card gets a Ritual between the greeting and the ending. The recipient performs a small gesture:
+  - Christmas: unwrap a gift (drag to tear the paper, or tap / Enter). Ritual kind `unwrap`.
+  - Halloween: knock on a door 3 times (tap / Enter each time). Kind `knock`.
+  - Congrats: pull a party popper string (drag down, or tap / Enter). Kind `popper`.
+- Wish: gesture -> reward (RITUAL.rewardMs, warm: golden light / friendly ghost with a candy basket saying "Trick or treat!" / confetti) -> Final_Card.
+- Dread: gesture -> fake-out (RITUAL.fakeoutMs: box lid opens on darkness / door creaks open on an empty hallway / the popper fizzles "pfft" and one streamer droops) -> a second button ("Look inside" / "Close the door" / "Pull it again") -> the scare starts INSIDE that click handler -> Final_Card.
+- Until the first gesture, the ritual screen is identical for Wish and Dread (same markup, same text). The recipient never picks the mood.
+- Dread animated cards after the second gesture: the words bleed into the Ghost_Text, the Card_Jumpscare lunges within 1.5 s of the gesture, the paper burns black, then the dark letter shows the Ghost_Text in blood. Order: scare -> bleed -> burn -> dark (total stays card.transitionMs).
+- Halloween Dread becomes an animated card (kind `card`, theme `halloween`) with its own scare art (a carved jack-o'-lantern) and dark letter. Congrats stays video in both moods.
+- Ghost_Text: `ghostTwin(text, theme, recipientName)` in `lib/cards/ghost.ts`, rule-based, pure. Shown only during Dread playback and in the Dread Creator. Never in the envelope, email, page title or link preview.
+- Timed_Duration (server, Creator meter and check:templates must agree; one helper `lib/cards/duration.ts`):
+  - Wish: greeting + RITUAL.rewardMs
+  - Dread: greeting + RITUAL.fakeoutMs + scare (video: + LIMITS.transitionAddedMs; card: scare = card.transitionMs)
+  - The time the recipient takes to act is NOT counted (it is user-paced, nothing plays).
+  - Animated card letters: card.durationMs = 6000 for all four card templates. Christmas Dread total = 6000 + 1500 + 6000 = 13.5 s.
+
+## lib/config.ts (Task 4 adds)
+
+```ts
+/** The Ritual between the greeting and the ending (Requirement 41). */
+export const RITUAL = {
+  /** Show the hint when the recipient has not acted for this long. */
+  hintAfterMs: 4000,
+  /** Wish: the reward after the gesture. Counted in the Timed_Duration. */
+  rewardMs: 2500,
+  /** Dread: the fake-out after the first gesture. Counted in the Timed_Duration. */
+  fakeoutMs: 1500,
+  /** Halloween: knocks needed to open the door. */
+  knocks: 3,
+  /** Drag distance in px that completes a tear or a pull when the pointer is released. */
+  dragThresholdPx: 90,
+} as const;
+```
+
+## lib/rituals.ts (Task 4, pure, importable by server and client)
+
+```ts
+export type RitualKind = "unwrap" | "knock" | "popper";
+export function ritualFor(theme: string): RitualKind | null; // christmas->unwrap, halloween->knock, congrats->popper, else null
+/** Fixed playback the ritual adds to the Timed_Duration. */
+export function ritualAddedMs(mood: "wish" | "dread", ritual: RitualKind | null): number; // null -> 0, wish -> rewardMs, dread -> fakeoutMs
+```
+
+## Player machine (Task 4, components/player/player-machine.ts)
+
+- Scene gains `"ritual"`. PlayerState gains `ritual: RitualKind | null`.
+- `playerStateFor(hasScare, kind = "video", ritual: RitualKind | null = null)`. With `ritual = null` every existing behavior and test stays unchanged.
+- `cardFrom: "start" | "scare" | "afterRitual"`.
+- New events: `LETTER_ENDED` (card kind, scene card, cardFrom start, ritual set -> scene ritual; otherwise ignored) and `RITUAL_DONE` (scene ritual only: Wish -> final; Dread video -> jumpscare; Dread card -> scene card with cardFrom "afterRitual").
+- `GREETING_ENDED` with a ritual -> ritual (transitioning false).
+- `TRANSITION_START` is ignored when a ritual is set (the ritual wait must look the same in both moods).
+- `SKIP` works from ritual. `CONTINUE` after a broken greeting goes to ritual when one is set.
+- `OPEN_AT_SCARE` (jumpscare preview) bypasses the ritual, as today.
+- `RESET` keeps ritual. `scenePlaysMedia("ritual")` is null.
+
+## Ritual components (components/player/rituals/)
+
+Task 4 builds the shell and simple stubs. Tasks 9 to 11 replace the stub visuals only.
+
+```ts
+export type RitualStep = "wait" | "reward" | "dud" | "again";
+export interface RitualProps {
+  mood: Mood;
+  reduced: boolean;
+  sfx?: (name: SfxName) => void;
+  /**
+   * Wish: called by a timer after the reward.
+   * Dread: called SYNCHRONOUSLY inside the second button's click handler, so the Player can start
+   * the scare video in the same user activation (iOS).
+   */
+  onDone: () => void;
+}
+```
+
+DOM contract (tests rely on it):
+- Root: `<div class="ritual ritual-{kind}" data-testid="ritual" data-ritual="{kind}" data-step="{step}">`. No mood attribute or mood-dependent text before the first gesture.
+- Main control: `<button type="button" data-testid="ritual-action">`, autofocus on mount, at least 44 px, English name ("Unwrap the gift", "Knock on the door", "Pull the popper"). Click, tap, Enter and Space all count as one gesture. A drag counts only on pointerup past RITUAL.dragThresholdPx (a shorter drag springs back); a completed drag must not count twice with the click that follows.
+- Dread second control: `<button type="button" data-testid="ritual-again">` ("Look inside", "Close the door", "Pull it again"), shown at step `again`, receives focus.
+- Hint: `<p data-testid="ritual-hint">` after RITUAL.hintAfterMs without action at steps wait and again.
+- A `role="status"` live region announces progress ("Knock 2 of 3.", "The gift is open.").
+- Reduced motion: same steps, opacity-only changes.
+- The ritual is rendered inside the Player stage, above the frozen video or the resting letter, below the Player controls. Mute and Skip stay visible.
+
+## SFX names (Task 6, components/player/sfx.ts)
+
+Existing: open, whoosh, burn, sting. New: tear, knock, creak, pop, chime, fizzle. Each under 3 s, within Peak_Cap and Short_Term_Limit, generated by scripts/generate-sfx.ts.
+
+## Ghost twin (Task 5, lib/cards/ghost.ts)
+
+```ts
+export type GhostTheme = "christmas" | "halloween" | "congrats";
+export function ghostTwin(text: string, theme: GhostTheme, recipientName: string): string;
+```
+
+## Rules for every agent
+
+- English only. Follow `.kiro/steering/*.md` (tech, structure, product, player, media-pipeline).
+- Limits only in `lib/config.ts`. No `new Date()` in expiry logic. No logging of names or message text.
+- Touch only the files your task owns. Do not run `npm run verify`, `npm run e2e`, `npx playwright`, `npm run dev` or anything that starts a server or uses `.local-db/`. Run `npx vitest run <your test file>` and `npx tsc --noEmit` (ignore errors in files you do not own; other agents work in parallel).
+- Do not commit. Do not run git commands that change state. The lead commits.
+- End with a short report: files changed, checks run with results, anything another task must do.
+
+
+## Wave 2 additions (lead, after checkpoint 1)
+
+- Dread animated cards after the second gesture now run: scare (Card_Jumpscare lunges at once, 1.1 s) -> bleed (the letter returns and its words bleed into the Ghost_Text, 1.1 s) -> burn to black (2.3 s) -> dark letter with the Ghost_Text in blood (1.5 s). Total stays card.transitionMs (6000). The jumpscare preview starts at the same scare.
+- Every card Template letter is 6000 ms. Halloween Dread is an animated card: `{ theme: "halloween", durationMs: 6000, transitionMs: 6000 }`.
+- `RitualProps` gains `onStep?: (step: RitualStep) => void` (the Player uses it to darken the stage at the Dread fake-out).
+- Ghost_Text in Dread video cards (Congrats): at the fake-out the opening text morphs into the Ghost_Text in blood red, and it stays faintly over the scare clip.
+- `lib/sample-card.ts#sampleCard(occasion, mood, text)` builds an in-memory card from the manifest (used by review pages and the judges' letter).
+
+## Eyes: how to look at the UI
+
+A teammate's dev server runs on http://localhost:3000 from this same folder and hot-reloads every saved file. Do not start or stop servers. Review pages (dev only):
+- `http://localhost:3000/dev/rituals?kind=unwrap|knock|popper&mood=wish|dread` : one Ritual alone in a stage.
+- `http://localhost:3000/dev/cards?occasion=christmas|halloween|congrats&mood=wish|dread` : the full Player with a sample card (envelope -> Open Letter -> greeting -> ritual -> ...).
+
+Screenshot helper (writes `.local-shots/review/<name>.png`, then open the PNG with your file read tool to SEE it):
+
+```
+npx tsx scripts/shot.ts "http://localhost:3000/dev/rituals?kind=knock&mood=dread" --size=390x844 --until=ritual --shot=knock-wait --click=ritual-action --click=ritual-action --click=ritual-action --wait=1800 --shot=knock-again
+```
+Steps: `--wait=ms`, `--click=<testid>`, `--press=<key>`, `--drag=<testid>:<dx>:<dy>`, `--until=<testid>`, `--scene=<name>`, `--shot=<name>`, plus `--size=WxH`, `--browser=webkit`, `--reduced`. Check both 390x844 and 1280x800. If the page shows a compile error because another agent is mid-edit, wait 20 s and retry.
+
+## Costume Contest art direction (for every visual task)
+
+The Kiroween Costume Contest rewards a haunting, polished interface that elevates the experience. Each Ritual is a small illustrated scene, not a form control:
+- Hand-built SVG and CSS in the style of the existing card art (`components/player/card-art.tsx`, `card-art-halloween.tsx`, `animated-card.css`, the landing art). Layered depth, soft light, gentle particles, textured paper, rich but limited palettes. No emoji, no clip-art look, no AI-video artifacts.
+- The wait step is charming and identical in both moods, with a clear affordance (the bow wiggles, the string sways, the door knocker glints) and the control label in the readable UI font.
+- Wish payoff: warm, delightful, earned. Dread fake-out: quiet, wrong, ominous (a held breath), so the scare that follows lands.
+- Motion: ease-out, 200 to 600 ms for interactions, slower for atmosphere. No more than 3 flashes per second. Reduced motion: opacity-only.
+- Readable on phones: controls at least 44 px, contrast at least 4.5:1, nothing overflows at 360 px wide.
+
+
+## Image policy (team decision, 2026-12-01 evening)
+
+The team wants pictures of the real world, never AI slop. The quality bar is the landing hero `public/mood/scene/garden-dread.webp` (deep navy night, one red moon accent, warm amber pumpkin glow, low fog, rich detail). Rules for every new picture:
+
+- Real photographs from free sources whose license allows use, modification and redistribution in this open-source repo: Unsplash (Unsplash License), Pexels (Pexels License), Pixabay (Content License), or Wikimedia Commons files under CC0, CC BY or CC BY-SA (attribution required). Open the photo page and confirm the license before using it. No AI-generated images, no watermarked or editorial-only images, no recognizable faces of real people as the scare, no brands or logos.
+- Find photos with web search, then download the full-size file with PowerShell `Invoke-WebRequest -OutFile` (Unsplash: `https://unsplash.com/photos/<id>/download?force=true`; Pexels: the `images.pexels.com/photos/<id>/...` URL). Keep originals in `.local-shots/photo-src/` (ignored by Git).
+- Process with `sharp` (installed) in a script you own, for example `scripts/prepare-photos-<topic>.ts`: crop to the target composition, resize (longest side 1600 px for full-stage art, 2000 x 1000 for banners), color-grade the set so it feels like one world, export WebP quality 78 to 82, each file under 350 KB. Output in `public/photo/<topic>/`.
+- A Dread twin is the SAME photo graded for night and dread (darker, colder, desaturated, vignette, optional real fog or moon photo composited with screen or multiply), so Wish and Dread keep one composition, like the garden twins. Motion stays in code (CSS and canvas over the photo).
+- Record every photo in `docs/attributions/<topic>.md` as a table row: output file, what it shows, photographer, source page URL, license. The docs agent merges these into `docs/ATTRIBUTIONS.md`.
+- Before you finish, look at every output picture with your read tool next to `garden-dread.webp` and drop anything that looks cheap, stocky, over-saturated or AI-like.
+
+## Where things live (for a new session on another machine)
+
+- This contract: `.kiro/specs/wish-and-dread/rituals-contract.md` (tracked). The `.tmp/` copy is local only.
+- The lead's handoff, status and next waves: `docs/HANDOFF.md`.
+
+
+## Hard budget (every worker agent, to avoid endless loops)
+
+- At most 3 improve-and-look screenshot rounds. After round 3, stop polishing and report.
+- At most 4 web searches per subject and 2 download attempts per photo or clip; then pick another source or report the gap.
+- If the same command fails twice with the same error, stop retrying it and report the error.
+- Never wait in a loop for another agent's work. If something you need is missing, report it.
+- Finish within about 25 minutes of work. Partial work plus an honest report beats a long loop.
+
+
+---
+
+# Spirit board sprint (decided 2026-12-02, replaces the Dread ritual and the Dread clips)
+
+## Product decisions (final)
+
+- Safety relaxed by the team: severed hand, blood, heavy shake, louder sound and hiding Skip during the scare are allowed. Two limits stay because they cause real harm: no more than 3 flashes in any one second (photosensitive seizures), and the existing audio peak cap (`AUDIO` in `lib/config.ts`; sounds may be as loud as the cap allows).
+- Wish is unchanged: envelope, Open Letter, the letter, the final card.
+- Dread new flow:
+  1. The envelope looks exactly like the Wish one. The recipient taps Open Letter.
+  2. It refuses: the seal holds, the envelope shudders, a candle gutters. A spirit board (our own design; never use the trademark "Ouija" in UI or docs, say "spirit board") slides onto the table under the envelope with the Sender's clue, for example "Spell the name of the one who sent this." Text: "The letter opens only when the spirits spell the word."
+  3. The recipient moves the planchette letter by letter (drag; resting on a letter for `SPIRIT.dwellMs` selects it; tapping a letter or typing on a keyboard also works). The planchette is possessed: it sometimes drifts by itself toward the wrong letters, whispers rise, the candles lean.
+  4. A wrong letter: the planchette slams, the candles die, about 1 s of silence, then the Hand_Scare (kind `wrong`).
+  5. The whole word right: the seal cracks, the envelope opens, the letter rises with the opening text for about 2 s, then the Hand_Scare anyway (kind `tooEasy`).
+  6. Hand_Scare: a realistic 3D severed hand (pale grey skin, veins, black dirty nails, stitches at the wrist, wet blood) bursts out of the envelope, crawls fast toward the camera like a spider with twitching fingers, leaps, and slams its palm on the screen. At impact: the glass cracks from the palm, a bloody handprint smears down, the screen shakes hard, slam plus scream sound. Blackout. Then blood text: `wrong`: "Wrong, {name}." / `tooEasy`: "Did you really think it would be that easy, {name}?", with the Ghost_Text below.
+  7. Then two buttons: "Try again" (back to the board, the next scare is faster) and "Read the letter" (the final card). After `tooEasy`, only "Read the letter".
+- The Dread Template clips and the Dread rituals are no longer played. Dread cards keep their template slots in the data so publishing and the 30 s check stay unchanged. Wish keeps its rituals.
+
+## Data (Spec and server agent)
+
+- `cards.spirit_word` varchar(12) and `cards.spirit_clue` varchar(80), nullable, Dread only. Word: 3 to 12 letters A to Z after normalizing (trim, remove diacritics, uppercase, remove spaces). Default when blank: the sender name normalized if it has 3 to 12 letters, else "BOO". Clue default: "Spell the name of the one who sent this." when the word came from the sender name, else "The spirits want a word."
+- `PlayableCard.spirit: { word: string; clue: string } | null` (null for Wish).
+- Cleanup and expiry clear both columns like the other message fields.
+- The judge demo: word "KIRO", clue "Spell the name of the spirit who helped build this."
+
+## Components and DOM contract
+
+- `components/player/spirit/SpiritBoard.tsx` (Spirit board agent):
+  `<SpiritBoard word clue reduced sfx onResult={(r: "right" | "wrong") => void} />`, rendered inside the Player stage area, full width on phones.
+  Testids: root `spirit-board` with `data-progress` (letters done) and `data-state` (`asking|drifting|right|wrong`), `spirit-clue`, `planchette`, `spirit-letter-<A..Z>` (each a real button), `spirit-spelled` (the letters spelled so far), and a visually hidden text input `spirit-type` for keyboard users. `onResult` fires once.
+- `components/player/hand/HandScare.tsx` (3D hand agent):
+  `<HandScare kind="wrong" | "tooEasy" speed={1 | 1.4} reduced sfx onImpact onDone />`, a fixed full-viewport overlay (portal to `document.body`, z-index 1000) with a three.js canvas. `onImpact` fires at the palm slam; `onDone` about 400 ms later. Export `preloadHand()` (loads the model, textures and compiles shaders) so the Player can call it when the board appears. WebGL missing or failing: a 2D fallback with the same timing. Testid `hand-scare`, `data-phase` (`emerge|crawl|leap|impact`).
+- `components/player/scare/ImpactOverlay.tsx` (Scare effects agent):
+  `<ImpactOverlay kind recipientName ghostText reduced onTryAgain onRead />`, fixed full-viewport (z-index 1001), started at the impact: cracked glass radiating from the palm area (center), a bloody handprint that smears down, shake (CSS on `document.documentElement` for about 0.6 s), then blackout, then the blood text and the buttons `scare-retry` (hidden for `tooEasy`) and `scare-read`. Testid `impact-overlay`, `data-phase` (`impact|black|message`).
+- Sound names to add (Scare effects agent, `scripts/generate-sfx.ts` and `components/player/sfx.ts`): `whisper` (loopable 3 s), `heartbeat` (loopable), `scrape` (planchette on wood), `candleout`, `crawl` (fast wet finger taps), `slam` (palm on glass with crack), `scream` (short distorted shriek). All inside the audio cap.
+- `lib/config.ts` gets a `SPIRIT` block (owned by the Spec and server agent): `dwellMs: 700`, `driftEveryMs: 4500`, `silenceBeforeScareMs: 1000`, `tooEasyHoldMs: 2000`.
+
+## Horror direction for the Hand_Scare (3D hand agent)
+
+- Reference feel: a severed hand under one hard spotlight on a dark table, then chaos. It must be genuinely frightening, not cute.
+- Model: a rigged hand with a free license that allows redistribution (MIT, CC0 or CC BY), for example the WebXR input profiles `generic-hand` glTF (MIT, rigged with finger joints, available on npm `@webxr-input-profiles/assets` or unpkg), or any CC0/CC BY rigged hand downloadable without login. Record it in `docs/attributions/hand.md`.
+- Look: physically based skin (grey-blue undertone, subsurface-like warm edge, veins and dirt in a procedural or CC0 texture, roughness variation, wet blood with clearcoat near the stump), black broken nails, crude stitches. One hard spotlight from above, deep shadows, slight fog, film grain and chromatic aberration in post. Darkness hides CG: never show the hand in flat light.
+- Motion: fingers twitch inside the torn envelope, the hand flips out, spider crawl with fast irregular finger steps and head-bob camera shake, a pause of 150 ms, then a leap straight at the lens with motion blur and the palm filling the screen.
+- Runs at 60 fps on a mid-range phone; total download under 3 MB; shaders compiled in `preloadHand()`.
+
+## Ownership in wave A (no overlaps)
+
+| Agent | Owns |
+|---|---|
+| Spec and server | `.kiro/specs/**`, `.kiro/steering/product.md`, `db/schema.ts`, `drizzle/**`, `lib/cards/types.ts`, `validate.ts`, `service.ts`, `lib/cleanup.ts`, `lib/demo.ts`, `lib/sample-card.ts`, `lib/config.ts` (SPIRIT block), `tests/**` |
+| 3D hand | `components/player/hand/**`, `public/models/hand/**`, `app/dev/hand/**`, `package.json` dependencies (three, @react-three/fiber, @react-three/drei, @react-three/postprocessing if needed), `docs/attributions/hand.md` |
+| Spirit board | `components/player/spirit/**`, `public/photo/spirit/**`, `scripts/prepare-photos-spirit.ts`, `app/dev/spirit/**`, `docs/attributions/spirit.md` |
+| Scare effects and sounds | `components/player/scare/**`, `scripts/generate-sfx.ts`, `components/player/sfx.ts`, `public/sfx/**`, `public/photo/scare/**`, `app/dev/scare/**`, `docs/attributions/scare.md` |
+
+Wave B (after A): Player integration and state machine, the Dread Creator fields (secret word and clue; hide the clips step in Dread), e2e. Each wave A agent builds a dev page (`/dev/hand`, `/dev/spirit`, `/dev/scare`, off in production) so it can be seen and screenshotted on its own. Budget: at most 4 screenshot rounds for the 3D hand, 3 for the others; finish within about 40 minutes.
+
+
+## Spirit board sprint, wave B (lead, after wave A)
+
+Built in wave A (commit `8db3c4b`), real APIs:
+- `PlayableCard.spirit: { word: string; clue: string } | null` (Dread always set).
+- `<SpiritBoard word clue reduced sfx sfxLoop? onResult />` in `components/player/spirit/SpiritBoard.tsx`. It fills its parent (give it a real height). `onResult("wrong")` fires inside the user's click or key handler; `onResult("right")` when the planchette reaches GOODBYE (at most 2.6 s later). Letters under the planchette cannot be clicked: tests type into `spirit-type` or tap uncovered letters. `spirit-type` is focused on mount only for fine pointers.
+- `<HandScare kind speed reduced sfx onImpact onDone />` in `components/player/hand/HandScare.tsx` plus `preloadHand()`. It plays `crawl`, `whoosh` and `slam` itself. The clock starts once the scene is ready (2D fallback after 3 s or without WebGL). `data-render` is `3d` or `2d`.
+- `<ImpactOverlay kind recipientName ghostText reduced onTryAgain onRead />` in `components/player/scare/ImpactOverlay.tsx`. Phases impact 1500 ms, black 450 ms, message (untimed). It plays no sound: the Player plays `scream` at `onImpact`.
+- `sfx.loop(name, level) => { stop(fadeMs?), setLevel(level) }` and `isSfxName(name)` in `components/player/sfx.ts`. SpiritBoard wants `sfxLoop={(n) => (isSfxName(n) ? sfx.loop(n, 0) : null)}`.
+
+Dread Player flow to build (Player integration agent):
+- `sealed` -> Open Letter tap (unlock sound) -> scene `refuse` (about 900 ms: the envelope shudders, the seal holds, sfx `candleout` or a soft knock; Wish never enters it) -> scene `board` (SpiritBoard over the table under the envelope; call `preloadHand()` on entering) -> on `wrong`: `SPIRIT.silenceBeforeScareMs` of silence (stop loops, dim) -> scene `hand` (HandScare kind `wrong`, speed 1 on the first scare and 1.4 after a retry) -> at `onImpact`: play `scream`, mount ImpactOverlay -> scene `aftermath` (overlay message) -> `scare-retry` returns to `board` (fresh board, keep the attempt count) or `scare-read` goes to `final`.
+- On `right`: scene `opened` (the seal cracks, the letter rises with the opening text, `SPIRIT.tooEasyHoldMs`) -> scene `hand` kind `tooEasy` -> overlay -> `final` only.
+- Skip and Mute: visible in `board` and `opened`; hidden during `hand` and the overlay impact and black phases; the overlay buttons are the way forward. Skip from `board` goes to `final`.
+- The jumpscare preview in the Creator (`startAt="jumpscare"`) jumps straight to scene `hand` kind `wrong`, then the overlay, then `final`.
+- Dread no longer plays template clips or rituals. Wish keeps its current flow.
+
+Ownership in wave B:
+| Agent | Owns |
+|---|---|
+| Player integration | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `components/player/SealedLetter.tsx` (refuse animation only), `app/globals.css` (player section only), `components/player/spirit/spirit.css` (layout only, if needed) |
+| Dread creator | new `components/creator/SpiritFields.tsx`, minimal marked lines in `components/creator/Creator.tsx` (word and clue fields in the words step of Dread; hide the clips step in Dread; preview buttons "Preview the wrong answer" and "Preview the right answer"), `components/creator/haunted.css` |
+| E2E | `e2e/**` |

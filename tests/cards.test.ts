@@ -4,8 +4,10 @@ import { getDb } from "@/db/client";
 import { cards, mediaAssets } from "@/db/schema";
 import { lookupCard, publishCard, toPlayable } from "@/lib/cards/service";
 import { isWellFormedToken, newCardToken } from "@/lib/cards/token";
+import { LIMITS, RITUAL } from "@/lib/config";
 import { AppError } from "@/lib/errors";
-import { cardBody, setClock, uploadFixture, withTempStorage } from "./helpers";
+import { templateFor } from "@/lib/templates";
+import { cardBody, setClock, uploadFixture, wishTemplateSlot, withTempStorage } from "./helpers";
 
 const store = withTempStorage();
 afterEach(() => setClock(null));
@@ -31,19 +33,21 @@ describe("tokens (Req 15.1)", () => {
 
 describe("moods (Req 31.5, 31.6, 32.3)", () => {
   it("a Wish card stores no jumpscare and times the greeting alone", async () => {
-    const { manifest } = await import("@/lib/templates");
-    const r = await publishCard(cardBody({ mood: "wish", scare: undefined }), "m1");
+    const { templateFor } = await import("@/lib/templates");
+    const r = await publishCard(cardBody({ mood: "wish", greeting: wishTemplateSlot, scare: undefined }), "m1");
     const l = await lookupCard(r.token);
     if (l.state !== "ok") throw new Error("card not found");
     expect(l.card.mood).toBe("wish");
     expect(l.card.scareSlot).toBeNull();
-    expect(l.card.timedDurationMs).toBe(manifest.templates[0].greeting.durationMs);
+    const wt = templateFor("congrats", "wish");
+    // The greeting plus the popper's reward (41.18).
+    expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs + RITUAL.rewardMs : -1);
     const p = await toPlayable(l.card);
     expect(p.mood).toBe("wish");
     expect(p.scare).toBeNull();
   });
   it("a Wish card that carries a jumpscare is refused", async () => {
-    const e = await expectAppError(publishCard(cardBody({ mood: "wish" }), "m1"), "invalid_input");
+    const e = await expectAppError(publishCard(cardBody({ mood: "wish", greeting: wishTemplateSlot }), "m1"), "invalid_input");
     expect((e.extra as { fields: Record<string, string> }).fields.scare).toMatch(/Wish card has no jumpscare/);
   });
   it("a Dread card still needs its jumpscare", async () => {
@@ -57,6 +61,72 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
   });
 });
 
+describe("occasion templates (Req 35, 36)", () => {
+  const card = { kind: "template", templateId: "christmas-dread" };
+  it("a Dread animated card times the letter, the fake-out and the scare, and plays as a card", async () => {
+    const r = await publishCard(cardBody({ occasion: "christmas", greeting: card, scare: card }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.timedDurationMs).toBe(6000 + RITUAL.fakeoutMs + 6000);
+    const p = await toPlayable(l.card);
+    expect(p).toMatchObject({ kind: "card", cardTheme: "christmas", theme: "christmas" });
+    expect(p.greeting.src).toBe("");
+  });
+  it("the Halloween Dread Template is an animated card with the knock ritual's fake-out", async () => {
+    const h = { kind: "template", templateId: "halloween-dread" };
+    const r = await publishCard(cardBody({ occasion: "halloween", greeting: h, scare: h }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect(l.card.timedDurationMs).toBe(6000 + RITUAL.fakeoutMs + 6000);
+    expect(await toPlayable(l.card)).toMatchObject({ kind: "card", cardTheme: "halloween", theme: "halloween", scare: { durationMs: 6000 } });
+  });
+  it("a Dread video card adds the fake-out to the pair", async () => {
+    const r = await publishCard(cardBody(), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    const t = templateFor("congrats", "dread");
+    if (t.kind !== "video") throw new Error("expected a video template");
+    expect(l.card.timedDurationMs).toBe(t.greeting.durationMs + RITUAL.fakeoutMs + t.scare!.durationMs + LIMITS.transitionAddedMs);
+  });
+  it("cards naming removed templates still read (old rows)", async () => {
+    const r = await publishCard(cardBody(), "t1");
+    const db = await getDb();
+    const gone = { kind: "template" as const, templateId: "anniversary-dread" };
+    await db.update(cards).set({ occasion: "anniversary", greetingSlot: gone, scareSlot: gone }).where(eq(cards.token, r.token));
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    // The occasion falls back to the Congrats look and its current Template.
+    const p = await toPlayable(l.card);
+    expect(p).toMatchObject({ kind: "video", theme: "congrats" });
+    expect(p.greeting.src.startsWith("/templates/")).toBe(true);
+    expect(p.scare!.src.startsWith("/templates/")).toBe(true);
+  });
+  it("an old card whose video Template became an animated card does not throw", async () => {
+    const up = await uploadFixture(store, "greeting", "short-greeting.webm");
+    const r = await publishCard(cardBody({ occasion: "congrats", greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1");
+    const db = await getDb();
+    await db.update(cards).set({ scareSlot: { kind: "template", templateId: "halloween-dread" } }).where(eq(cards.token, r.token));
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    // The scare cannot play inside a video card: it points at the media route, and the Player shows its error.
+    const p = await toPlayable(l.card);
+    expect(p.kind).toBe("video");
+    expect(p.scare!.src).toBe(`/api/cards/${r.token}/media/scare`);
+  });
+  it("an animated card cannot be mixed with an uploaded clip", async () => {
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    await expectAppError(publishCard(cardBody({ occasion: "christmas", greeting: card, scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1"), "card_mix");
+  });
+  it("a Template of the other mood is refused", async () => {
+    await expectAppError(publishCard(cardBody({ greeting: { kind: "template", templateId: "christmas-wish" } }), "t1"), "wrong_mood");
+  });
+  it("a custom occasion plays in the Congrats look", async () => {
+    const r = await publishCard(cardBody({ occasion: "custom", customOccasion: "first marathon" }), "t1");
+    const l = await lookupCard(r.token);
+    if (l.state !== "ok") throw new Error("card not found");
+    expect((await toPlayable(l.card)).theme).toBe("congrats");
+  });
+});
 describe("publishing (Req 6, 7)", () => {
   it("publishes a template card that expires exactly 7 days later", async () => {
     setClock("2026-11-01T10:00:00.000Z");
@@ -107,8 +177,8 @@ describe("publishing (Req 6, 7)", () => {
       const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4") : null;
       const r = await publishCard(
         cardBody({
-          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "classic" },
-          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "classic" },
+          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "congrats-dread" },
+          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "congrats-dread" },
         }),
         "combo",
       );

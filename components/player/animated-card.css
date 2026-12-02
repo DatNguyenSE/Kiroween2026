@@ -1,0 +1,465 @@
+/* Animated_Card (Requirement 36). The card fills the 9:16 stage. No effect flashes more than three times a
+   second; reduced motion keeps only opacity changes and a static scare (36.6). */
+
+.ac {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: 900px;
+}
+.ac-art,
+.ac-scare-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Backgrounds ---------- */
+
+.ac-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.ac-christmas .ac-bg {
+  background:
+    radial-gradient(60% 40% at 50% 38%, rgba(255, 214, 150, 0.22), transparent 70%),
+    radial-gradient(120% 80% at 50% 100%, #1d4a2c, #0f2a1b 60%, #08170f);
+}
+.ac-halloween .ac-bg {
+  background:
+    radial-gradient(22% 13% at 78% 14%, #fff3c4 0 60%, rgba(255, 243, 196, 0.35) 61%, transparent 100%),
+    linear-gradient(180deg, #3b2363, #6a3a7a 55%, #e0864a);
+}
+.ac-flake {
+  position: absolute;
+  top: -4%;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+  animation: ac-fall linear infinite;
+}
+.ac-halloween .ac-flake {
+  background: #ffe2a8;
+  opacity: 0.5;
+  box-shadow: 0 0 4px #ffcf7a;
+}
+@keyframes ac-fall {
+  to {
+    transform: translate(var(--drift, 0), 112vh);
+  }
+}
+
+/* ---------- The letter and the envelope it rises from (38.3) ---------- */
+
+.ac-letter {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.45));
+}
+.ac-phase-rise > .ac-letter {
+  animation: ac-rise 1.3s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+@keyframes ac-rise {
+  0% {
+    transform: translateY(58%) scale(0.82);
+  }
+  55% {
+    transform: translateY(-3%) scale(0.97);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* The envelope: a pocket at the bottom of the stage that tips back and lies down behind the letter. */
+.ac-env-back,
+.ac-env-front {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 4%;
+  height: 34%;
+  border-radius: 6px;
+  transform-origin: 50% 100%;
+  animation: ac-lie-down 1.3s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+.ac-env-back {
+  z-index: 1;
+  background: var(--env, #6e0f14);
+}
+.ac-env-front {
+  z-index: 3;
+  background: linear-gradient(180deg, var(--env-light, #8c1d2b), var(--env, #6e0f14));
+  clip-path: polygon(0 0, 50% 42%, 100% 0, 100% 100%, 0 100%);
+}
+.ac-christmas {
+  --env: #1f4a2c;
+  --env-light: #2f6b3a;
+}
+.ac-halloween {
+  --env: #3f1c33;
+  --env-light: #5b2a46;
+}
+/* The pocket is the bottom of the same envelope the Recipient opened (38.1). */
+.ac-halloween .ac-env-front {
+  background: url("/mood/envelope/halloween.webp") center bottom / 100% auto no-repeat, var(--env);
+}
+@keyframes ac-lie-down {
+  0%,
+  35% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: rotateX(78deg) translateY(30%);
+    opacity: 0;
+  }
+}
+
+/* ---------- The words ---------- */
+
+.ac-words {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+.ac-words .stage-text {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+/* Keep the words on the paper (72 of 90 units wide): the Ghost_Text is often longer than the greeting.
+   The Creator's still card uses the same rule, so the editor and playback wrap alike. */
+.ac .stage-text {
+  max-width: 80% !important;
+}
+.ac-phase-letter .ac-words {
+  animation: ac-ink 0.9s ease both;
+}
+@keyframes ac-ink {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+.ac-ghost-bob,
+.ac-bob {
+  animation: ac-bob 3.2s ease-in-out infinite alternate;
+}
+.ac-bob-2 {
+  animation-duration: 3.9s;
+  animation-delay: -1.2s;
+}
+@keyframes ac-bob {
+  to {
+    transform: translateY(-4px) rotate(-3deg);
+  }
+}
+
+/* Bleed: the ink turns to blood and runs (36.4). */
+.ac-bleeding .stage-text {
+  color: #8f0d0d !important;
+  text-shadow: 0 0 1px rgba(60, 0, 0, 0.6);
+  transition: color 0.9s ease;
+}
+/* Each drip is a trail that tapers from the words down to a teardrop bead. The trail and the bead are the
+   two pseudo-elements, so the taper (clip-path) never clips the bead. Widths vary from 3 to 6 px. */
+.ac-drips i {
+  --w: 4px;
+  position: absolute;
+  width: var(--w);
+  height: var(--len, 10%);
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top;
+  animation: ac-drip 1.6s cubic-bezier(0.5, 0, 0.8, 0.6) forwards;
+}
+.ac-drips i:nth-child(7n + 1) {
+  --w: 4px;
+}
+.ac-drips i:nth-child(7n + 2) {
+  --w: 6px;
+}
+.ac-drips i:nth-child(7n + 3) {
+  --w: 3px;
+}
+.ac-drips i:nth-child(7n + 4) {
+  --w: 5.5px;
+}
+.ac-drips i:nth-child(7n + 5) {
+  --w: 3.5px;
+}
+.ac-drips i:nth-child(7n + 6) {
+  --w: 5px;
+}
+.ac-drips i:nth-child(7n) {
+  --w: 3px;
+}
+.ac-drips i::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--w) * 0.9) 0;
+  background: linear-gradient(180deg, #5e0a10, #8c0f17 60%, #a3121b);
+  /* Full width where it leaves the words, a thin thread above the bead. */
+  clip-path: polygon(0 0, 100% 0, 78% 55%, 66% 100%, 34% 100%, 22% 55%);
+}
+.ac-drips i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(var(--w) * 1.35);
+  height: calc(var(--w) * 1.9);
+  transform: translateX(-50%);
+  /* A teardrop: narrow at the top where the trail joins, round and heavy at the bottom. */
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 38% 62%, #c8202a, #a3121b 45%, #6e0b12);
+}
+.ac-drips-still i {
+  animation: none;
+  transform: translateX(-50%);
+}
+@keyframes ac-drip {
+  to {
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+.ac-dark .ac-drips i {
+  z-index: 6;
+}
+
+/* ---------- Ghost_Text (Requirement 42): the words turn into their dark twin ----------
+   Used by the bleed of a Dread card and, in the Player, by the Dread fake-out over a frozen video.
+   The wrappers are static, so the text keeps its frame-relative position. Opacity and blur only. */
+.ghost-out > .stage-text {
+  animation: ghost-out 0.9s ease forwards;
+}
+.ghost-in > .stage-text {
+  animation: ghost-in 0.9s ease 0.3s both;
+}
+@keyframes ghost-out {
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes ghost-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+/* Over the scare clip the Ghost_Text lingers, faint. */
+.ghost-faint > .stage-text {
+  opacity: 0.4;
+  transition: opacity 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghost-out > .stage-text,
+  .ghost-in > .stage-text {
+    animation-duration: 0.4s;
+    animation-delay: 0s;
+  }
+  .ghost-out > .stage-text {
+    animation-name: ghost-fade-out;
+  }
+  .ghost-in > .stage-text {
+    animation-name: ghost-fade-in;
+  }
+}
+@keyframes ghost-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ghost-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- The burn ---------- */
+
+.burn {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.burn canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.burn-char {
+  /* Soft, slightly feathered edges, like paper and not pixels. */
+  filter: blur(1.2px) contrast(1.15);
+  image-rendering: auto;
+}
+.burn-glow {
+  filter: blur(6px) saturate(1.3);
+  mix-blend-mode: screen;
+  opacity: 0.9;
+}
+.burn-still {
+  animation: ac-char-fade 1.2s ease both;
+}
+@keyframes ac-char-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Heat makes the letter curl a little as it burns. */
+.ac-phase-burn > .ac-letter {
+  animation: ac-curl 2.3s ease-in both;
+}
+@keyframes ac-curl {
+  to {
+    transform: scale(0.985) rotate(-0.6deg);
+    filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.45)) sepia(0.6) brightness(0.8);
+  }
+}
+.ac-embers i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ffb347;
+  box-shadow: 0 0 6px #ff7a1a;
+  z-index: 6;
+  opacity: 0;
+  animation: ac-ember 1.6s ease-out infinite;
+}
+@keyframes ac-ember {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, -90px);
+  }
+}
+
+/* ---------- The Card_Jumpscare: one lunge, one shake, no flashes ---------- */
+
+.ac-scare {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  /* Opaque: the letter must not show through behind the scare. */
+  background: radial-gradient(circle at 50% 45%, #280000, #000 70%);
+}
+.ac-scare-art {
+  width: 92%;
+  height: auto;
+  animation:
+    ac-lunge 0.32s cubic-bezier(0.6, 0, 0.9, 0.4) both,
+    ac-shake 0.42s linear 0.32s both;
+}
+@keyframes ac-lunge {
+  from {
+    transform: scale(0.12);
+    filter: blur(6px) brightness(0.4);
+  }
+  to {
+    transform: scale(1.22);
+    filter: none;
+  }
+}
+@keyframes ac-shake {
+  0%,
+  100% {
+    transform: scale(1.22);
+  }
+  25% {
+    transform: scale(1.24) translate(-5px, 3px) rotate(-1.5deg);
+  }
+  50% {
+    transform: scale(1.21) translate(4px, -3px) rotate(1deg);
+  }
+  75% {
+    transform: scale(1.23) translate(-3px, -2px);
+  }
+}
+
+/* ---------- The dark letter ---------- */
+
+.ac-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: #050202;
+  animation: ac-emerge 1.4s ease both;
+}
+@keyframes ac-emerge {
+  from {
+    opacity: 0;
+  }
+}
+.ac-dark .ac-letter {
+  filter: brightness(1.25) drop-shadow(0 0 30px rgba(120, 10, 10, 0.35));
+}
+/* The Ghost_Text is written in blood straight on the dark paper: a bright red (GHOST_RED_VIDEO in
+   AnimatedCard.tsx) with a tight black edge and a soft dark shadow, at least 4:1 against the dark letter.
+   It overrides the inline GHOST_RED, which is tuned for a pale background. */
+.ac-dark .stage-text {
+  color: #e3242b !important;
+  text-shadow:
+    0 0 2px #000,
+    0 2px 8px rgba(0, 0, 0, 0.9);
+}
+.ac-ash .ac-flake {
+  background: #6b6561;
+  opacity: 0.6;
+}
+
+/* ---------- The Wish final card paper, wherever the Player runs ----------
+   The Player imports this file, so the recipient view and the demo get the card stock too. The same rule
+   also lives in components/creator/creator.css, which loads only on /create. Keep the two identical, or
+   move both into one shared stylesheet. */
+.final-card.card-stock {
+  background: #fffdf9;
+  box-shadow:
+    inset 0 0 0 12px #fffdf9,
+    inset 0 0 0 13px #d9dee8,
+    0 18px 40px -18px rgba(31, 42, 68, 0.4);
+  border: 1px solid #e3e6ee;
+}
+.final-card.card-stock .signature {
+  font-family: "Dancing Script", cursive;
+  font-size: clamp(19px, 4.6vw, 24px);
+  color: #4a5468;
+}
+
+/* ---------- Creator editor: the letter at rest ---------- */
+
+.ac-still .ac-flake {
+  animation-play-state: paused;
+}
+
+/* ---------- Reduced motion ---------- */
+
+.ac-reduced *,
+.ac-reduced > * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+.ac-reduced .ac-dark,
+.ac-reduced .burn-still {
+  animation: ac-emerge 0.8s ease both !important;
+}
+.ac-reduced .ac-scare-art {
+  animation: ac-emerge 0.4s ease both !important;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-flake {
+    display: none;
+  }
+}

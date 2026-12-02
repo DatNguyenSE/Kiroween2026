@@ -3,7 +3,6 @@
 import { useId, useRef } from "react";
 import { ALLOWED_FORMATS, LIMITS } from "@/lib/config";
 import type { Mood, Slot } from "@/lib/cards/types";
-import type { TemplateClip } from "@/lib/templates";
 import type { ServerUploadStatus } from "./uploader";
 
 export type UploadPhase = "idle" | "checking" | "uploading" | "processing" | "safe" | "rejected" | "failed";
@@ -27,7 +26,8 @@ export const emptySlot = (): SlotState => ({ kind: "template", phase: "idle", pr
 interface Props {
   slot: Slot;
   title: string;
-  template: TemplateClip;
+  /** The built-in choice: a clip or an animated card. */
+  template: { label: string; durationMs: number };
   mood: Mood;
   state: SlotState;
   onKind: (kind: "template" | "upload") => void;

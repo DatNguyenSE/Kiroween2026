@@ -480,6 +480,146 @@ Conventions:
     - Steering `product.md` and `structure.md`, README, JUDGE_GUIDE, DEMO_SCRIPT (spider pull in the first 15 s), TEST_REPORT, ATTRIBUTIONS, DEVPOST costume angle
     - _Requirements: 26.1, 26.3, 26.5, 34.4_
     - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
+  - [ ] 15.10 Dread Creator decoration: typing creatures
+    - [x] `TypingCritters`: one creature per letter, falling from just below it
+    - [x] A ghost that carried the panel was built and then removed (team decision 2026-12-02), with the old step effects and the Dread header sticker
+    - _Requirements: 31.8 to 31.10, 22.1_
+    - **Check:** `npm run verify`; `npx playwright test e2e/a11y.spec.ts`
+
+- [ ] 16. Occasion themes, animated cards and the card fly-in (Requirements 35 to 40)
+  - [x] 16.1 Spec and product rules
+    - Requirements 35 to 40, this task, the design section; update `.kiro/steering/product.md` for sound on at Open Letter and stylized blood
+    - _Requirements: 35 to 40_
+    - **Check:** `npm run check:kiro && npm run check:docs`
+  - [x] 16.2 Occasions and the manifest
+    - New occasion IDs, default text per occasion and Mood, manifest version 3 with `kind`, `templateFor(occasion, mood)`, manifest check rules, clear old cards
+    - _Requirements: 35.1 to 35.6, 24.3_
+    - **Check:** `npm run test -- creator-form publish-limits && npm run check:templates`
+  - [x] 16.3 Player scenes and sound on at Open Letter
+    - New scenes in `player-machine.ts`, sound on with the tap, mute always visible
+    - _Requirements: 36.3, 36.5, 37.1, 38.3, 38.4, 39.1_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 16.4 Theme envelopes and the Envelope_Hint
+    - _Requirements: 38.1, 38.2_
+    - **Check:** `npm run test -- player-ui` asserts identical envelope markup for the Wish and Dread Templates of one occasion and twist-free text
+  - [ ] 16.5 Christmas Animated_Card, Wish and Dread (Burn_Transform, Card_Jumpscare, dark letter)
+    - _Requirements: 36.1 to 36.7, 39.2 to 39.4_
+    - **Check:** frame captures of each phase reviewed by the team; `npx playwright test e2e/cards.spec.ts`
+  - [ ] 16.6 Halloween: cute Wish Animated_Card and dark Dread Animated_Card (carved jack-o'-lantern and dark letter)
+    - Changed 2026-12-01: the Halloween Dread Template is an Animated_Card, not a video pair (35.4). The Card_Fly_In is covered by the Congrats video Templates. The Dread card art is built in task 17.8
+    - _Requirements: 35.4, 36.1 to 36.7, 39.3_
+    - **Check:** `npm run check:templates`; `npx playwright test e2e/cards.spec.ts`
+  - [ ] 16.7 Anniversary, Birthday and Congrats video pairs
+    - Retired 2026-12-01: Anniversary and Birthday removed (Requirement 35). The Congrats pair stays in scope under task 17.6 and 17.9
+    - _Requirements: 35.2, 37.3, 37.4_
+    - **Check:** `npm run check:templates`; team review of the clips
+  - [ ] 16.8 Landing: three banners and chips
+    - Christmas as one wide banner, then Halloween and Congrats; chips for the three occasions and Something else (changed 2026-12-01, was five banners). Built in task 17.12
+    - _Requirements: 40.1, 40.3, 40.4_
+    - **Check:** `.local-shots/shoot-home.mjs` at 1280 and 390 with no overflow; `npx playwright test e2e/landing.spec.ts`
+  - [ ] 16.9 Sound effects, attributions and full verification
+    - _Requirements: 39.2, 24.6, 26.3_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
+
+- [ ] 17. Rituals, ghost text, haunted creator and the judges' letter (Requirements 41 to 44)
+  - [x] 17.1 Spec and steering
+    - Requirements 41 to 44 and the changes to 1.2, 18.2, 26.5, 27.3, 32.3, 32.4, 35, 36 and 40; the "Rituals" design section; this task; steering `product.md`, `structure.md` and `player.md`; both skills
+    - _Requirements: 41 to 44, 25.2, 25.3, 25.4, 25.5_
+    - **Check:** `npm run check:kiro && npm run check:docs`
+  - [ ] 17.2 Remove Anniversary and Birthday
+    - Occasion IDs, default text, manifest entries and clips, landing banners and chips, tests; clear old local cards
+    - _Requirements: 35.1, 35.2, 40.1, 40.2, 40.4_
+    - **Check:** `npm run verify`
+  - [ ] 17.3 Ritual contract and state machine
+    - `RITUAL` in `lib/config.ts`; `lib/rituals.ts` (`ritualFor`, `ritualAddedMs`); the `ritual` scene, `LETTER_ENDED`, `RITUAL_DONE` and `cardFrom: "afterRitual"` in `player-machine.ts`; the ritual shell and stubs in `components/player/rituals/`
+    - _Requirements: 41.1 to 41.5, 41.12, 41.15_
+    - **Check:** `npx vitest run tests/player-machine.test.ts`
+  - [ ] 17.4 Ghost_Text function
+    - `ghostTwin(text, theme, recipientName)` in `lib/cards/ghost.ts`: deterministic, keeps the recipient name, never empty, within the opening text limit
+    - _Requirements: 42.1 to 42.4, 42.8_
+    - **Check:** `npx vitest run tests/ghost.test.ts`
+  - [ ] 17.5 Ritual sound effects
+    - `tear`, `knock`, `creak`, `pop`, `chime` and `fizzle` from `scripts/generate-sfx.ts`, each under 3 s and within the Peak_Cap and the Short_Term_Limit; attribution entries
+    - _Requirements: 41.16, 39.2, 24.6_
+    - **Check:** `npm run sfx:generate`
+  - [ ] 17.6 Player integration, shared duration helper, Halloween Dread card
+    - The Ritual inside the Player stage; the scare started inside the second gesture; the Dread card order Card_Jumpscare, bleed, burn, dark letter with the Ghost_Text; `lib/cards/duration.ts` used by the server, the Creator meter and the manifest check; card letters at 6 s; `halloween-dread` as `kind: "card"`
+    - _Requirements: 35.4, 36.2 to 36.5, 41.1, 41.6, 41.12 to 41.18, 42.6, 42.7_
+    - **Check:** `npm run test -- cards templates player-machine && npm run check:templates`
+  - [ ] 17.7 Unwrap ritual (Christmas)
+    - Tear the paper by drag, or click, tap, Enter or Space; golden-light Reward; lid-on-darkness Fake_Out and "Look inside"
+    - _Requirements: 41.2 to 41.11, 41.13, 41.16_
+    - **Check:** `npx playwright test e2e/rituals.spec.ts`
+  - [ ] 17.8 Knock ritual and Halloween Dread art
+    - Three knocks; "Trick or treat!" ghost Reward; empty-hallway Fake_Out and "Close the door"; the carved jack-o'-lantern Card_Jumpscare and the dark Halloween letter
+    - _Requirements: 35.4, 36.3, 39.3, 41.2 to 41.11, 41.13, 41.16_
+    - **Check:** `npx playwright test e2e/rituals.spec.ts`
+  - [ ] 17.9 Popper ritual (Congrats)
+    - Pull the string by drag, or click, tap, Enter or Space; confetti Reward; fizzle Fake_Out and "Pull it again"
+    - _Requirements: 41.2 to 41.11, 41.13, 41.16_
+    - **Check:** `npx playwright test e2e/rituals.spec.ts`
+  - [ ] 17.10 E2E for rituals and updated scenarios
+    - `e2e/rituals.spec.ts`: identical first ritual screen in both Moods, a short drag springs back, keyboard path, hint, Skip and Mute during the Ritual, reduced motion. `e2e/story.spec.ts` replaces `e2e/anniversary.spec.ts` and uses the Congrats Dread video Template. Other specs step through the Ritual
+    - _Requirements: 27.2, 27.3, 41.3, 41.8 to 41.13, 41.15_
+    - **Check:** `npx playwright test`
+  - [ ] 17.11 Haunted Dread Creator and Ghost_Text in the Creator
+    - Hold_To_Seal with click and keyboard alternatives, spider cursor, ink bleed, cracked-phone frame, Dread-voice errors, the Ghost_Text under the opening text; the Wish Creator unchanged
+    - _Requirements: 22.1 to 22.5, 42.5, 43.1 to 43.12_
+    - **Check:** `npx playwright test e2e/haunted-creator.spec.ts`
+  - [ ] 17.12 Landing with three occasions
+    - Christmas as one wide banner, then Halloween and Congrats; chips for the three occasions and Something else
+    - _Requirements: 22.1, 40.1, 40.3, 40.4_
+    - **Check:** `npx playwright test e2e/landing.spec.ts e2e/a11y.spec.ts`
+  - [ ] 17.13 Judges' letter
+    - `/demo` plays the Christmas Dread card addressed "For the Kiroween judges" from "the Wish & Dread team", opening "Merry Kiroween, judges!", with a sincere thank-you and the Ritual; no Card row; ignores expiry; `DEMO_ENABLED`
+    - _Requirements: 18.2 to 18.6, 44.1 to 44.6_
+    - **Check:** `npm run test -- demo`
+  - [ ] 17.14 Docs and the Kiro story
+    - README, JUDGE_GUIDE, DEMO_SCRIPT (one Christmas story), TEST_REPORT, KIRO_USAGE (spec, steering, skills, agent, hooks and the parallel agent waves), ATTRIBUTIONS, DEVPOST
+    - _Requirements: 25.8, 25.9, 26.1, 26.3, 26.5_
+    - **Check:** `npm run check:docs`
+  - [ ] 17.15 Final verification and QA agent review
+    - Full suite, build and release check, then a read-only review by the `qa-release-reviewer` agent against Requirements 41 to 44
+    - _Requirements: 25.6, 27.1, 27.2_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:release`
+
+- [ ] 18. Spirit board and Hand_Scare (Requirements 45 to 48)
+  - [x] 18.1 Spec, steering and server data
+    - Requirements 45 to 48 and the changed-criteria table; the "Spirit board and Hand_Scare" design section; this task; steering `product.md`. `cards.spirit_word` and `cards.spirit_clue` (migration `0003_card_spirit`), the `SPIRIT` block in `lib/config.ts`, `normalizeSpiritWord` and `spiritDefaults` in `lib/cards/spirit.ts`, publish validation, `PlayableCard.spirit`, cleanup, demo and sample cards
+    - _Requirements: 45.1 to 45.7, 45.11, 45.12, 25.2, 25.4_
+    - **Check:** `npx vitest run tests/spirit.test.ts tests/cleanup.test.ts && npm run check:kiro && npm run check:docs`
+  - [ ] 18.2 Spirit board component
+    - `components/player/spirit/SpiritBoard.tsx`: board, clue, possessed planchette, dwell, tap and typed selection, whispers and candles, `onResult` once; dev page `/dev/spirit`
+    - _Requirements: 45.8 to 45.10, 22.3, 48.5_
+    - **Check:** team review of `/dev/spirit` screenshots at 390 and 1280 px
+  - [ ] 18.3 Hand_Scare 3D component
+    - `components/player/hand/HandScare.tsx`, `preloadHand()`, the rigged hand model and textures with a redistributable license, the 2D fallback; dev page `/dev/hand`
+    - _Requirements: 46.1, 46.4 to 46.6, 48.1, 48.5_
+    - **Check:** team review of `/dev/hand` screenshots; the 2D fallback with WebGL disabled
+  - [ ] 18.4 Impact overlay and sounds
+    - `components/player/scare/ImpactOverlay.tsx` (crack, handprint, shake, blackout, blood text, buttons); sounds `whisper`, `heartbeat`, `scrape`, `candleout`, `crawl`, `slam`, `scream` within the audio limits; dev page `/dev/scare`
+    - _Requirements: 46.2, 46.3, 47.4, 47.5, 48.3, 48.4_
+    - **Check:** `npm run sfx:generate` prints every sound within the Peak_Cap and the Short_Term_Limit
+  - [ ] 18.5 Player integration and state machine
+    - Dread scenes in `player-machine.ts`: refusal, board, `wrong` and `tooEasy` outcomes, the silence, the Hand_Scare, the after-scare buttons, Try again with a faster scare; Wish unchanged
+    - _Requirements: 47.1 to 47.8, 48.2_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 18.6 Dread Creator fields
+    - Secret word and clue fields with the English errors, the clips step hidden in Dread, the default rule shown as a hint
+    - _Requirements: 45.1 to 45.6, 47.6_
+    - **Check:** `npm run test -- creator-form`
+  - [ ] 18.7 Judge demo with the spirit board
+    - `/demo` spells "KIRO" on the board, then the Hand_Scare and the judges' letter
+    - _Requirements: 45.12, 44.1 to 44.6_
+    - **Check:** `npm run test -- demo`
+  - [ ] 18.8 E2E for the Dread flow
+    - Both outcomes, keyboard and tap selection, Try again, Read the letter, reduced motion, the Envelope identical to Wish, Wish flow unchanged
+    - _Requirements: 27.2, 47.1 to 47.8, 48.5, 48.6_
+    - **Check:** `npx playwright test`
+  - [ ] 18.9 Docs, attributions and final verification
+    - README, JUDGE_GUIDE, DEMO_SCRIPT, TEST_REPORT, ATTRIBUTIONS (hand, spirit board, scare sounds), DEVPOST
+    - _Requirements: 24.6, 26.1, 26.3, 48.3, 48.4_
+    - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
 
 ## Notes
 
@@ -535,3 +675,4 @@ Conventions:
 - Media-failure e2e (7.8) deletes the processed upload on disk instead of intercepting requests, because Playwright cannot intercept WebKit media requests.
 - 9.6: `check:kiro` is exercised by every `npm run verify` run. The planned "temp copy" Vitest test was not written.
 - Optional property tasks (marked `*`) were not taken. Example-based tests cover token uniqueness (2,000 tokens), equal 404s, random clamp moves (500 cases) and the sealed start state.
+- Task 17 ran in parallel agent waves coordinated by a lead agent. Each wave gave every file exactly one owner agent, and the shared product decisions lived in one contract file that every agent read first. Only the lead agent commits.

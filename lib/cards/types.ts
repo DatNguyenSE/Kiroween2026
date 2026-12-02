@@ -1,3 +1,6 @@
+// Type-only: erased at build time, so no runtime cycle with lib/templates.ts and no manifest in client bundles.
+import type { OccasionTheme } from "../templates";
+
 export type Slot = "greeting" | "scare";
 
 /** The Sender's mood (Requirements 30 to 34). Wish cards have no jumpscare. */
@@ -38,19 +41,17 @@ export interface TextStyle {
   y: number;
 }
 
+/** The occasions (Requirement 35.1). Each has its own Templates; `custom` uses the Congrats look. */
 export const OCCASIONS = [
-  { id: "birthday", label: "Birthday" },
-  { id: "anniversary", label: "Anniversary" },
-  { id: "graduation", label: "Graduation" },
-  { id: "ceremony", label: "Ceremony" },
-  { id: "job-offer", label: "Job offer" },
+  { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
-  { id: "custom", label: "Custom occasion" },
+  { id: "congrats", label: "Congrats" },
+  { id: "custom", label: "Something else" },
 ] as const;
 
 export type OccasionId = (typeof OCCASIONS)[number]["id"];
 
-/** An occasion from a link such as `/create?occasion=birthday`; anything unknown means none. */
+/** An occasion from a link such as `/create?occasion=christmas`; anything unknown means none. */
 export const occasionFromQuery = (v: unknown): OccasionId | undefined => OCCASIONS.find((o) => o.id === v)?.id;
 
 /** Everything the shared Player needs. Identical for preview, recipient and demo. */
@@ -64,6 +65,15 @@ export interface PlayableClip {
 
 export interface PlayableCard {
   mood: Mood;
+  /** The occasion look: picks the envelope (38.1). */
+  theme: OccasionTheme;
+  /**
+   * `card`: an Animated_Card drawn by the Player; `greeting` and `scare` carry only durations (36.2, 36.5).
+   * `video`: the greeting (and scare) clips play inside the flown-in card frame (37.1).
+   */
+  kind: "video" | "card";
+  /** The Animated_Card design, set when kind is `card`. */
+  cardTheme: "christmas" | "halloween" | null;
   recipientName: string;
   openingText: string;
   finalMessage: string;
@@ -75,4 +85,6 @@ export interface PlayableCard {
   scare: PlayableClip | null;
   /** Gain in dB (<= 0) the player applies to the jumpscare. */
   scareGainDb: number;
+  /** The spirit board challenge (45): word is 3 to 12 letters A to Z. Null for Wish cards. */
+  spirit: { word: string; clue: string } | null;
 }

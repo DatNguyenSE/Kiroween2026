@@ -1,6 +1,7 @@
 {
   "project": "chromium-desktop",
-  "measuredAt": "2026-11-27T19:32:37.803Z",
+  "measuredAt": "2026-12-02T07:45:46.395Z",
+  "via": "uploader API",
   "measurements": {
     "before": {
       "integratedLufs": -5,
