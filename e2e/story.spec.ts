@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, goToStep, openLetter, openAsRecipient, passRitual, publish, videoState, waitScene } from "./helpers";
+import { fillBasics, goToStep, openAsRecipient, openLetter, passSpirit, playingVideos, publish, readAfterScare, retryAfterScare, waitHand, waitScareMessage, waitScene } from "./helpers";
 
-// Scenario 1 (Req 27.3): the story scenario, a Congrats Dread card with the bundled clip pair.
-// Recipient scene order: sealed -> greeting -> ritual (popper, fake-out, "Pull it again") -> jumpscare -> final.
-test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass the ritual, reopen fresh", async ({ page, browser }, info) => {
-  test.setTimeout(150_000);
-  await fillBasics(page, { recipient: "Jordan", occasion: "congrats", sender: "Riley" });
+// Scenario 1 (Req 27.3): the story scenario, a Congrats Dread card with a secret word and clue.
+// Recipient scene order: sealed -> refuse -> board -> (wrong) hand -> message -> Try again -> board ->
+// (right) opened -> hand (tooEasy) -> message -> final.
+test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail and pass the spirit board, reopen fresh", async ({ page, browser }, info) => {
+  test.setTimeout(180_000);
+  await fillBasics(page, { recipient: "Jordan", occasion: "congrats", sender: "Riley", spiritWord: "moon", spiritClue: "What rises over the garden at night?" });
   await page.getByTestId("opening-text").fill("Congratulations, Jordan! You did it!");
   await page.getByTestId("final-text").fill("You did it, Jordan. Sorry for the scare. I am so proud of you.");
 
@@ -37,10 +38,8 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass 
   await page.keyboard.press("ArrowUp");
   const nudged = (await overlay.boundingBox())!;
   expect(nudged.y).toBeLessThan(moved.y);
-  const stageNow = (await page.getByTestId("editor-stage").boundingBox())!;
-  const relY = (nudged.y + nudged.height / 2 - stageNow.y) / stageNow.height;
 
-  // Jumpscare preview: private, same player, starts at the cut and skips the ritual.
+  // Jumpscare preview: private, same player, straight to the Hand_Scare, then the message and the final card.
   let emailCalls = 0;
   page.on("request", (r) => {
     if (r.url().includes("/email")) emailCalls++;
@@ -48,41 +47,47 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass 
   await goToStep(page, "seal");
   await page.getByTestId("preview-jumpscare").click();
   await page.getByTestId("open-letter").click();
-  await waitScene(page, "jumpscare", 10_000);
-  await expect(page.getByTestId("ritual")).toHaveCount(0);
-  await waitScene(page, "final", 20_000);
+  await waitScene(page, "hand", 10_000);
+  await expect(page.getByTestId("spirit-board")).toHaveCount(0);
+  await waitHand(page, "wrong");
+  await readAfterScare(page);
   await page.getByTestId("close-preview").click();
   expect(emailCalls).toBe(0);
 
   const link = await publish(page);
   expect(link).toMatch(/\/c\/[A-Za-z0-9_-]{22}$/);
-  expect(link).not.toMatch(/jordan|riley/i);
+  // Nothing personal and no secret word in the link (15.2, 45).
+  expect(link).not.toMatch(/jordan|riley|moon/i);
 
   // Recipient in a separate browser session.
   const { ctx, r } = await openAsRecipient(browser, page, link);
   await expect(r).toHaveTitle(/sealed letter/i);
-  await expect(r.getByTestId("sealed-letter")).toContainText("For Jordan");
-  await expect(r.getByTestId("sealed-letter")).not.toContainText(/scare|horror|warning/i);
-  expect((await videoState(r, "greeting-video")).paused).toBe(true);
+  await expect(r).not.toHaveTitle(/moon/i);
+  const sealed = r.getByTestId("sealed-letter");
+  await expect(sealed).toContainText("For Jordan");
+  await expect(sealed).not.toContainText(/scare|horror|warning|moon|rises over the garden/i);
   await openLetter(r);
-  await waitScene(r, "greeting", 5_000);
-  const text = r.getByTestId("overlay-text");
-  await expect(text).toHaveText("Congratulations, Jordan! You did it!");
-  // The Dread greeting wears the Wish overlay style, so nothing gives the mood away before the ritual (32.4, 41.3).
-  await expect(text).toHaveCSS("font-family", /Playfair Display/);
-  // Placement survives a different stage size (relative to the frame). Measure after the Card_Fly_In settles.
-  await r.getByTestId("stage").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))));
-  const rStage = (await r.getByTestId("stage").boundingBox())!;
-  const tBox = (await text.boundingBox())!;
-  expect(Math.abs((tBox.y + tBox.height / 2 - rStage.y) / rStage.height - relY)).toBeLessThan(0.04);
-  expect(tBox.x).toBeGreaterThanOrEqual(rStage.x);
-  expect(tBox.x + tBox.width).toBeLessThanOrEqual(rStage.x + rStage.width + 1);
-  await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-greeting.png` });
+  // The envelope refuses, then the board slides in with the Sender's clue. No template clip plays.
+  // (spirit.spec.ts records the `refuse` scene itself; it is too short to poll for reliably here.)
+  await waitScene(r, "board", 10_000);
+  await expect(r.getByTestId("spirit-clue")).toHaveText("What rises over the garden at night?");
+  expect(await playingVideos(r)).toBe(0);
+  await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-board.png` });
 
-  // The greeting ends on the Congrats ritual; the scare starts inside the second press (41.5, 41.6).
-  expect(await passRitual(r, { mood: "dread" })).toBe("popper");
-  await waitScene(r, "jumpscare", 10_000);
-  await waitScene(r, "final", 20_000);
+  // A wrong letter: the Hand_Scare, then "Wrong, Jordan." and both buttons. Try again gives a fresh board.
+  await passSpirit(r, { answer: "wrong", word: "MOON" });
+  await waitHand(r, "wrong");
+  await waitScareMessage(r, "wrong", "Jordan");
+  await retryAfterScare(r);
+
+  // The right word opens the letter for a moment, then the hand comes anyway.
+  await passSpirit(r, { answer: "right", word: "MOON" });
+  await waitScene(r, "opened", 10_000);
+  await expect(r.getByTestId("player").first()).toContainText("Congratulations, Jordan! You did it!");
+  await waitHand(r, "tooEasy");
+  await waitScareMessage(r, "tooEasy", "Jordan");
+  await readAfterScare(r, { kind: "tooEasy" });
+
   await expect(r.getByTestId("final-message")).toContainText("You did it, Jordan");
   await expect(r.getByTestId("final-card")).toContainText("With love, Riley");
   const cta = r.getByTestId("prank-cta");
@@ -93,8 +98,11 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, pass 
   await waitScene(r, "final", 1000);
   await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-final.png` });
 
-  // Reopen: fresh sealed letter, link not consumed.
+  // Reopen: fresh sealed letter, link not consumed, and the board starts over.
   await r.reload();
   await expect(r.getByTestId("sealed-letter")).toBeVisible();
+  await openLetter(r);
+  await waitScene(r, "board", 10_000);
+  await expect(r.getByTestId("spirit-board")).toHaveAttribute("data-progress", "0");
   await ctx.close();
 });

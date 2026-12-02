@@ -305,3 +305,103 @@
   opacity: 1;
   color: #a99f90;
 }
+
+/* ---------- The spirit board fields (Requirement 45) ----------
+   A slab of dark carved wood under the final message: grain from gradients, a sunken inset, a brass edge,
+   and the secret word burned into small letter tiles as the board will ask for it. Nothing moves. */
+.cr[data-mood="dread"] .sp-fields {
+  position: relative;
+  margin: 22px 0 4px;
+  padding: 16px 16px 6px;
+  min-width: 0;
+  border: 1px solid rgba(184, 146, 90, 0.45);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 196, 120, 0.07), transparent 60%),
+    repeating-linear-gradient(176deg, rgba(0, 0, 0, 0) 0 7px, rgba(0, 0, 0, 0.16) 7px 8px, rgba(0, 0, 0, 0) 8px 19px),
+    linear-gradient(180deg, #2b1a10, #1a0f09 70%, #140a06);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.6),
+    inset 0 2px 14px rgba(0, 0, 0, 0.75),
+    0 10px 24px -14px rgba(0, 0, 0, 0.9);
+}
+.cr[data-mood="dread"] .sp-fields > legend {
+  padding: 2px 12px;
+  margin-left: -4px;
+  border: 1px solid rgba(184, 146, 90, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3a2414, #22150c);
+  font-family: var(--font-letter, serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e6c98f;
+}
+.cr[data-mood="dread"] .sp-intro {
+  margin: 2px 0 12px;
+  color: #d8c6a4;
+}
+.cr[data-mood="dread"] .sp-fields input[type="text"] {
+  background: rgba(10, 5, 2, 0.6);
+  border-color: rgba(184, 146, 90, 0.4);
+}
+.cr[data-mood="dread"] .sp-fields input[data-testid="spirit-word"] {
+  font-family: var(--font-letter, serif);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.cr[data-mood="dread"] .sp-fields input::placeholder {
+  color: rgba(216, 198, 164, 0.6);
+  opacity: 1;
+}
+.cr[data-mood="dread"] .sp-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 0;
+  color: #d8c6a4;
+  font-size: 16px;
+}
+.cr[data-mood="dread"] .sp-tiles {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.cr[data-mood="dread"] .sp-tile {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 30px;
+  border-radius: 4px;
+  font-family: var(--font-letter, serif);
+  font-size: 19px;
+  font-weight: 700;
+  color: #f0d9a8;
+  background: linear-gradient(180deg, #4a2e19, #2a180c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.18),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.6),
+    0 1px 2px rgba(0, 0, 0, 0.8);
+  text-shadow:
+    0 -1px 0 rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(255, 170, 80, 0.25);
+}
+.cr[data-mood="dread"] .sp-board:not([data-valid]) .sp-tile {
+  color: #ff8a8e;
+}
+.cr[data-mood="dread"] .sp-count,
+.cr[data-mood="dread"] .sp-none {
+  color: #bfae90;
+}
+@media (max-width: 400px) {
+  .cr[data-mood="dread"] .sp-fields {
+    padding: 14px 12px 4px;
+  }
+  .cr[data-mood="dread"] .sp-tile {
+    width: 21px;
+    height: 27px;
+    font-size: 17px;
+  }
+}

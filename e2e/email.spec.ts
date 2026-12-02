@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, openAsRecipient, publish } from "./helpers";
+import { SPIRIT } from "../lib/config";
+import { fillBasics, openAsRecipient, publish, waitScene } from "./helpers";
 
 // Scenario 6 (Req 27.8): email through the LOCAL MOCK MAILBOX (no live provider credentials).
 test("named email: subject names the sender and the link opens the card", async ({ page, browser }) => {
@@ -36,7 +37,11 @@ test("anonymous email hides the sender everywhere and double submit sends once",
   const { ctx, r } = await openAsRecipient(browser, page, link);
   await expect(r.getByTestId("sealed-letter")).toContainText("Sealed by someone who knows you");
   await r.getByTestId("open-letter").click();
+  // An anonymous card never falls back to the sender name for the secret word (19.4, 45).
+  await waitScene(r, "board", 15_000);
+  await expect(r.getByTestId("spirit-clue")).toHaveText(SPIRIT.clueDefault);
   await r.getByTestId("skip").click();
+  await waitScene(r, "final", 5_000);
   await expect(r.getByTestId("final-card")).toContainText("Sealed by a secret friend");
   await ctx.close();
 });

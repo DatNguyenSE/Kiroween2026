@@ -221,3 +221,27 @@ The team wants pictures of the real world, never AI slop. The quality bar is the
 | Scare effects and sounds | `components/player/scare/**`, `scripts/generate-sfx.ts`, `components/player/sfx.ts`, `public/sfx/**`, `public/photo/scare/**`, `app/dev/scare/**`, `docs/attributions/scare.md` |
 
 Wave B (after A): Player integration and state machine, the Dread Creator fields (secret word and clue; hide the clips step in Dread), e2e. Each wave A agent builds a dev page (`/dev/hand`, `/dev/spirit`, `/dev/scare`, off in production) so it can be seen and screenshotted on its own. Budget: at most 4 screenshot rounds for the 3D hand, 3 for the others; finish within about 40 minutes.
+
+
+## Spirit board sprint, wave B (lead, after wave A)
+
+Built in wave A (commit `8db3c4b`), real APIs:
+- `PlayableCard.spirit: { word: string; clue: string } | null` (Dread always set).
+- `<SpiritBoard word clue reduced sfx sfxLoop? onResult />` in `components/player/spirit/SpiritBoard.tsx`. It fills its parent (give it a real height). `onResult("wrong")` fires inside the user's click or key handler; `onResult("right")` when the planchette reaches GOODBYE (at most 2.6 s later). Letters under the planchette cannot be clicked: tests type into `spirit-type` or tap uncovered letters. `spirit-type` is focused on mount only for fine pointers.
+- `<HandScare kind speed reduced sfx onImpact onDone />` in `components/player/hand/HandScare.tsx` plus `preloadHand()`. It plays `crawl`, `whoosh` and `slam` itself. The clock starts once the scene is ready (2D fallback after 3 s or without WebGL). `data-render` is `3d` or `2d`.
+- `<ImpactOverlay kind recipientName ghostText reduced onTryAgain onRead />` in `components/player/scare/ImpactOverlay.tsx`. Phases impact 1500 ms, black 450 ms, message (untimed). It plays no sound: the Player plays `scream` at `onImpact`.
+- `sfx.loop(name, level) => { stop(fadeMs?), setLevel(level) }` and `isSfxName(name)` in `components/player/sfx.ts`. SpiritBoard wants `sfxLoop={(n) => (isSfxName(n) ? sfx.loop(n, 0) : null)}`.
+
+Dread Player flow to build (Player integration agent):
+- `sealed` -> Open Letter tap (unlock sound) -> scene `refuse` (about 900 ms: the envelope shudders, the seal holds, sfx `candleout` or a soft knock; Wish never enters it) -> scene `board` (SpiritBoard over the table under the envelope; call `preloadHand()` on entering) -> on `wrong`: `SPIRIT.silenceBeforeScareMs` of silence (stop loops, dim) -> scene `hand` (HandScare kind `wrong`, speed 1 on the first scare and 1.4 after a retry) -> at `onImpact`: play `scream`, mount ImpactOverlay -> scene `aftermath` (overlay message) -> `scare-retry` returns to `board` (fresh board, keep the attempt count) or `scare-read` goes to `final`.
+- On `right`: scene `opened` (the seal cracks, the letter rises with the opening text, `SPIRIT.tooEasyHoldMs`) -> scene `hand` kind `tooEasy` -> overlay -> `final` only.
+- Skip and Mute: visible in `board` and `opened`; hidden during `hand` and the overlay impact and black phases; the overlay buttons are the way forward. Skip from `board` goes to `final`.
+- The jumpscare preview in the Creator (`startAt="jumpscare"`) jumps straight to scene `hand` kind `wrong`, then the overlay, then `final`.
+- Dread no longer plays template clips or rituals. Wish keeps its current flow.
+
+Ownership in wave B:
+| Agent | Owns |
+|---|---|
+| Player integration | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `components/player/SealedLetter.tsx` (refuse animation only), `app/globals.css` (player section only), `components/player/spirit/spirit.css` (layout only, if needed) |
+| Dread creator | new `components/creator/SpiritFields.tsx`, minimal marked lines in `components/creator/Creator.tsx` (word and clue fields in the words step of Dread; hide the clips step in Dread; preview buttons "Preview the wrong answer" and "Preview the right answer"), `components/creator/haunted.css` |
+| E2E | `e2e/**` |

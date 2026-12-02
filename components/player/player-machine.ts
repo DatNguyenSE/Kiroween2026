@@ -18,10 +18,32 @@ import type { RitualKind } from "@/lib/rituals";
  * - Animated card, Wish: sealed -> card (letter) -> ritual -> final.
  * The jumpscare preview (OPEN_AT_SCARE) skips the ritual.
  *
+ * Dread cards with a spirit challenge (`spirit: true`, Requirements 45 to 48) take their own path, whatever
+ * the template kind. The template clips and the ritual stay in the data but are not played:
+ *   sealed -> OPEN -> refuse (the seal holds) -> REFUSED_DONE -> board (the spirit board)
+ *   board -> SPIRIT_WRONG -> hand (kind "wrong", after a silence) -> HAND_IMPACT -> aftermath
+ *   board -> SPIRIT_RIGHT -> opened (the letter rises) -> OPENED_DONE -> hand (kind "tooEasy") -> aftermath
+ *   aftermath -> RETRY (wrong only: a fresh board, attempts + 1) | READ -> final
+ * Skip works in board and opened, not during hand or aftermath. The jumpscare preview (OPEN_AT_SCARE)
+ * goes straight to hand, kind "wrong".
+ *
  * The Open Letter tap turns sound on (39.1). The recipient never picks the mood (32.2).
  */
-export type Scene = "sealed" | "greeting" | "jumpscare" | "card" | "ritual" | "final" | "error";
+export type Scene =
+  | "sealed"
+  | "greeting"
+  | "jumpscare"
+  | "card"
+  | "ritual"
+  | "refuse"
+  | "board"
+  | "opened"
+  | "hand"
+  | "aftermath"
+  | "final"
+  | "error";
 export type CardKind = "video" | "card";
+export type ScareKind = "wrong" | "tooEasy";
 
 export interface PlayerState {
   scene: Scene;
@@ -43,6 +65,16 @@ export interface PlayerState {
   errorKind: "media" | "blocked" | null;
   /** Increments on every fresh open so media elements restart from 0. */
   run: number;
+  /** Dread cards with a spirit challenge: OPEN leads to the spirit board instead of the template. */
+  spirit: boolean;
+  /** Spirit flow: how many times the recipient chose Try again. 0 on the first board. */
+  attempts: number;
+  /** Spirit flow: which Hand_Scare runs (or ran), null before one is decided. */
+  scareKind: ScareKind | null;
+}
+
+export interface PlayerOptions {
+  spirit?: boolean;
 }
 
 export type PlayerEvent =
@@ -63,9 +95,23 @@ export type PlayerEvent =
   | { type: "READ_MESSAGE" }
   | { type: "SOUND_ON" }
   | { type: "MUTE" }
-  | { type: "RESET" };
+  | { type: "RESET" }
+  /** Spirit flow: the envelope finished refusing to open. */
+  | { type: "REFUSED_DONE" }
+  /** Spirit flow: the board reported a wrong letter. */
+  | { type: "SPIRIT_WRONG" }
+  /** Spirit flow: the board reported the whole word. */
+  | { type: "SPIRIT_RIGHT" }
+  /** Spirit flow: the opened letter has been shown for SPIRIT.tooEasyHoldMs. */
+  | { type: "OPENED_DONE" }
+  /** Spirit flow: the hand slammed the glass. */
+  | { type: "HAND_IMPACT" }
+  /** Spirit flow: "Try again" after a wrong letter. */
+  | { type: "RETRY" }
+  /** Spirit flow: "Read the letter". */
+  | { type: "READ" };
 
-export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritual: RitualKind | null = null): PlayerState => ({
+export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritual: RitualKind | null = null, options: PlayerOptions = {}): PlayerState => ({
   scene: "sealed",
   kind,
   hasScare,
@@ -76,22 +122,28 @@ export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritu
   resumeScene: null,
   errorKind: null,
   run: 0,
+  spirit: options.spirit ?? false,
+  attempts: 0,
+  scareKind: null,
 });
 
-/** A Dread video card's starting state. */
+/** A Dread video card's starting state (without a spirit challenge). */
 export const initialPlayerState: PlayerState = playerStateFor(true);
 
-/** Scenes that Skip to Message leaves for the final card. */
-const SKIPPABLE: Scene[] = ["greeting", "jumpscare", "card", "ritual", "error"];
+/** Scenes that Skip to Message leaves for the final card. Not refuse, hand or aftermath (48.2). */
+const SKIPPABLE: Scene[] = ["greeting", "jumpscare", "card", "ritual", "board", "opened", "error"];
 
 export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerState {
   switch (event.type) {
     case "OPEN":
       if (state.scene !== "sealed") return state;
+      if (state.spirit) return { ...state, scene: "refuse", soundOn: true, attempts: 0, scareKind: null, transitioning: false, run: state.run + 1 };
       return { ...state, scene: state.kind === "card" ? "card" : "greeting", cardFrom: "start", transitioning: false, soundOn: true, run: state.run + 1 };
     case "OPEN_AT_SCARE":
       // Jumpscare preview in the creator: same player, starting at the cut. It skips the ritual.
-      if (state.scene !== "sealed" || !state.hasScare) return state;
+      if (state.scene !== "sealed") return state;
+      if (state.spirit) return { ...state, scene: "hand", scareKind: "wrong", attempts: 0, soundOn: true, transitioning: false, run: state.run + 1 };
+      if (!state.hasScare) return state;
       return state.kind === "card"
         ? { ...state, scene: "card", cardFrom: "scare", soundOn: true, run: state.run + 1 }
         : { ...state, scene: "jumpscare", transitioning: false, soundOn: true, run: state.run + 1 };
@@ -135,7 +187,22 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
     case "MUTE":
       return { ...state, soundOn: false };
     case "RESET":
-      return { ...playerStateFor(state.hasScare, state.kind, state.ritual), run: state.run };
+      return { ...playerStateFor(state.hasScare, state.kind, state.ritual, { spirit: state.spirit }), run: state.run };
+    case "REFUSED_DONE":
+      return state.scene === "refuse" ? { ...state, scene: "board", scareKind: null } : state;
+    case "SPIRIT_WRONG":
+      return state.scene === "board" ? { ...state, scene: "hand", scareKind: "wrong" } : state;
+    case "SPIRIT_RIGHT":
+      return state.scene === "board" ? { ...state, scene: "opened", scareKind: "tooEasy" } : state;
+    case "OPENED_DONE":
+      return state.scene === "opened" ? { ...state, scene: "hand", scareKind: "tooEasy" } : state;
+    case "HAND_IMPACT":
+      return state.scene === "hand" ? { ...state, scene: "aftermath" } : state;
+    case "RETRY":
+      // Only a wrong letter offers Try again; after "too easy" the letter is the only way on.
+      return state.scene === "aftermath" && state.scareKind === "wrong" ? { ...state, scene: "board", scareKind: null, attempts: state.attempts + 1 } : state;
+    case "READ":
+      return state.scene === "aftermath" ? { ...state, scene: "final" } : state;
     default:
       return state;
   }

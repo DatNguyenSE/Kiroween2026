@@ -21,6 +21,7 @@ import { TypingCritters } from "./TypingCritters";
 import { completeUpload, putFile, readLocalDuration, signUpload, UploadError } from "./uploader";
 import { GhostTwinLine } from "./GhostTwinLine"; // haunted creator (43)
 import { hauntedVoice, HoldToSeal } from "./HoldToSeal"; // haunted creator (43)
+import { spiritFieldErrors, SpiritFields } from "./SpiritFields"; // spirit board (45)
 
 interface Props {
   /** Wish: one greeting clip, no jumpscare. Dread: greeting and jumpscare (Requirement 31). */
@@ -43,7 +44,7 @@ const COPY: Record<Mood, { finalLabel: string; clipsHelp: string; greetingTitle:
   },
 };
 
-type FieldName = "recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare";
+type FieldName = "recipientName" | "openingText" | "finalMessage" | "senderName" | "customOccasion" | "greeting" | "scare" | "spiritWord" | "spiritClue"; // spirit board (45)
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /**
@@ -78,11 +79,19 @@ const FIELD_STEP: Record<FieldName, StepId> = {
   senderName: "words",
   greeting: "clips",
   scare: "clips",
+  spiritWord: "words", // spirit board (45)
+  spiritClue: "words", // spirit board (45)
 };
+// spirit board (45): Dread spells a secret word instead of picking clips, so its wizard has no "clips" step
+// (the slots keep the occasion's Dread Template, so publishing and the 30 s check are unchanged).
+const STEPS_FOR: Record<Mood, StepId[]> = { wish: STEPS, dread: STEPS.filter((s) => s !== "clips") }; // spirit board (45)
+const STEP_COPY_FOR: Record<Mood, typeof STEP_COPY> = { wish: STEP_COPY, dread: { ...STEP_COPY, dread: STEP_COPY.dread.filter((_, i) => STEPS[i] !== "clips") } }; // spirit board (45)
 
 const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, "");
 
 export function Creator({ mood, initialOccasion }: Props) {
+  const STEPS = STEPS_FOR[mood]; // spirit board (45): shadows the module list in this component
+  const STEP_COPY = STEP_COPY_FOR[mood]; // spirit board (45): labels in the same order as STEPS
   const auto = AUTO_STYLES[mood];
   const slotList: Slot[] = mood === "wish" ? ["greeting"] : ["greeting", "scare"];
   const copy = COPY[mood];
@@ -98,6 +107,8 @@ export function Creator({ mood, initialOccasion }: Props) {
   const [edited, setEdited] = useState({ opening: false, final: false });
   const [senderName, setSenderName] = useState("");
   const [anonymous, setAnonymous] = useState(false);
+  const [spiritWord, setSpiritWord] = useState(""); // spirit board (45)
+  const [spiritClue, setSpiritClue] = useState(""); // spirit board (45)
   const [slots, setSlots] = useState<Record<Slot, SlotState>>({ greeting: emptySlot(), scare: emptySlot() });
   const [styleMode, setStyleMode] = useState<"auto" | "custom">("auto");
   const [overlayStyle, setOverlayStyle] = useState<TextStyle>(auto.overlay);
@@ -290,11 +301,10 @@ export function Creator({ mood, initialOccasion }: Props) {
       greeting,
       scare,
       scareGainDb: scare ? scareGainDb(greeting, scare) : 0,
-      // Wave B replaces this with the Sender's secret word and clue fields (45).
-      spirit: mood === "dread" ? spiritDefaults(anonymous ? "" : senderName, "", "") : null,
+      spirit: mood === "dread" ? spiritDefaults(anonymous ? "" : senderName, spiritWord, spiritClue) : null, // spirit board (45): the Sender's word and clue, or the defaults
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [occasion, recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots]);
+  }, [occasion, recipientName, openingText, finalMessage, anonymous, senderName, effectiveOverlay.font, effectiveOverlay.size, effectiveOverlay.color, effectiveOverlay.x, effectiveOverlay.y, effectiveFinal.font, effectiveFinal.size, effectiveFinal.color, effectiveFinal.x, effectiveFinal.y, slots, spiritWord, spiritClue]); // spirit board (45): + spiritWord, spiritClue
 
   const goTo = (id: StepId) => {
     stepMoved.current = true;
@@ -321,6 +331,7 @@ export function Creator({ mood, initialOccasion }: Props) {
     if (!finalMessage.trim()) e.finalMessage = say("Enter the final message."); // haunted creator (43)
     if (!slotReady("greeting")) e.greeting = say("The greeting clip is not ready yet."); // haunted creator (43)
     if (mood === "dread" && !slotReady("scare")) e.scare = say("The jumpscare clip is not ready yet."); // haunted creator (43)
+    if (mood === "dread") for (const [k, m] of Object.entries(spiritFieldErrors(spiritWord, spiritClue))) e[k as FieldName] = say(m); // spirit board (45)
     return e;
   };
 
@@ -356,6 +367,7 @@ export function Creator({ mood, initialOccasion }: Props) {
           anonymous,
           greeting: slotBody("greeting"),
           ...(mood === "dread" ? { scare: slotBody("scare") } : {}),
+          ...(mood === "dread" ? { spiritWord, spiritClue } : {}), // spirit board (45)
           overlayStyle: effectiveOverlay,
           finalStyle: effectiveFinal,
         }),
@@ -387,6 +399,8 @@ export function Creator({ mood, initialOccasion }: Props) {
     setEdited({ opening: false, final: false });
     setSenderName("");
     setAnonymous(false);
+    setSpiritWord(""); // spirit board (45)
+    setSpiritClue(""); // spirit board (45)
     setErrors({});
     setFormError(null);
     setStep("who");
@@ -403,7 +417,7 @@ export function Creator({ mood, initialOccasion }: Props) {
   const current = steps[index];
   const stepOk = (id: StepId): boolean => {
     if (id === "who") return !!recipientName.trim();
-    if (id === "words") return !!openingText.trim() && !!finalMessage.trim();
+    if (id === "words") return !!openingText.trim() && !!finalMessage.trim() && (mood !== "dread" || !Object.keys(spiritFieldErrors(spiritWord, spiritClue)).length); // spirit board (45)
     if (id === "clips") return ready;
     return true;
   };
@@ -589,6 +603,17 @@ export function Creator({ mood, initialOccasion }: Props) {
                 </span>
                 {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
               </div>
+              {/* spirit board (45): the secret word and clue, Dread only */}
+              {mood === "dread" && (
+                <SpiritFields
+                  word={spiritWord}
+                  clue={spiritClue}
+                  senderName={anonymous ? "" : senderName}
+                  onWord={(v) => (setSpiritWord(v), setErrors((x) => ({ ...x, spiritWord: undefined })))}
+                  onClue={(v) => (setSpiritClue(v), setErrors((x) => ({ ...x, spiritClue: undefined })))}
+                  errors={{ spiritWord: errors.spiritWord, spiritClue: errors.spiritClue }}
+                />
+              )}
               {(edited.opening || edited.final) && (
                 <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
                   Use the suggested text again
@@ -687,6 +712,7 @@ export function Creator({ mood, initialOccasion }: Props) {
                     <dd>{clipName(slot)}</dd>
                   </div>
                 ))}
+                {playable.spirit && <div><dt>Secret word</dt><dd data-testid="summary-spirit-word">{playable.spirit.word}</dd></div> /* spirit board (45) */}
               </dl>
               {durationMeter}
               <p className="help">Previews are private and never send anything. They use the same player, timing, and sound rules as the real card.</p>
@@ -694,11 +720,11 @@ export function Creator({ mood, initialOccasion }: Props) {
               <div className="cta-row" style={{ marginTop: 8 }}>
                 {mood === "dread" && (
                   <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("jumpscare")} data-testid="preview-jumpscare">
-                    Preview jumpscare
+                    {"Preview the wrong answer" /* spirit board (45): opens the Player at the scare */}
                   </button>
                 )}
                 <button type="button" className="btn btn-ghost" disabled={!ready} onClick={() => setPreview("full")} data-testid="preview-full">
-                  Full preview
+                  {mood === "dread" ? "Preview the right answer" : "Full preview" /* spirit board (45) */}
                 </button>
               </div>
               <hr className="cr-rule" />

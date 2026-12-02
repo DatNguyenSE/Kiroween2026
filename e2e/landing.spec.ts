@@ -84,9 +84,19 @@ test("reduced motion: no sway, a plain crossfade (30.9)", async ({ browser }) =>
   await ready(page);
   const sway = await page.locator(".lp-sway").evaluate((el) => getComputedStyle(el).animationName);
   expect(sway).toBe("none");
+  // Record every phase from inside the page: on a busy run the short fade can end before the next poll.
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="landing"]')!;
+    const w = window as unknown as { __phases: string[] };
+    w.__phases = [el.getAttribute("data-phase") ?? ""];
+    new MutationObserver(() => w.__phases.push(el.getAttribute("data-phase") ?? "")).observe(el, { attributes: true, attributeFilter: ["data-phase"] });
+  });
   await page.getByTestId("spider").click();
-  await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "fade");
-  await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "dread", { timeout: 4_000 });
+  await expect(page.getByTestId("landing")).toHaveAttribute("data-phase", "dread", { timeout: 8_000 });
+  const phases = await page.evaluate(() => (window as unknown as { __phases: string[] }).__phases);
+  // A plain crossfade: through "fade", never the animated "unmask" wash.
+  expect(phases).toContain("fade");
+  expect(phases).not.toContain("unmask");
   expect(new URL(page.url()).pathname).toBe("/");
   await ctx.close();
 });

@@ -1051,3 +1051,193 @@ input[type="range"] {
   opacity: 0.92;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
+
+/* ---------- Spirit flow (Dread, Requirements 45 to 48): refuse, the seance table, the opened letter ---------- */
+/* refuse: the Open Letter tap is answered by a shudder; the seal holds and the light gutters once. */
+.envelope.env-refuse {
+  animation: env-refuse 0.8s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.env-refuse .wax-seal {
+  animation: seal-hold 0.8s ease-in-out both;
+}
+.letter-wrap.is-refusing {
+  animation: refuse-gutter 0.9s ease-in-out both;
+}
+.refuse-hint {
+  font-style: italic;
+  color: #e7c79a;
+}
+@keyframes env-refuse {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translate(-6px, 1px) rotate(-1.4deg);
+  }
+  22% {
+    transform: translate(7px, -1px) rotate(1.6deg);
+  }
+  34% {
+    transform: translate(-5px, 0) rotate(-1deg);
+  }
+  48% {
+    transform: translate(4px, 1px) rotate(0.8deg);
+  }
+  62% {
+    transform: translate(-2px, 0) rotate(-0.4deg);
+  }
+  76% {
+    transform: translate(1px, 0);
+  }
+}
+@keyframes seal-hold {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  30% {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+  55% {
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+/* One slow dip of the light, like a candle guttering. Not a flash: a single 0.9 s fade. */
+@keyframes refuse-gutter {
+  0%,
+  100% {
+    filter: none;
+  }
+  45% {
+    filter: brightness(0.55);
+  }
+}
+
+/* The seance table: fills the space the board needs (taller than 9:16 on phones), never wider than the page. */
+.seance {
+  position: relative;
+  width: min(100%, 1040px);
+  /* Leaves room for the page header and the Mute and Skip row under it. */
+  height: clamp(500px, calc(100svh - 210px), 900px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 3, 0.9) 100%),
+    url("/photo/spirit/table.webp") center / cover no-repeat,
+    #04050b;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.seance-env-row {
+  flex: none;
+  height: clamp(58px, 11svh, 112px);
+  display: grid;
+  place-items: center;
+  padding-top: 10px;
+  position: relative;
+  z-index: 2;
+}
+.seance .seance-envelope {
+  width: auto;
+  height: 100%;
+  margin: 0;
+  animation: none;
+  box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.85);
+}
+.seance .seance-envelope .wax-seal {
+  width: 30%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.seance-board {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  animation: board-slide 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.seance-board > .spirit {
+  background: transparent;
+}
+@keyframes board-slide {
+  from {
+    opacity: 0;
+    transform: translateY(14%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* A wrong letter: the table goes dark and still before the hand. */
+.seance-dim .seance-board,
+.seance-dim .seance-env-row {
+  filter: brightness(0.22) saturate(0.6);
+  transition: filter 0.6s ease-out;
+}
+
+/* The word was right: the seal cracks and the letter rises out of the envelope. */
+.seance-opened {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 6%;
+}
+.seance-letter-rise {
+  height: 64%;
+  aspect-ratio: 3 / 4;
+  max-width: 88%;
+  margin-bottom: -16%;
+  position: relative;
+  z-index: 1;
+  animation: letter-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+}
+.seance-letter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 248, 230, 0.6), rgba(0, 0, 0, 0) 70%),
+    linear-gradient(180deg, #f1e2bf, #dcc596);
+  box-shadow:
+    inset 0 0 40px rgba(90, 50, 20, 0.35),
+    0 18px 40px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.seance-letter .stage-text {
+  text-shadow: none;
+}
+.seance-opened .seance-envelope {
+  width: min(82%, 420px);
+  height: auto;
+  position: relative;
+  z-index: 2;
+}
+.seance-opened .seance-envelope .wax-seal {
+  width: 22%;
+}
+@keyframes letter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(45%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .envelope.env-refuse,
+  .env-refuse .wax-seal {
+    animation: none;
+  }
+  .seance-board,
+  .seance-letter-rise {
+    animation: fade-in 0.3s ease both;
+  }
+}

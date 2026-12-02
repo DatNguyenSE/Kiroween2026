@@ -55,9 +55,29 @@ test("the Ghost_Text follows the opening text in the Dread Creator (42.5)", asyn
   await expect(line).not.toContainText(ghostTwin(first, "christmas", "Sam"));
 });
 
+test("the Dread words step asks for the secret word and clue, and the Dread Creator has no clips step (45)", async ({ page }) => {
+  await fillBasics(page, { recipient: "Sam", occasion: "christmas", sender: "Alex", mood: "dread" });
+  await expect(page.getByTestId("creator")).toHaveAttribute("data-step", "words");
+  await expect(page.getByTestId("spirit-word")).toBeVisible();
+  await expect(page.getByTestId("spirit-clue-input")).toBeVisible();
+  await page.getByTestId("spirit-word").fill("Noël");
+  await page.getByTestId("spirit-clue-input").fill("What we sing in December.");
+  // Next from the words step skips the clips and lands on the style step.
+  await page.getByTestId("step-next").click();
+  await expect(page.getByTestId("creator")).toHaveAttribute("data-step", "style");
+  await expect(page.getByTestId("slot-greeting")).toHaveCount(0);
+  await expect(page.getByTestId("slot-scare")).toHaveCount(0);
+  await goToStep(page, "seal");
+  await expect(page.getByTestId("preview-jumpscare")).toBeVisible();
+  await expect(page.getByTestId("preview-full")).toBeVisible();
+});
+
 test("Wish keeps a plain publish button and shows no Ghost_Text (43.12)", async ({ page }) => {
   await fillBasics(page, { recipient: "Sam", mood: "wish" });
   await expect(page.getByTestId("ghost-twin")).toHaveCount(0);
+  // Wish cards have no spirit board (45).
+  await expect(page.getByTestId("spirit-word")).toHaveCount(0);
+  await expect(page.getByTestId("spirit-clue-input")).toHaveCount(0);
   await goToStep(page, "seal");
   await expect(page.getByTestId("hold-to-seal")).toHaveCount(0);
   const button = page.getByTestId("publish");

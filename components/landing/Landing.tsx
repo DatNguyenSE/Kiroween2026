@@ -114,6 +114,16 @@ export function Landing({ demo }: { demo: boolean }) {
       raf.current = requestAnimationFrame(step);
     };
     raf.current = requestAnimationFrame(step);
+    // rAF can stall (throttled or background tabs, busy WebKit): never leave the page stuck mid-pull.
+    window.setTimeout(() => {
+      if (phaseRef.current !== "pull" || drag.current.active) return;
+      if (raf.current) cancelAnimationFrame(raf.current);
+      raf.current = null;
+      apply(0, 0);
+      drag.current.dy = 0;
+      drag.current.angle = 0;
+      go("idle");
+    }, 1800);
   }, [apply]);
 
   /** Where the wash starts: the spider's landing point. */

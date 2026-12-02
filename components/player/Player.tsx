@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { dbToLinear } from "@/lib/audio-rules";
 import { ghostTwin } from "@/lib/cards/ghost";
-import { LIMITS } from "@/lib/config";
-import type { PlayableCard } from "@/lib/cards/types";
+import { LIMITS, SPIRIT } from "@/lib/config";
+import type { PlayableCard, TextStyle } from "@/lib/cards/types";
 import { ritualFor } from "@/lib/rituals";
-import { Drips } from "../decor";
+import { Drips, WaxSeal } from "../decor";
 import { AnimatedCard, GHOST_RED_VIDEO } from "./AnimatedCard";
-import { createSfx, type Sfx } from "./sfx";
+import { HandScare, preloadHand } from "./hand/HandScare";
+import { createSfx, isSfxName, type Sfx, type SfxLoop } from "./sfx";
 import { FinalCard } from "./FinalCard";
 import { playerReducer, playerStateFor, type Scene } from "./player-machine";
 import { Ritual, type RitualStep } from "./rituals";
-import { SealedLetter } from "./SealedLetter";
+import { ImpactOverlay } from "./scare/ImpactOverlay";
+import { ENVELOPE_ART, SealedLetter } from "./SealedLetter";
+import { SpiritBoard, type SpiritResult } from "./spirit/SpiritBoard";
 import { StageText } from "./StageText";
 import { useFrame, usePrefersReducedMotion } from "./useFrame";
 import "./animated-card.css";
@@ -31,6 +34,45 @@ interface Props {
 }
 
 const START_TIMEOUT_MS = 12_000;
+/** Spirit flow: how long the envelope shudders and refuses before the board slides in. */
+export const REFUSE_MS = 900;
+/** Spirit flow: the seal cracking and the letter rising, before SPIRIT.tooEasyHoldMs of reading. */
+export const OPEN_RISE_MS = 700;
+/** The Hand_Scare runs faster after a Try again. */
+const RETRY_SPEED = 1.4;
+
+/** The small sealed envelope on the seance table, or the opened one with the broken seal. */
+function TableEnvelope({ theme, open }: { theme: PlayableCard["theme"]; open: boolean }) {
+  const art = ENVELOPE_ART.has(theme);
+  return (
+    <div className={`envelope env-${theme}${art ? " env-art" : ""} seance-envelope${open ? " is-open" : ""}`} aria-hidden="true" data-testid="seance-envelope">
+      {!art && <div className="env-pattern" />}
+      {!art && <div className="flap" />}
+      <WaxSeal className="wax-seal" broken={open} />
+    </div>
+  );
+}
+
+const isLightColor = (hex: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+  return lum > 0.6;
+};
+
+/** The letter that rises out of the envelope when the word was right, in the Sender's overlay style. */
+function OpenedLetter({ text, style }: { text: string; style: TextStyle }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const frame = useFrame(ref, 3 / 4);
+  // The letter is parchment: a light overlay color (meant for a dark video) becomes dark ink.
+  const ink = useMemo(() => (isLightColor(style.color) ? { ...style, color: "#3b0d0c" } : style), [style]);
+  return (
+    <div ref={ref} className="seance-letter" data-testid="opened-letter">
+      <StageText text={text} style={ink} frame={frame} testId="opened-text" />
+    </div>
+  );
+}
 
 /**
  * The one player used by the creator preview, the recipient view and the
@@ -42,7 +84,14 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const scareClip = card.scare;
   const isCard = card.kind === "card" && card.cardTheme !== null;
   // Every occasion has a Ritual between the greeting and the ending (Requirement 41).
-  const [state, dispatch] = useReducer(playerReducer, undefined, () => playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme)));
+  // Dread cards with a spirit challenge run the spirit board flow (45 to 48). Their template clips and the
+  // Dread ritual stay in the data but are no longer played: the Dread branches of the video, ritual and
+  // animated-card code below are unreachable for them and kept only for older cards and Wish.
+  const spirit = card.mood === "dread" ? card.spirit : null;
+  const spiritFlow = spirit !== null;
+  const [state, dispatch] = useReducer(playerReducer, undefined, () =>
+    playerStateFor(scareClip !== null, isCard ? "card" : "video", ritualFor(card.theme), { spirit: spiritFlow }),
+  );
   const reduced = usePrefersReducedMotion();
   // The ritual's step, reported by the ritual itself. Only `dud` and `again` (the Dread fake-out) change the stage.
   const [ritualStep, setRitualStep] = useState<RitualStep>("wait");
@@ -146,6 +195,17 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     const fx = getSfx();
     fx.unlock();
     fx.setMuted(false);
+    if (spiritFlow) {
+      // The Open Letter tap unlocks sound; the envelope refuses with a knock from inside.
+      if (startAt === "jumpscare") {
+        void preloadHand();
+        dispatch({ type: "OPEN_AT_SCARE" });
+        return;
+      }
+      fx.play("knock");
+      dispatch({ type: "OPEN" });
+      return;
+    }
     fx.play("open");
     if (isCard) {
       dispatch({ type: startAt === "jumpscare" ? "OPEN_AT_SCARE" : "OPEN" });
@@ -258,6 +318,91 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     dispatch({ type: next ? "SOUND_ON" : "MUTE" });
   };
 
+  // ---------- Spirit flow (Dread, Requirements 45 to 48) ----------
+  const seanceRef = useRef<HTMLDivElement>(null);
+  const loops = useRef(new Set<SfxLoop>());
+  /** Set by a wrong letter, so the hand waits SPIRIT.silenceBeforeScareMs; the preview and tooEasy do not. */
+  const silenceFirst = useRef(false);
+  const handKey = `${state.run}-${state.attempts}-${state.scareKind}`;
+  // The key of the Hand_Scare allowed to mount; it differs from handKey during the silence.
+  const [handOn, setHandOn] = useState<string | null>(null);
+  const stopLoops = useCallback((fadeMs = 120) => {
+    for (const l of loops.current) l.stop(fadeMs);
+    loops.current.clear();
+  }, []);
+  const spiritSfx = useCallback((n: string) => {
+    if (isSfxName(n)) sfx.current?.play(n);
+  }, []);
+  // Stable, so the board does not restart its loops on every render.
+  const spiritLoop = useCallback((n: string) => {
+    if (!isSfxName(n)) return null;
+    const l = (sfx.current ??= createSfx()).loop(n, 0);
+    loops.current.add(l);
+    return l;
+  }, []);
+  const onSpirit = (r: SpiritResult) => {
+    if (r === "wrong") {
+      // Runs inside the recipient's click or key: silence now, the hand after the pause.
+      stopLoops();
+      sfx.current?.unlock();
+      silenceFirst.current = true;
+      dispatch({ type: "SPIRIT_WRONG" });
+    } else {
+      stopLoops(400);
+      silenceFirst.current = false;
+      dispatch({ type: "SPIRIT_RIGHT" });
+    }
+  };
+  const onHandImpact = () => {
+    sfx.current?.play("scream");
+    dispatch({ type: "HAND_IMPACT" });
+  };
+
+  // refuse: the seal holds, then the board slides onto the table.
+  useEffect(() => {
+    if (scene !== "refuse") return;
+    const id = window.setTimeout(() => dispatch({ type: "REFUSED_DONE" }), REFUSE_MS);
+    return () => window.clearTimeout(id);
+  }, [scene]);
+
+  // board: warm up the hand while the recipient spells. Put focus on the board when nothing holds it (the
+  // board itself focuses its hidden input on devices with a fine pointer).
+  useEffect(() => {
+    if (scene !== "board") return;
+    void preloadHand();
+    const raf = requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body && a.isConnected && !(a as HTMLInputElement).disabled) return;
+      const root = seanceRef.current;
+      const fine = window.matchMedia("(pointer: fine)").matches;
+      const target = root?.querySelector<HTMLElement>(fine ? '[data-testid="spirit-type"]' : ".spirit-letter");
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [scene, state.attempts]);
+
+  // opened: the seal cracks and the letter rises, then the hand anyway.
+  useEffect(() => {
+    if (scene !== "opened") return;
+    sfx.current?.play("open");
+    const id = window.setTimeout(() => dispatch({ type: "OPENED_DONE" }), (reduced ? 300 : OPEN_RISE_MS) + SPIRIT.tooEasyHoldMs);
+    return () => window.clearTimeout(id);
+  }, [scene, reduced]);
+
+  // hand: after a wrong letter, a held breath of silence, then the Hand_Scare.
+  useEffect(() => {
+    if (scene !== "hand") return;
+    // A wrong letter sets silenceFirst; the preview and the tooEasy path leave it false.
+    const wait = silenceFirst.current && state.scareKind === "wrong" ? SPIRIT.silenceBeforeScareMs : 0;
+    const id = window.setTimeout(() => setHandOn(handKey), wait);
+    return () => window.clearTimeout(id);
+  }, [scene, handKey, state.scareKind]);
+
+  // Leaving the flow (Skip, Read) never leaves a loop running.
+  useEffect(() => {
+    if (scene === "final" || scene === "sealed") stopLoops(250);
+  }, [scene, stopLoops]);
+
   const onMeta = (v: HTMLVideoElement) => {
     if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight);
   };
@@ -293,13 +438,98 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       </Link>
     );
 
+  // The spirit flow's stage: a dark table with the small sealed envelope and the board, or the opened letter.
+  const seanceScene = scene === "board" || scene === "opened" || scene === "hand" || scene === "aftermath";
+  // The board stays (dimmed, silent) under the wrong-answer scare; the opened letter under the tooEasy one.
+  const showBoard = scene === "board" || ((scene === "hand" || scene === "aftermath") && state.scareKind === "wrong" && !(startAt === "jumpscare" && state.attempts === 0));
+  const showOpened = scene === "opened" || ((scene === "hand" || scene === "aftermath") && state.scareKind === "tooEasy");
+  const handMounted = state.scareKind !== null && ((scene === "hand" && handOn === handKey) || scene === "aftermath");
+  const seance = spiritFlow ? (
+    <>
+      {seanceScene && (
+        <div
+          ref={seanceRef}
+          className={`seance${scene === "hand" || scene === "aftermath" ? " seance-dim" : ""}${reduced ? " seance-reduced" : ""}`}
+          data-testid="seance"
+          data-scene={scene}
+        >
+          {showBoard && (
+            <>
+              <div className="seance-env-row">
+                <TableEnvelope theme={card.theme} open={false} />
+              </div>
+              <div className="seance-board">
+                <SpiritBoard
+                  key={`board-${state.run}-${state.attempts}`}
+                  word={spirit.word}
+                  clue={spirit.clue}
+                  reduced={reduced}
+                  sfx={spiritSfx}
+                  sfxLoop={spiritLoop}
+                  onResult={onSpirit}
+                />
+              </div>
+            </>
+          )}
+          {showOpened && (
+            <div className="seance-opened">
+              <div className="seance-letter-rise">
+                <OpenedLetter text={card.openingText} style={card.overlayStyle} />
+              </div>
+              <TableEnvelope theme={card.theme} open />
+            </div>
+          )}
+        </div>
+      )}
+      {(scene === "board" || scene === "opened") && (
+        <div className="player-controls">
+          <button type="button" className="btn btn-ghost" onClick={toggleSound} aria-pressed={state.soundOn} data-testid="sound-toggle">
+            {state.soundOn ? "Mute" : "Sound On"}
+          </button>
+          <button ref={skipRef} type="button" className="btn btn-ghost" onClick={() => dispatch({ type: "SKIP" })} data-testid="skip">
+            Skip to Message
+          </button>
+        </div>
+      )}
+      {handMounted && state.scareKind && (
+        <HandScare
+          key={`hand-${handKey}`}
+          kind={state.scareKind}
+          speed={state.attempts === 0 ? 1 : RETRY_SPEED}
+          reduced={reduced}
+          sfx={spiritSfx}
+          onImpact={onHandImpact}
+        />
+      )}
+      {scene === "aftermath" && state.scareKind && (
+        <ImpactOverlay
+          key={`impact-${handKey}`}
+          kind={state.scareKind}
+          recipientName={card.recipientName}
+          ghostText={ghost ?? ""}
+          reduced={reduced}
+          onTryAgain={() => dispatch({ type: "RETRY" })}
+          onRead={() => dispatch({ type: "READ" })}
+        />
+      )}
+    </>
+  ) : null;
+
   return (
     <div className="player" data-scene={scene} data-mood={card.mood} data-testid="player">
       {banner}
-      {scene === "sealed" && (
-        <SealedLetter recipientName={card.recipientName} senderName={card.senderName} theme={card.theme} onOpen={open} openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"} />
+      {(scene === "sealed" || (spiritFlow && scene === "refuse")) && (
+        <SealedLetter
+          recipientName={card.recipientName}
+          senderName={card.senderName}
+          theme={card.theme}
+          onOpen={open}
+          openLabel={startAt === "jumpscare" ? "Play the jumpscare" : "Open Letter"}
+          refusing={scene === "refuse"}
+        />
       )}
 
+      {spiritFlow ? seance : (
       <div
         style={playing ? undefined : { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0, pointerEvents: "none" }}
         aria-hidden={!playing}
@@ -413,6 +643,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           </p>
         )}
       </div>
+      )}
 
       {scene === "error" && (
         <div className="error-panel" role="alert" data-testid="player-error">

@@ -243,3 +243,109 @@ describe("rituals between the greeting and the ending (Req 41)", () => {
     expect(run(["SOUND_ON"], r)).toMatchObject({ scene: "ritual", soundOn: true });
   });
 });
+
+describe("Dread spirit board flow (Req 45 to 48)", () => {
+  // A Dread card with a spirit challenge. The template kind and ritual stay in the data but are not played.
+  const spirit = playerStateFor(true, "card", "unwrap", { spirit: true });
+  const spiritVideo = playerStateFor(true, "video", "popper", { spirit: true });
+
+  it("defaults: no spirit flag on old states, zero attempts, no scare kind", () => {
+    expect(initialPlayerState).toMatchObject({ spirit: false, attempts: 0, scareKind: null });
+    expect(playerStateFor(false, "card", "knock")).toMatchObject({ spirit: false });
+    expect(spirit).toMatchObject({ scene: "sealed", spirit: true, attempts: 0, scareKind: null });
+  });
+
+  it("Open Letter goes to refuse with sound on, for card and video templates alike", () => {
+    expect(run(["OPEN"], spirit)).toMatchObject({ scene: "refuse", soundOn: true, run: 1 });
+    expect(run(["OPEN"], spiritVideo)).toMatchObject({ scene: "refuse", soundOn: true });
+  });
+
+  it("refuse -> board on REFUSED_DONE, and nothing else moves refuse", () => {
+    const r = run(["OPEN"], spirit);
+    expect(run(["GREETING_ENDED", "LETTER_ENDED", "CARD_ENDED", "SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT", "READ", "RETRY"], r).scene).toBe("refuse");
+    expect(run(["REFUSED_DONE"], r).scene).toBe("board");
+  });
+
+  it("a wrong letter: board -> hand (wrong) -> aftermath -> final via READ", () => {
+    let s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong", attempts: 0 });
+    s = run(["HAND_IMPACT"], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "wrong" });
+    expect(run(["READ"], s).scene).toBe("final");
+  });
+
+  it("RETRY after a wrong letter returns to a fresh board and increments attempts", () => {
+    const a = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT"], spirit);
+    const b = run(["RETRY"], a);
+    expect(b).toMatchObject({ scene: "board", attempts: 1, scareKind: null, run: a.run });
+    const c = run(["SPIRIT_WRONG", "HAND_IMPACT", "RETRY"], b);
+    expect(c).toMatchObject({ scene: "board", attempts: 2 });
+  });
+
+  it("the whole word right: board -> opened -> hand (tooEasy) -> aftermath, where only READ works", () => {
+    let s = run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT"], spirit);
+    expect(s).toMatchObject({ scene: "opened", scareKind: "tooEasy" });
+    s = run(["OPENED_DONE"], s);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "tooEasy" });
+    s = run(["HAND_IMPACT"], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "tooEasy" });
+    expect(run(["RETRY"], s)).toEqual(s);
+    expect(run(["READ"], s).scene).toBe("final");
+  });
+
+  it("a right word after a retry keeps the attempt count", () => {
+    const s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT", "RETRY", "SPIRIT_RIGHT", "OPENED_DONE"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "tooEasy", attempts: 1 });
+  });
+
+  it("Skip goes from board and opened to the final card", () => {
+    expect(run(["OPEN", "REFUSED_DONE", "SKIP"], spirit).scene).toBe("final");
+    expect(run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT", "SKIP"], spirit).scene).toBe("final");
+  });
+
+  it("Skip is ignored during hand and aftermath", () => {
+    const hand = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG"], spirit);
+    expect(run(["SKIP"], hand)).toEqual(hand);
+    const after = run(["HAND_IMPACT"], hand);
+    expect(run(["SKIP"], after)).toEqual(after);
+    const tooEasy = run(["OPEN", "REFUSED_DONE", "SPIRIT_RIGHT", "OPENED_DONE"], spirit);
+    expect(run(["SKIP"], tooEasy)).toEqual(tooEasy);
+  });
+
+  it("events out of order are ignored", () => {
+    const board = run(["OPEN", "REFUSED_DONE"], spirit);
+    expect(run(["OPENED_DONE", "HAND_IMPACT", "READ", "RETRY", "REFUSED_DONE"], board)).toEqual(board);
+    const opened = run(["SPIRIT_RIGHT"], board);
+    expect(run(["SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT", "READ"], opened)).toEqual(opened);
+    const hand = run(["SPIRIT_WRONG"], board);
+    expect(run(["SPIRIT_WRONG", "SPIRIT_RIGHT", "OPENED_DONE", "READ", "RETRY"], hand)).toEqual(hand);
+    // The spirit events do nothing on a card without the spirit flag.
+    const wish = run(["OPEN"], playerStateFor(false, "card", "knock"));
+    expect(run(["REFUSED_DONE", "SPIRIT_WRONG", "SPIRIT_RIGHT", "HAND_IMPACT"], wish)).toEqual(wish);
+  });
+
+  it("the spirit scenes ignore media and template events", () => {
+    const board = run(["OPEN", "REFUSED_DONE"], spirit);
+    expect(run(["MEDIA_ERROR", "PLAY_BLOCKED", "GREETING_ENDED", "SCARE_ENDED", "CARD_ENDED", "LETTER_ENDED", "RITUAL_DONE", "TRANSITION_START"], board)).toEqual(board);
+    for (const sc of ["refuse", "board", "opened", "hand", "aftermath"] as const) expect(scenePlaysMedia(sc)).toBeNull();
+  });
+
+  it("the jumpscare preview goes straight to the hand, kind wrong, then the overlay and the final card", () => {
+    const s = run(["OPEN_AT_SCARE"], spirit);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong", attempts: 0, soundOn: true, run: 1 });
+    expect(run(["HAND_IMPACT", "READ"], s).scene).toBe("final");
+    expect(run(["OPEN_AT_SCARE"], spiritVideo).scene).toBe("hand");
+  });
+
+  it("mute and sound on work in the board and keep the scene", () => {
+    const m = run(["OPEN", "REFUSED_DONE", "MUTE"], spirit);
+    expect(m).toMatchObject({ scene: "board", soundOn: false });
+    expect(run(["SOUND_ON"], m)).toMatchObject({ scene: "board", soundOn: true });
+  });
+
+  it("reset keeps the spirit flag and clears attempts and the scare kind", () => {
+    const s = run(["OPEN", "REFUSED_DONE", "SPIRIT_WRONG", "HAND_IMPACT", "RETRY", "SPIRIT_WRONG", "RESET"], spirit);
+    expect(s).toMatchObject({ scene: "sealed", spirit: true, attempts: 0, scareKind: null, run: 1 });
+    expect(run(["OPEN"], s)).toMatchObject({ scene: "refuse", run: 2, attempts: 0 });
+  });
+});
