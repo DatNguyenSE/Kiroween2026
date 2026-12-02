@@ -1,0 +1,362 @@
+/* KeyModal: a carved wooden plaque with a brass keyhole plate, candlelit from below. */
+
+.key-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(255, 140, 60, 0.12), transparent 60%),
+    rgba(4, 3, 2, 0.62);
+  -webkit-backdrop-filter: blur(3px) saturate(0.85);
+  backdrop-filter: blur(3px) saturate(0.85);
+  animation: key-fade 420ms ease-out both;
+}
+
+.key-plaque {
+  position: relative;
+  isolation: isolate;
+  width: min(440px, 100%);
+  padding: 22px 22px 26px;
+  border-radius: 18px 18px 22px 22px;
+  color: #f1dcb4;
+  text-align: center;
+  font-family: var(--font-letter);
+  /* Carved edge: an outer bevel, a dark groove, an inner bevel. */
+  box-shadow:
+    0 30px 60px rgba(0, 0, 0, 0.75),
+    0 10px 18px rgba(0, 0, 0, 0.6),
+    inset 0 2px 0 rgba(255, 214, 160, 0.14),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.7),
+    inset 0 0 0 9px rgba(28, 16, 8, 0.32),
+    inset 0 0 0 10px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 11px rgba(255, 200, 140, 0.08);
+  animation: key-rise 480ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+/* The wood: the table photo graded warm and dark, so it is the same timber as the table. */
+.key-wood {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  /* A crop from the lit middle of the photo, away from its own dark vignette. */
+  background: #1a0f08 url("/photo/spirit/table.webp") 45% 55% / 320% auto;
+  filter: sepia(0.85) saturate(1.5) hue-rotate(-12deg) brightness(0.62) contrast(1.15);
+}
+
+/* Candle glow from below, a cold top falloff, and a soft vignette. */
+.key-candle {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 112%, rgba(255, 168, 72, 0.42), rgba(255, 120, 40, 0.1) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent 35%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55));
+  mix-blend-mode: normal;
+  animation: key-flicker 3.4s ease-in-out infinite;
+}
+
+.key-escutcheon {
+  display: block;
+  width: 84px;
+  height: auto;
+  margin: 2px auto 8px;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55));
+}
+.key-hole-ember {
+  transition: opacity 500ms ease-out;
+  animation: key-ember 2.8s ease-in-out infinite;
+}
+
+.key-title {
+  margin: 0 0 16px;
+  font-family: var(--font-letter);
+  font-weight: 400;
+  font-size: clamp(1.45rem, 5.6vw, 1.85rem);
+  line-height: 1.2;
+  color: #e9c98f;
+  /* Carved into the wood: dark above, a lit lip below from the candle. */
+  text-shadow:
+    0 -1px 0 rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 196, 120, 0.28),
+    0 0 14px rgba(255, 150, 60, 0.18);
+}
+
+.key-form {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.key-slots-wrap {
+  position: relative;
+  width: 100%;
+  min-height: 64px;
+  display: grid;
+  justify-items: center;
+  padding: 6px 0;
+}
+
+.key-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  transition: filter 500ms ease-out, opacity 500ms ease-out;
+}
+
+/* Each slot: a recess chiselled into the wood, lined with dark brass. */
+.key-slot {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 52px;
+  border-radius: 5px 5px 7px 7px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.7), rgba(40, 24, 10, 0.55) 45%, rgba(120, 76, 30, 0.45)),
+    #1a0f06;
+  box-shadow:
+    inset 0 4px 6px rgba(0, 0, 0, 0.9),
+    inset 0 -2px 0 rgba(255, 190, 110, 0.32),
+    0 1px 0 rgba(255, 200, 140, 0.28),
+    0 -1px 0 rgba(0, 0, 0, 0.6);
+  font-family: var(--font-letter);
+  font-size: 1.75rem;
+  line-height: 1;
+  /* Gilded letters, lit from below. */
+  color: #e7b862;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 170, 70, 0.35);
+  transition: box-shadow 300ms ease-out;
+}
+.key-slot.is-active {
+  box-shadow:
+    inset 0 4px 6px rgba(0, 0, 0, 0.9),
+    inset 0 -2px 0 rgba(255, 196, 110, 0.75),
+    0 0 0 2px rgba(255, 196, 110, 0.55),
+    0 0 14px rgba(255, 150, 60, 0.35);
+}
+.key-slot.is-filled {
+  animation: key-press 260ms ease-out;
+}
+
+/* The real input sits over the slots, invisible, so taps anywhere on the row focus it. */
+.key-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  font-size: 16px; /* no iOS zoom */
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  cursor: text;
+}
+.key-input:disabled {
+  cursor: not-allowed;
+}
+/* Focus: the active slot glows (see .is-active); a thin gilt line under the row marks the field. */
+.key-overlay[data-state="unlocked"] .key-slots-wrap:focus-within .key-slots {
+  outline: 2px solid rgba(255, 206, 130, 0.7);
+  outline-offset: 6px;
+  border-radius: 9px;
+}
+
+.key-overlay[data-state="locked"] .key-slots {
+  filter: blur(2.4px) brightness(0.8);
+  opacity: 0.75;
+}
+
+.key-chain {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.key-chain-links {
+  position: absolute;
+  left: -4%;
+  width: 108%;
+  height: 40px;
+  top: calc(50% - 20px);
+  transform: rotate(-4deg);
+  filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.8));
+}
+.key-chain-lock {
+  position: relative;
+  width: 40px;
+  height: auto;
+  transform: translateY(8px) rotate(6deg);
+  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.85));
+  animation: key-swing 3.6s ease-in-out infinite;
+  transform-origin: 50% 0;
+}
+
+.key-hint {
+  margin: 0;
+  min-height: 1.5em;
+  font-family: var(--font-letter);
+  font-style: italic;
+  font-size: 1.08rem;
+  color: #d6b98a;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+}
+.key-overlay[data-state="locked"] .key-hint {
+  color: #c98b7a;
+}
+
+.key-actions {
+  margin-top: 4px;
+}
+
+.key-btn {
+  position: relative;
+  min-height: 48px;
+  min-width: 200px;
+  padding: 10px 22px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: transform 160ms ease-out, box-shadow 300ms ease-out, filter 200ms ease-out;
+}
+.key-btn:active {
+  transform: translateY(1px);
+}
+.key-btn:focus-visible {
+  outline: 2px solid #ffcf86;
+  outline-offset: 4px;
+}
+
+/* A sigil burnt into the wood: dark red ember glow, slow breathing pulse. */
+.key-btn-sigil {
+  color: #ffd9c4;
+  border: 1px solid rgba(255, 90, 50, 0.5);
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(150, 20, 10, 0.55), rgba(40, 6, 4, 0.9) 70%),
+    #1a0604;
+  text-shadow: 0 0 8px rgba(255, 80, 40, 0.8), 0 1px 0 #000;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 140, 100, 0.25),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.7),
+    0 0 14px rgba(220, 40, 20, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.6);
+  animation: key-sigil 3.2s ease-in-out infinite;
+}
+.key-btn-sigil:hover {
+  filter: brightness(1.15);
+}
+
+/* Brass push plate. */
+.key-btn-brass {
+  color: #2a1806;
+  border: 1px solid #3a2408;
+  background: linear-gradient(180deg, #e6bd6e, #b0823a 45%, #8a6024 55%, #c69a50);
+  text-shadow: 0 1px 0 rgba(255, 230, 170, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.7),
+    inset 0 -2px 0 rgba(60, 34, 8, 0.6),
+    0 0 18px rgba(255, 170, 70, 0.25),
+    0 5px 10px rgba(0, 0, 0, 0.65);
+}
+.key-btn-brass:hover {
+  filter: brightness(1.08);
+}
+.key-btn-brass[aria-disabled="true"] {
+  filter: saturate(0.45) brightness(0.7);
+  cursor: default;
+}
+
+/* Unlock: the blur lifts and the plate warms. */
+.key-overlay[data-state="unlocked"] .key-slots {
+  animation: key-clear 520ms ease-out both;
+}
+
+@keyframes key-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes key-rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes key-flicker {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.86; }
+  55% { opacity: 0.96; }
+  72% { opacity: 0.82; }
+}
+@keyframes key-ember {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.6); }
+}
+@keyframes key-sigil {
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 140, 100, 0.25), inset 0 -2px 6px rgba(0, 0, 0, 0.7), 0 0 12px rgba(220, 40, 20, 0.3), 0 4px 10px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 140, 100, 0.35), inset 0 -2px 6px rgba(0, 0, 0, 0.7), 0 0 24px rgba(240, 60, 30, 0.55), 0 4px 10px rgba(0, 0, 0, 0.6); }
+}
+@keyframes key-swing {
+  0%, 100% { transform: translateY(8px) rotate(6deg); }
+  50% { transform: translateY(8px) rotate(-3deg); }
+}
+@keyframes key-press {
+  from { transform: translateY(2px); color: #ffe2a6; }
+  to { transform: none; }
+}
+@keyframes key-clear {
+  from { filter: blur(2.4px) brightness(0.8); opacity: 0.75; }
+  to { filter: none; opacity: 1; }
+}
+
+/* Reduced motion: no movement; fades only. */
+.key-reduced,
+.key-reduced * {
+  animation: none !important;
+}
+.key-reduced {
+  animation: key-fade 300ms ease-out both !important;
+}
+.key-reduced .key-slots {
+  transition: opacity 300ms ease-out;
+}
+.key-reduced .key-btn:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .key-overlay,
+  .key-overlay * {
+    animation: none !important;
+  }
+  .key-overlay {
+    animation: key-fade 300ms ease-out both !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .key-plaque {
+    padding: 18px 14px 22px;
+  }
+  .key-slots {
+    gap: 6px;
+  }
+  .key-slot {
+    width: 40px;
+    height: 50px;
+  }
+  .key-btn {
+    min-width: 0;
+    width: 100%;
+  }
+}

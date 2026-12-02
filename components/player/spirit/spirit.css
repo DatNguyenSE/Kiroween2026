@@ -698,3 +698,193 @@
     transform: none;
   }
 }
+
+/* ---------- entry "after-demon": the demon spells its lie, then the recipient enters the word ---------- */
+.spirit[data-phase="demon"] .spirit-planchette,
+.spirit[data-phase="demon"] .spirit-letter {
+  cursor: default;
+}
+/* While possessed, the glass eye sees the board colder and harsher. */
+.spirit[data-phase="demon"] .spirit-lens-view {
+  filter: brightness(1.08) contrast(1.2) saturate(0.55) hue-rotate(-12deg);
+}
+/* The letter under the demon's eye burns from within: a hot core in a halo of old blood. One swell per
+   letter, about one a second (well under 3 flashes per second). */
+.spirit-mark-demon {
+  color: #ffc27a;
+  text-shadow: 0 0 6px rgba(255, 170, 80, 0.95), 0 0 18px rgba(220, 40, 14, 0.85), 0 0 40px rgba(150, 0, 0, 0.7);
+  animation: spirit-demon-glow 0.9s ease-out both;
+}
+@keyframes spirit-demon-glow {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.78;
+  }
+}
+
+/* The strip is not yours while the demon spells: blurred under a small iron lock. */
+.spirit-after-demon .spirit-spelled {
+  transition: filter 0.6s ease-out, opacity 0.6s ease-out;
+}
+.spirit[data-phase="demon"] .spirit-spelled {
+  filter: blur(4px);
+  opacity: 0.45;
+}
+.spirit-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #b9a07a;
+  background: radial-gradient(circle at 40% 35%, #3a2414, #140904 75%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 220, 170, 0.18);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+}
+.spirit-lock[data-on] {
+  opacity: 1;
+}
+.spirit-lock:not([data-on]) {
+  transform: translate(-50%, -50%) scale(0.7);
+}
+
+/* Under the board: the demon's line, the two blood-ink hints, and Clear. */
+.spirit-demon-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.spirit-demon-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.spirit-demon {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: rgba(214, 200, 184, 0.72);
+  text-shadow: 0 0 10px rgba(150, 10, 10, 0.55), 0 1px 1px #000;
+}
+.spirit-demon-label {
+  letter-spacing: 0.01em;
+}
+.spirit-demon-ch {
+  min-width: 0.7em;
+  font-style: normal;
+  font-size: 21px;
+  color: #e7a98e;
+  text-shadow: 0 0 8px rgba(200, 30, 14, 0.8), 0 1px 1px #000;
+  opacity: 0;
+  filter: blur(3px);
+  transition: opacity 0.5s ease-out, filter 0.5s ease-out;
+}
+.spirit-demon-ch[data-on] {
+  opacity: 0.88;
+  filter: none;
+}
+.spirit-clear {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid rgba(230, 200, 160, 0.32);
+  border-radius: 6px;
+  background: linear-gradient(#2a170c, #160b05);
+  color: #eedcbd;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 170, 0.12);
+  transition: opacity 0.3s ease-out;
+}
+.spirit-clear:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.spirit-clear:focus-visible {
+  outline: 2px solid #f4dcb2;
+  outline-offset: 2px;
+}
+.spirit-hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+}
+/* Written with a finger dipped in blood: uneven, slightly crooked, a few drops running down. */
+.spirit-hint {
+  position: relative;
+  margin: 0;
+  padding-bottom: 16px;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.2;
+  color: #d8392b;
+  text-shadow: 0 0 1px rgba(90, 0, 0, 0.9), 0 1px 0 rgba(40, 0, 0, 0.9), 0 0 12px rgba(160, 10, 6, 0.45);
+}
+.spirit-hint-a {
+  transform: rotate(-2.2deg);
+}
+.spirit-hint-b {
+  transform: rotate(1.4deg);
+}
+.spirit-drip {
+  position: absolute;
+  top: 58%;
+  width: 2.5px;
+  height: var(--drip, 12px);
+  border-radius: 1px 1px 3px 3px;
+  background: linear-gradient(#c8281a, #b51d12 30%, #7a0904);
+  box-shadow: 0 0 2px rgba(120, 0, 0, 0.6);
+  transform-origin: top;
+  animation: spirit-drip 3.2s cubic-bezier(0.5, 0, 0.7, 1) both;
+}
+.spirit-drip::after {
+  content: "";
+  position: absolute;
+  left: -1.25px;
+  bottom: -3px;
+  width: 5px;
+  height: 6px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: #8e0d06;
+}
+@keyframes spirit-drip {
+  from {
+    transform: scaleY(0.15);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.spirit-reduced .spirit-drip,
+.spirit-reduced .spirit-mark-demon {
+  animation: none;
+}
+.spirit-reduced .spirit-demon-ch {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spirit .spirit-drip {
+    animation: none;
+  }
+}

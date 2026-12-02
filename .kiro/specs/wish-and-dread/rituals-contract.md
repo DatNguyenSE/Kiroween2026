@@ -390,3 +390,30 @@ Tap "Open the box" -> the lid swings open on its hinges with a real wood creak, 
 | Board | `components/player/spirit/**`, `app/dev/spirit/**` |
 
 Wave 2 (lead): Player integration and machine, spec and docs, e2e, UI review.
+
+
+## Wooden box, wave 2 (lead)
+
+Built in wave 1 (commit `a2fa6a1`):
+- `components/player/box3d/WoodBox.tsx` (`WoodBox`, `preloadWoodBox(theme?)`), `Table.tsx` (`<Table light reduced>{children}</Table>`, `candleSpots(w, h)`). WoodBox must fill the same box as its Table. Testids `wood-box` (`data-stage`, `data-theme`, `data-render`), `box-card`, `open-box` (only at `closed`). Wish `onOpened` after `BOX.wishSurpriseMs`; locked `onOpened` after `BOX.lockedMs`.
+- `components/player/key/KeyModal.tsx` (`state`, `length`, `reduced`, `sfx`, `onSummon`, `onSubmit`); portals to body at z-index 950 (below HandScare 1000); submit only when all N letters are in. Testids `key-modal` (`data-state`), `key-input`, `key-summon`, `key-submit`.
+- `SpiritBoard` props `demonWord`, `entry="after-demon"`, `onEntered(value)`; `data-phase` demon or entry; the demon takes 700 ms + 900 ms per letter + 800 ms; testids `spirit-replay`/`spirit-clear` (dev and entry).
+
+Player flow (Player agent):
+- Every card starts at scene `box`: `<Table light>` with `<WoodBox stage="closed">` (identical in both moods). The "Open the box" tap unlocks sound.
+- Wish: `opening` (light 0.6 -> 1) -> `onOpened` -> `final` (the existing Wish final card with the open box softly behind, as now).
+- Dread:
+  1. `locked` (WoodBox `locked`; over about 2 s the Table light falls 0.6 -> 0.3) -> `onOpened` -> scene `keyLocked`: KeyModal `locked` over the table.
+  2. `key-summon` -> scene `board`: the table SpiritBoard (`variant="table"`, `entry="after-demon"`, `demonWord` = word, the clue) on the same Table (the WoodBox stays at the back or moves aside, dimmed). No Skip anywhere in Dread; Mute stays.
+  3. `onEntered(value)`: value === word -> scene `keyOpen` (KeyModal `unlocked`); otherwise -> wrong.
+  4. KeyModal submit: value === word -> scene `lettered` (WoodBox `lettered`, `SPIRIT.tooEasyHoldMs`) -> HandScare `tooEasy` -> ImpactOverlay with ONLY "Read the letter" -> `final`. Otherwise -> wrong.
+  5. Wrong (board or modal): light 0.03, silence `SPIRIT.silenceBeforeScareMs`, WoodBox `burst`, HandScare `wrong` -> ImpactOverlay with ONLY "Try again" (ImpactOverlay gets a prop that hides "Read the letter"; ImpactOverlay already hides retry for `tooEasy`) -> scene `board` again (fresh board, the demon spells again), the next hand faster.
+- Remove the old paper GiftBox and the lid board from the flow (keep the files compiling but unreachable).
+- Creator previews: "Preview the wrong answer" jumps to the hand as now; "Preview the right answer" plays the full flow.
+
+Ownership (wave 2):
+| Agent | Owns |
+|---|---|
+| Player | `components/player/Player.tsx`, `player-machine.ts`, `tests/player-machine.test.ts`, `components/player/scare/ImpactOverlay.tsx` (the hide-read prop only), `app/globals.css` (player rules), `components/player/box3d/box3d.css` (layout only) |
+| E2E | `e2e/**` |
+| Spec | `.kiro/specs/wish-and-dread/requirements.md`, `design.md`, `tasks.md`, `.kiro/steering/product.md`, `docs/HANDOFF.md` (START HERE only) |

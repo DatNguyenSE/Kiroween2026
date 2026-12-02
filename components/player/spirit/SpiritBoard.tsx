@@ -32,6 +32,18 @@
  * fills), "candleout" (a wrong letter). When `sfxLoop(name)` is given, "whisper" and "heartbeat" run as
  * loops instead and receive `setLevel(0..1)` as the word fills; the one-shots above still play.
  *
+ * entry="after-demon" (wooden box sprint, "the lying demon"): the board does not judge letters. Phase
+ * `demon` first (root data-phase="demon"): the planchette is possessed and spells `demonWord` REVERSED by
+ * itself (DEMON_STEP_MS per letter: an eased glide with a slight overshoot and a tremble, a knock and a
+ * whisper on arrival, the letter under the eye glows, the candles lean toward it). The demon's letters
+ * stay in a faint line ("The spirit spells: D O P") as the lie, and two blood-ink hints read "Don't trust
+ * the demon." and "The opposite of a lie is the truth.". The recipient cannot move the planchette or enter
+ * letters, and the strip is blurred under a small lock. Then phase `entry`: the strip unblurs, the
+ * planchette returns to the start, and the recipient enters exactly N letters (N = word length; tap, drag
+ * and rest, or type; Backspace and "Clear" fix letters). Wrong letters are accepted. After the N-th letter
+ * onEntered(value) fires once (inside the tap or key handler). The drift is off during the demon and gentle
+ * during entry (it pulls toward the demon's letter for that position). onResult is never called.
+ *
  * Reduced motion: no drift, no spring or glide (the planchette jumps), opacity-only feedback.
  * Flashing: the candle flare is one soft swell per selection, at most one every 400 ms (under 3 per second).
  */
@@ -73,9 +85,32 @@ export interface SpiritBoardProps {
   onMiss?: (misses: number) => void;
   /** "table": the board on a candlelit table (default). "lid": only the board, burned into a gift box lid; fills its parent. */
   variant?: "table" | "lid";
+  /** The word the demon spells REVERSED in the `after-demon` entry (defaults to `word`). */
+  demonWord?: string;
+  /** "free" (default): spell and be judged letter by letter. "after-demon": the demon spells first, then N letters are entered unjudged. */
+  entry?: "free" | "after-demon";
+  /** after-demon only: fires once with the N entered letters. */
+  onEntered?: (value: string) => void;
 }
 
-type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove";
+type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove" | "demon";
+export type SpiritPhase = "demon" | "entry";
+
+/** The demon: wait before the first letter, time per letter (glide + hold), glide share, hold after the last. */
+const DEMON_LEAD_MS = 700;
+const DEMON_STEP_MS = 900;
+const DEMON_GLIDE_MS = 620;
+const DEMON_TAIL_MS = 800;
+
+interface DemonMove {
+  from: Spot;
+  to: Spot;
+  start: number;
+  /** Sideways bow of the path in board units (a hand never moves in a straight line). */
+  bend: number;
+}
+
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 
 /** SPIRIT.lives in the contract; kept local until lib/config.ts has it. */
 const DEFAULT_LIVES = 3;
@@ -100,8 +135,29 @@ const smooth = (t: number) => {
   return c * c * (3 - 2 * c);
 };
 
-export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives: livesProp = DEFAULT_LIVES, onMiss, variant = "table" }: SpiritBoardProps) {
+export function SpiritBoard({
+  word,
+  clue,
+  reduced,
+  sfx,
+  sfxLoop,
+  onResult,
+  lives: livesProp = DEFAULT_LIVES,
+  onMiss,
+  variant = "table",
+  demonWord,
+  entry = "free",
+  onEntered,
+}: SpiritBoardProps) {
   const target = useMemo(() => normalizeSpiritWord(word) || "BOO", [word]);
+  const afterDemon = entry === "after-demon";
+  /** The demon's lie: the word reversed (POD -> DOP). */
+  const lie = useMemo(() => [...(normalizeSpiritWord(demonWord ?? word) || target)].reverse().join(""), [demonWord, word, target]);
+  const [phase, setPhase] = useState<SpiritPhase>(afterDemon ? "demon" : "entry");
+  /** How many of the demon's letters have appeared, and the one it is resting on. */
+  const [demonShown, setDemonShown] = useState(0);
+  const [demonAt, setDemonAt] = useState<{ ch: string; n: number } | null>(null);
+  const [entered, setEntered] = useState("");
   const lives = Math.max(1, Math.floor(livesProp) || 1);
   const isLid = variant === "lid";
   const [misses, setMisses] = useState(0);
@@ -117,20 +173,22 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
   /** The wrong letter the board is pulling toward: it smolders while the pull lasts. */
   const [pullAt, setPullAt] = useState<string | null>(null);
 
-  const layout: BoardLayout = isLid ? lidLayout(size.w, size.h) : pickLayout(size.w, size.h);
+  /** Room under the board for the demon's line, the blood-ink hints and the Clear control. */
+  const extraH = afterDemon ? 128 : 0;
+  const layout: BoardLayout = isLid ? lidLayout(size.w, size.h - extraH) : pickLayout(size.w, size.h - extraH);
   const boardW = useMemo(() => {
     if (isLid) {
       // The lid board fills the panel; a panel wider than square keeps the board square and centered.
       if (size.w <= 0) return 340;
-      const s = Math.min(size.w / 1000, size.h > 0 ? size.h / layout.h : Infinity);
+      const s = Math.min(size.w / 1000, size.h > 0 ? (size.h - extraH) / layout.h : Infinity);
       return Math.max(200, 1000 * s);
     }
     // The wide layout stands its candles on the table beside the board: leave room for them.
     const over = candleOverhang(layout) * 2;
     const avail = size.w > 0 ? Math.min(((size.w - 12) * 1000) / (1000 + over), 1000) : 340;
     if (size.h <= 0) return avail;
-    return Math.max(240, Math.min(avail, ((size.h - STRIP_H - 28) * 1000) / layout.h));
-  }, [size, layout, isLid]);
+    return Math.max(240, Math.min(avail, ((size.h - STRIP_H - 28 - extraH) * 1000) / layout.h));
+  }, [size, layout, isLid, extraH]);
   const scale = boardW / 1000;
   const boardH = layout.h * scale;
   const pw = layout.planchetteW * scale;
@@ -166,12 +224,16 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
     misses: 0,
     /** When the last pull started (or the board appeared): the next pull waits for the drift interval. */
     lastDriftAt: 0,
+    /** after-demon: who holds the planchette, the demon's current move, and the letters entered. */
+    phase: (afterDemon ? "demon" : "entry") as SpiritPhase,
+    demon: null as DemonMove | null,
+    entered: "",
   });
   const layoutRef = useRef(layout);
   const scaleRef = useRef(scale);
-  const props = useRef({ sfx, onResult, onMiss, reduced, target, lives });
+  const props = useRef({ sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, lie });
   useEffect(() => {
-    props.current = { sfx, onResult, onMiss, reduced, target, lives };
+    props.current = { sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, lie };
     scaleRef.current = scale;
     // A layout switch keeps the planchette on the same letter region: map it to the new start.
     if (layoutRef.current !== layout) {
@@ -211,7 +273,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
   const select = useCallback(
     (ch: string, how: "dwell" | "tap" | "type") => {
       const s = sim.current;
-      if (s.done) return;
+      if (s.done || s.phase === "demon") return;
       const lay = layoutRef.current;
       const g = glyphOf(lay, ch);
       if (!g) return;
@@ -228,6 +290,28 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
         if (red) s.pos = { x: g.x, y: g.y };
       }
       play?.("knock");
+      if (props.current.afterDemon) {
+        // No judging: every letter goes into the strip, right or wrong.
+        s.entered += ch;
+        s.progress = s.entered.length;
+        setEntered(s.entered);
+        setProgress(s.progress);
+        const now = performance.now();
+        if (now - s.lastFlare > FLARE_GAP_MS) {
+          s.lastFlare = now;
+          setFlare((n) => n + 1);
+        }
+        play?.("whisper");
+        if (s.entered.length >= wordNow.length) {
+          s.done = true;
+          setMessage(`${s.entered}. The board falls silent.`);
+          if (!s.sent) {
+            s.sent = true;
+            props.current.onEntered?.(s.entered);
+          }
+        } else setMessage(`${ch}. ${s.entered.length} of ${wordNow.length}.`);
+        return;
+      }
       const expected = wordNow[s.progress];
       if (ch !== expected) {
         s.misses += 1;
@@ -311,6 +395,73 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
     [send],
   );
 
+  /** after-demon: Backspace removes the last letter, Clear removes them all (only before the N-th). */
+  const erase = useCallback((all: boolean) => {
+    const s = sim.current;
+    if (!props.current.afterDemon || s.done || s.phase !== "entry" || !s.entered) return;
+    s.entered = all ? "" : s.entered.slice(0, -1);
+    s.progress = s.entered.length;
+    s.lock = null;
+    setEntered(s.entered);
+    setProgress(s.progress);
+    setMessage(all ? "Cleared." : `${s.entered.length} of ${props.current.target.length}.`);
+    props.current.sfx?.("scrape");
+  }, []);
+
+  // The demon spells its lie: the reversed word, one letter every DEMON_STEP_MS, then hands over the board.
+  useEffect(() => {
+    if (!afterDemon) return;
+    const s = sim.current;
+    s.phase = "demon";
+    s.mode = "demon";
+    s.demon = null;
+    // React state starts at phase "demon" with nothing shown; a replay remounts the board.
+    const timers: number[] = [];
+    const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+    const letters = [...lie];
+    letters.forEach((ch, i) => {
+      const t0 = DEMON_LEAD_MS + i * DEMON_STEP_MS;
+      at(t0, () => {
+        const g = glyphOf(layoutRef.current, ch);
+        if (!g) return;
+        s.mode = "demon";
+        s.demon = { from: { ...s.pos }, to: { x: g.x, y: g.y }, start: performance.now(), bend: (i % 2 ? -1 : 1) * (40 + 30 * Math.random()) };
+        const pl = planchetteRef.current;
+        if (props.current.reduced && pl) {
+          // Reduced motion: no glide; the planchette fades out and appears on the letter.
+          pl.style.transition = "opacity 0.25s ease-in";
+          pl.style.opacity = "0";
+          at(260, () => {
+            pl.style.opacity = "1";
+          });
+        }
+      });
+      at(t0 + DEMON_GLIDE_MS, () => {
+        setDemonShown(i + 1);
+        setDemonAt({ ch, n: i });
+        setFlare((n) => n + 1);
+        props.current.sfx?.("knock");
+        props.current.sfx?.("whisper");
+      });
+    });
+    at(DEMON_LEAD_MS + letters.length * DEMON_STEP_MS + DEMON_TAIL_MS - (DEMON_STEP_MS - DEMON_GLIDE_MS), () => {
+      // The demon lets go: the planchette slides back to the start and the board is the recipient's.
+      s.demon = null;
+      s.phase = "entry";
+      s.mode = "glide";
+      s.target = { ...layoutRef.current.start };
+      if (props.current.reduced) s.pos = { ...s.target };
+      s.vel = { x: 0, y: 0 };
+      s.crept = true;
+      s.lastDriftAt = performance.now();
+      setDemonAt(null);
+      setPhase("entry");
+      setMessage(`The spirit spelled ${letters.join(" ")}. Now enter ${props.current.target.length} letters.`);
+      if (window.matchMedia("(pointer: fine)").matches) typeRef.current?.focus({ preventScroll: true });
+    });
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [afterDemon, lie]);
+
   // The frame loop: weight, friction, the possession, dwell selection and the candle lean.
   useEffect(() => {
     let raf = 0;
@@ -352,7 +503,29 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
         }
       }
 
-      if (red) {
+      const dm = s.demon;
+      if (s.phase === "demon") {
+        // Possessed: a scripted path, never the hand. An eased glide that bows sideways, overshoots a
+        // little and settles, then a tremble while the eye rests on the letter.
+        if (dm) {
+          const k = Math.min(1, (t - dm.start) / DEMON_GLIDE_MS);
+          if (red) {
+            if (t - dm.start > 250) s.pos = { ...dm.to };
+            s.vel = { x: 0, y: 0 };
+          } else {
+            const dx = dm.to.x - dm.from.x;
+            const dy = dm.to.y - dm.from.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const over = 0.07 * Math.sin(Math.PI * Math.min(1, Math.max(0, (k - 0.62) / 0.38)));
+            const e = easeInOut(k) + over;
+            const bow = Math.sin(Math.PI * k) * dm.bend;
+            const prev = { ...s.pos };
+            s.pos = { x: dm.from.x + dx * e + (-dy / len) * bow, y: dm.from.y + dy * e + (dx / len) * bow };
+            s.vel = { x: (s.pos.x - prev.x) / f, y: (s.pos.y - prev.y) / f };
+            tremble = k < 1 ? 0.35 : 0.8;
+          }
+        }
+      } else if (red) {
         s.pos = { x: tx, y: ty };
         s.vel = { x: 0, y: 0 };
       } else {
@@ -370,8 +543,10 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
 
       // Draw: the lens center sits at (0.5, 0.62) of the planchette.
       const sc = scaleRef.current;
-      const jx = tremble > 0 && !red ? Math.sin(t / 23) * 1.6 * tremble + Math.sin(t / 61) * 1.2 * tremble : 0;
-      const jy = tremble > 0 && !red ? Math.cos(t / 29) * 1.4 * tremble : 0;
+      // The demon's hand shakes harder than a drift.
+      const amp = s.phase === "demon" ? 4.5 : 1;
+      const jx = tremble > 0 && !red ? (Math.sin(t / 23) * 1.6 + Math.sin(t / 61) * 1.2) * tremble * amp : 0;
+      const jy = tremble > 0 && !red ? (Math.cos(t / 29) * 1.4 + Math.sin(t / 47) * 0.8) * tremble * amp : 0;
       const px = (s.pos.x + jx) * sc;
       const py = (s.pos.y + jy) * sc;
       const pwNow = lay.planchetteW * sc;
@@ -429,16 +604,26 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
     // angrier: they pull sooner and harder.
     const id = window.setInterval(() => {
       const now = performance.now();
-      const every = SPIRIT.driftEveryMs * Math.max(0.45, 1 - 0.2 * s.misses);
+      // After the demon: no drift while it spells, then a gentle, rarer pull during entry.
+      const gentle = props.current.afterDemon;
+      if (s.phase === "demon") return;
+      const every = SPIRIT.driftEveryMs * (gentle ? 1.4 : Math.max(0.45, 1 - 0.2 * s.misses));
       if (s.done || !s.awake || s.drift || s.mode === "shove" || now - s.lastDriftAt < every) return;
       const lay = layoutRef.current;
-      const right = props.current.target[s.progress] ?? "";
-      const near = wrongNear(lay, s.pos.x, s.pos.y, right, 4);
-      const toward = near[Math.floor(Math.random() * Math.min(3, near.length))];
+      let toward: { ch: string; x: number; y: number } | undefined;
+      if (gentle) {
+        // It tempts the hand toward its own lie for this position.
+        toward = glyphOf(lay, props.current.lie[s.progress] ?? "");
+      } else {
+        const right = props.current.target[s.progress] ?? "";
+        const near = wrongNear(lay, s.pos.x, s.pos.y, right, 4);
+        toward = near[Math.floor(Math.random() * Math.min(3, near.length))];
+      }
       if (!toward) return;
       const anger = 1 + 0.32 * s.misses;
       s.lastDriftAt = now;
-      s.drift = { start: now, toward: { x: toward.x, y: toward.y }, strength: Math.min(0.85, (s.mode === "drag" ? 0.5 : 0.4) * anger) };
+      const strength = gentle ? (s.mode === "drag" ? 0.22 : 0.18) : Math.min(0.85, (s.mode === "drag" ? 0.5 : 0.4) * anger);
+      s.drift = { start: now, toward: { x: toward.x, y: toward.y }, strength };
       setPullAt(toward.ch);
       setState((st) => (st === "asking" ? "drifting" : st));
       props.current.sfx?.("whisper");
@@ -492,7 +677,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = sim.current;
-    if (s.done || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (s.done || s.phase === "demon" || (e.pointerType === "mouse" && e.button !== 0)) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -533,7 +718,8 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
     if (/^[A-Z]$/.test(ch)) select(ch, "type");
   };
 
-  const finished = state === "right" || state === "wrong";
+  const locked = afterDemon && phase === "demon";
+  const finished = state === "right" || state === "wrong" || (afterDemon && entered.length >= target.length);
   const dread = progress / target.length;
   const style = {
     "--dread": dread.toFixed(3),
@@ -576,7 +762,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
       {[...target].map((ch, i) =>
         i < progress ? (
           <span key={i} className="spirit-got">
-            {ch}
+            {afterDemon ? entered[i] : ch}
           </span>
         ) : (
           <span key={i} className="spirit-slot" aria-hidden="true" />
@@ -584,12 +770,64 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
       )}
     </p>
   );
-  const markCh = wrongAt ?? pullAt;
+  const stripInner = (
+    <>
+      {spelled}
+      {afterDemon && (
+        <span className="spirit-lock" aria-hidden="true" data-on={locked || undefined}>
+          <svg viewBox="0 0 24 28" width="18" height="21">
+            <path d="M6 12V8a6 6 0 0 1 12 0v4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+            <rect x="3" y="12" width="18" height="14" rx="2.5" fill="currentColor" />
+            <circle cx="12" cy="18" r="2" fill="#1a0d06" />
+            <path d="M12 19.5v3" stroke="#1a0d06" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </span>
+      )}
+    </>
+  );
+  // The demon's lie, the hints scrawled in blood on the table, and a way to fix letters.
+  const demonExtras = afterDemon ? (
+    <div className="spirit-demon-extras">
+      <div className="spirit-demon-row">
+        <p className="spirit-demon" data-testid="spirit-demon" aria-hidden={demonShown === 0 || undefined}>
+          <span className="spirit-demon-label">The spirit spells:</span>
+          {[...lie].map((ch, i) => (
+            <span key={i} className="spirit-demon-ch" data-on={i < demonShown || undefined}>
+              {ch}
+            </span>
+          ))}
+        </p>
+        <button
+          type="button"
+          className="spirit-clear"
+          data-testid="spirit-clear"
+          disabled={locked || finished || entered.length === 0}
+          onClick={() => erase(true)}
+        >
+          Clear
+        </button>
+      </div>
+      <div className="spirit-hints">
+        <p className="spirit-hint spirit-hint-a">
+          Don&apos;t trust the demon.
+          <i className="spirit-drip" style={{ left: "18%", ["--drip" as string]: "15px" } as CSSProperties} aria-hidden="true" />
+          <i className="spirit-drip" style={{ left: "63%", ["--drip" as string]: "9px", animationDelay: "0.7s" } as CSSProperties} aria-hidden="true" />
+        </p>
+        <p className="spirit-hint spirit-hint-b">
+          The opposite of a lie is the truth.
+          <i className="spirit-drip" style={{ left: "31%", ["--drip" as string]: "11px", animationDelay: "0.3s" } as CSSProperties} aria-hidden="true" />
+          <i className="spirit-drip" style={{ left: "84%", ["--drip" as string]: "17px", animationDelay: "1.1s" } as CSSProperties} aria-hidden="true" />
+        </p>
+      </div>
+    </div>
+  ) : null;
+  const markCh = wrongAt ?? demonAt?.ch ?? pullAt;
   const markGlyph = markCh ? glyphOf(layout, markCh) : undefined;
+  const markClass = wrongAt ? "spirit-mark" : demonAt ? "spirit-mark spirit-mark-demon" : "spirit-mark spirit-mark-pull";
   const mark = markGlyph ? (
     <span
-      key={markGlyph.ch}
-      className={wrongAt ? "spirit-mark" : "spirit-mark spirit-mark-pull"}
+      key={demonAt && !wrongAt ? `demon-${demonAt.n}` : markGlyph.ch}
+      className={markClass}
       aria-hidden="true"
       style={{ left: markGlyph.x * scale, top: markGlyph.y * scale, fontSize: layout.letterSize * scale, transform: `translate(-50%, -50%) rotate(${markGlyph.rot}deg)` }}
     >
@@ -600,8 +838,10 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
   return (
     <div
       ref={rootRef}
-      className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted"].filter(Boolean).join(" ")}
+      className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted", afterDemon && "spirit-after-demon"].filter(Boolean).join(" ")}
       data-testid="spirit-board"
+      data-phase={afterDemon ? phase : undefined}
+      data-entered={afterDemon ? entered : undefined}
       data-state={state}
       data-progress={progress}
       data-misses={misses}
@@ -627,13 +867,17 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
             </p>
             {/* On the smallest boards the rule would run into YES and NO: screen readers still get it. */}
             <p className={boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
-              {isLid ? "The box opens only when the spirits spell the word." : "The letter opens only when the spirits spell the word."}
+              {afterDemon
+                ? "The box opens only for the true word."
+                : isLid
+                  ? "The box opens only when the spirits spell the word."
+                  : "The letter opens only when the spirits spell the word."}
             </p>
           </div>
 
           {layout.slot && (
             <div className="spirit-groove" style={{ top: layout.slot.y * scale, width: layout.slot.width * scale, height: layout.slot.height * scale }}>
-              {spelled}
+              {stripInner}
             </div>
           )}
 
@@ -647,7 +891,7 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
                 className="spirit-letter"
                 data-testid={`spirit-letter-${g.ch}`}
                 aria-label={`Letter ${g.ch}`}
-                aria-disabled={finished || undefined}
+                aria-disabled={finished || locked || undefined}
                 style={{ left: g.x * scale - bw / 2, top: g.y * scale - bh / 2, width: bw, height: bh, transform: `rotate(${g.rot}deg)` }}
                 onClick={() => select(g.ch, "tap")}
               />
@@ -712,9 +956,10 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
 
         {!layout.slot && (
           <div className="spirit-strip" style={{ width: Math.min(boardW * 0.86, 520) }}>
-            {spelled}
+            {stripInner}
           </div>
         )}
+        {demonExtras && <div style={{ width: Math.min(boardW, 620) }}>{demonExtras}</div>}
       </div>
 
       <label className="visually-hidden" htmlFor="spirit-type">
@@ -733,6 +978,11 @@ export function SpiritBoard({ word, clue, reduced, sfx, sfxLoop, onResult, lives
         value=""
         disabled={finished}
         onKeyDown={(e) => {
+          if (afterDemon && (e.key === "Backspace" || e.key === "Delete")) {
+            e.preventDefault();
+            erase(false);
+            return;
+          }
           if (e.key.length === 1 && /[a-z]/i.test(e.key)) {
             e.preventDefault();
             onType(e.key);

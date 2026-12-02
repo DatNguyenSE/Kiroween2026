@@ -16,13 +16,15 @@ interface Props {
   lives: number;
   /** Lid panel width / height. */
   aspect: number;
+  /** "after-demon": the demon spells the word reversed, then the recipient enters it unjudged. */
+  entry: "free" | "after-demon";
 }
 
 /**
  * The board in a full-height stage, or (lid) in a panel shaped like the gift box lid, with the result and
  * the misses under the toolbar, and a Reset that remounts the board.
  */
-export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, aspect }: Props) {
+export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, aspect, entry }: Props) {
   const prefers = usePrefersReducedMotion();
   const reduced = forceReduced || prefers;
   const [round, setRound] = useState(0);
@@ -31,7 +33,10 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
   const [variant, setVariant] = useState(initialVariant);
   const [sound, setSound] = useState(false);
   const sfx = useMemo(() => createSfx(), []);
+  const afterDemon = entry === "after-demon";
+  const [enteredValue, setEnteredValue] = useState<string | null>(null);
   const reset = () => {
+    setEnteredValue(null);
     setResult(null);
     setMisses(0);
     setRound((n) => n + 1);
@@ -48,6 +53,9 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
       sfx={(name) => sfx.play(name as Parameters<typeof sfx.play>[0])}
       onMiss={setMisses}
       onResult={setResult}
+      entry={entry}
+      demonWord={afterDemon ? word : undefined}
+      onEntered={setEnteredValue}
     />
   );
   const light = LIGHT[Math.min(LIGHT.length - 1, misses)];
@@ -55,8 +63,8 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100dvh", background: "#04050b" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "center", padding: "6px 8px", minHeight: 56 }}>
-        <button type="button" className="btn btn-ghost btn-small" data-testid="spirit-reset" onClick={reset}>
-          Reset
+        <button type="button" className="btn btn-ghost btn-small" data-testid={afterDemon ? "spirit-replay" : "spirit-reset"} onClick={reset}>
+          {afterDemon ? "Replay" : "Reset"}
         </button>
         <button
           type="button"
@@ -81,11 +89,19 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
         >
           {sound ? "Sound on" : "Turn sound on"}
         </button>
-        <p data-testid="spirit-misses" style={{ margin: 0, color: "#f2e2c6", minWidth: 96, textAlign: "center" }}>
-          Misses {misses} of {lives}
-        </p>
+        {!afterDemon && (
+          <p data-testid="spirit-misses" style={{ margin: 0, color: "#f2e2c6", minWidth: 96, textAlign: "center" }}>
+            Misses {misses} of {lives}
+          </p>
+        )}
         <p data-testid="spirit-result" role="status" style={{ margin: 0, color: "#f2e2c6", minWidth: 120, textAlign: "center" }}>
-          {result ? `Result: ${result}` : "Spell the word."}
+          {afterDemon
+            ? enteredValue
+              ? `Entered: ${enteredValue} (${enteredValue === word.toUpperCase() ? "right" : "wrong"})`
+              : "Watch the demon, then enter the word."
+            : result
+              ? `Result: ${result}`
+              : "Spell the word."}
         </p>
       </div>
       <main id="main" style={{ flex: 1, minHeight: 0, display: "grid", placeItems: "center", ["--box-light" as string]: light, transition: "background 0.9s" } as CSSProperties}>
