@@ -621,7 +621,7 @@ Conventions:
     - _Requirements: 24.6, 26.1, 26.3, 48.3, 48.4_
     - **Check:** `npm run verify && npm run build && npx playwright test && npm run check:docs`
 
-- [ ] 19. Gift box and card (Requirements 49 to 51)
+- [ ] 19. Gift box and card (Requirements 49 to 51; superseded by task 20 on 2026-12-03)
   - [x] 19.1 Spec and config
     - Requirements 49 to 51 and the changed-criteria table; the "Gift box" design section; this task; steering `product.md`; `SPIRIT.lives` and the `BOX` block in `lib/config.ts`; the START HERE section of `docs/HANDOFF.md`
     - _Requirements: 49 to 51, 25.2, 25.3, 25.4_
@@ -648,6 +648,40 @@ Conventions:
     - **Check:** reviewer findings recorded and the fixes reviewed in screenshots
   - [ ] 19.7 Docs
     - README, JUDGE_GUIDE, DEMO_SCRIPT, TEST_REPORT, KIRO_USAGE, DEVPOST and ATTRIBUTIONS describe the gift box; steering `structure.md` and `player.md` name the box folder
+    - _Requirements: 24.6, 25.4, 26.1, 26.3, 26.5_
+    - **Check:** `npm run check:docs && npm run check:kiro`
+
+- [ ] 20. Wooden box and the lying demon (Requirements 52 to 54)
+  - [x] 20.1 Spec and steering
+    - Requirements 52 to 54 and the changed-criteria table; the "Wooden box and the lying demon" design section; this task; steering `product.md`; the START HERE section of `docs/HANDOFF.md`
+    - _Requirements: 52 to 54, 25.2, 25.3, 25.4_
+    - **Check:** `npm run check:kiro && npm run check:docs`
+  - [x] 20.2 3D wooden boxes and the candlelit table
+    - `components/player/box3d/WoodBox.tsx` (`WoodBox`, `preloadWoodBox`), `Table.tsx` (`Table`, `candleSpots`); one box per occasion with PBR wood, metal fittings and lining; candles as key lights with soft shadows; stages `closed`, `opening`, `open`, `locked`, `lettered`, `burst`; a photo-based 2D fallback; reduced motion; `scripts/prepare-box-assets.ts`, `public/textures/box/`, dev page `/dev/box3d`, `docs/attributions/box3d.md` (built in wave 1, commit `9b0cc97`)
+    - _Requirements: 52.1 to 52.10, 52.12, 52.13, 53.1 to 53.3, 54.1, 24.6_
+    - **Check:** `npx tsc --noEmit`; team review of `/dev/box3d` screenshots at 390 and 1280 px
+  - [x] 20.3 Key modal
+    - `components/player/key/KeyModal.tsx`: states `locked` and `unlocked`, a blurred disabled input when locked, "Summon the demon" and "Open the box", focus trap and focus return, letters only, uppercase, max N, submit only with N letters; portal at z-index 950; dev page `/dev/key` (built in wave 1, commit `9b0cc97`)
+    - _Requirements: 54.2, 54.3, 54.10, 54.11, 22.2, 22.4_
+    - **Check:** `npx tsc --noEmit`; team review of `/dev/key` in both states
+  - [x] 20.4 Lying demon on the spirit board
+    - SpiritBoard props `demonWord`, `entry="after-demon"`, `onEntered(value)`; `data-phase` `demon` then `entry`; the planchette spells the word reversed (700 ms + 900 ms per letter + 800 ms); the two blood-ink hints; the strip locked during the demon; every existing testid kept (built in wave 1, commit `9b0cc97`)
+    - _Requirements: 54.5 to 54.9, 54.19, 54.21, 22.3_
+    - **Check:** `npx tsc --noEmit`; team review of `/dev/spirit` with `entry="after-demon"`
+  - [ ] 20.5 Player integration
+    - Scenes `box`, `opening`, `locked`, `keyLocked`, `board`, `keyOpen`, `lettered` and the wrong path in `player-machine.ts`; the Table and WoodBox replace the GiftBox; Wish opens to the Final_Card; Dread gloom, Key_Modal, demon board, right and wrong outcomes; ImpactOverlay hides "Read the letter" after kind `wrong`; no Skip in Dread, Mute kept; Creator previews; the judges' letter with "KIRO"
+    - _Requirements: 52.3, 52.8, 52.11, 53.4 to 53.6, 54.1, 54.4, 54.9, 54.12 to 54.18, 54.22, 54.23_
+    - **Check:** `npm run test -- player-machine`
+  - [ ] 20.6 E2E for the wooden box
+    - The closed box identical in both Moods; Wish opening to the Final_Card; Dread locked box, Key_Modal locked, summon, demon spelling reversed, entering the reversed word scares with only "Try again", entering the word unlocks the modal, a wrong key scares, the right key to `tooEasy` and the Final_Card; no Skip in Dread; keyboard path; reduced motion; no horizontal scroll at 360 px; update specs that used the gift box
+    - _Requirements: 27.2, 27.3, 52.3, 52.7, 52.12, 53.4, 54.2 to 54.18, 54.21_
+    - **Check:** `npx playwright test`
+  - [ ] 20.7 UI review and polish
+    - Run the `ui-costume-reviewer` agent on the wooden box, the Key_Modal and the demon board in both Moods and every occasion, and fix its findings in one wave
+    - _Requirements: 52.4, 52.5, 52.6, 54.5, 54.6, 22.1_
+    - **Check:** reviewer findings recorded and the fixes reviewed in screenshots
+  - [ ] 20.8 Docs
+    - README, JUDGE_GUIDE (`/demo`: the demon spells ORIK, enter KIRO), DEMO_SCRIPT, TEST_REPORT, KIRO_USAGE, DEVPOST and ATTRIBUTIONS (merge `docs/attributions/box3d.md`) describe the wooden box and the lying demon; steering `structure.md` and `player.md` name `box3d/` and `key/`
     - _Requirements: 24.6, 25.4, 26.1, 26.3, 26.5_
     - **Check:** `npm run check:docs && npm run check:kiro`
 

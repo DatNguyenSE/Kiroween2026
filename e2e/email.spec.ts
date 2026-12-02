@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { SPIRIT } from "../lib/config";
-import { fillBasics, openAsRecipient, openCard, publish, waitScene } from "./helpers";
+import { fillBasics, openAsRecipient, openCard, passDread, publish, readAfterScare, summonDemon } from "./helpers";
 
 // Scenario 6 (Req 27.8): email through the LOCAL MOCK MAILBOX (no live provider credentials).
 test("named email: subject names the sender and the link opens the card", async ({ page, browser }) => {
@@ -24,6 +24,7 @@ test("named email: subject names the sender and the link opens the card", async 
 });
 
 test("anonymous email hides the sender everywhere and double submit sends once", async ({ page, browser }) => {
+  test.setTimeout(150_000);
   const addr = `anon-${Date.now()}@example.com`;
   await fillBasics(page, { recipient: "Robin", occasion: "custom", anonymous: true });
   const link = await publish(page);
@@ -41,10 +42,11 @@ test("anonymous email hides the sender everywhere and double submit sends once",
   await expect(r.getByTestId("box-card")).toContainText("From someone who knows you", { timeout: 60_000 });
   await openCard(r);
   // An anonymous card never falls back to the sender name for the secret word (19.4, 45).
-  await waitScene(r, "board", 15_000);
+  await summonDemon(r);
   await expect(r.getByTestId("spirit-clue")).toHaveText(SPIRIT.clueDefault);
-  await r.getByTestId("skip").click();
-  await waitScene(r, "final", 5_000);
+  // Dread has no Skip: the fallback word opens the key, the box and (after the hand) the final card.
+  await passDread(r, { word: SPIRIT.fallbackWord, answer: "right" });
+  await readAfterScare(r);
   await expect(r.getByTestId("final-card")).toContainText("Sealed by a secret friend");
   await ctx.close();
 });
@@ -59,6 +61,6 @@ test("provider failure keeps the card and Copy Link available", async ({ page, b
   await expect(page.getByTestId("copy-link")).toBeEnabled();
   await expect(page.getByTestId("card-link")).toHaveValue(link);
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  await expect(r.getByTestId("gift-box")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
+  await expect(r.getByTestId("wood-box")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   await ctx.close();
 });

@@ -28,16 +28,19 @@ import type { RitualKind } from "@/lib/rituals";
  * Skip works in board and opened, not during hand or aftermath. The jumpscare preview (OPEN_AT_SCARE)
  * goes straight to hand, kind "wrong".
  *
- * The gift box (`box: true`, Requirements 49 to 51) replaces the envelope for every card. The template
- * clips and the rituals stay in the data but are not played:
- *   Wish:  box -> BOX_OPEN -> opening (the lid lifts, the surprise) -> BOX_OPENED -> final
- *   Dread: box -> BOX_OPEN -> locked (the lid will not lift) -> BOX_OPENED -> board
- *          board -> SPIRIT_MISS (misses + 1, up to SPIRIT.lives; the board stays) ...
- *          board -> SPIRIT_WRONG (the last miss) -> hand (kind "wrong", misses = lives) -> HAND_IMPACT -> aftermath
- *          board -> SPIRIT_RIGHT -> opened (the lid lifts, the card) -> OPENED_DONE -> hand (kind "tooEasy")
- *          aftermath -> RETRY (wrong only: a fresh board, misses 0, attempts + 1) | READ -> final
- * Skip works in opening, locked, board and opened. The jumpscare preview (OPEN_AT_SCARE) goes from the box
- * straight to hand, kind "wrong".
+ * The wooden box (`box: true`, rituals contract "Wooden box and the lying demon") replaces the envelope for
+ * every card. The template clips and the rituals stay in the data but are not played:
+ *   Wish:  box -> BOX_OPEN -> opening (the lid swings open, the surprise) -> BOX_OPENED -> final
+ *   Dread: box -> BOX_OPEN -> locked (the lid jolts, a lock clicks) -> BOX_OPENED -> keyLocked (the key lock,
+ *          disabled) -> SUMMON -> board (the demon spells the word reversed, then the recipient enters N letters)
+ *          board -> BOARD_ENTERED {right: true} -> keyOpen (the key lock, enabled)
+ *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered (the lid opens, the card rises) -> OPENED_DONE
+ *                  -> hand (kind "tooEasy") -> HAND_IMPACT -> aftermath -> READ -> final (only READ)
+ *          board -> BOARD_ENTERED {right: false} | keyOpen -> KEY_SUBMITTED {right: false}
+ *                  -> hand (kind "wrong") -> HAND_IMPACT -> aftermath -> RETRY -> board (attempts + 1; only RETRY)
+ * Skip does nothing anywhere in the Dread box flow; Wish keeps Skip in the opening. The jumpscare preview
+ * (OPEN_AT_SCARE) goes from the box straight to hand, kind "wrong". The gift-box lid events (SPIRIT_MISS,
+ * SPIRIT_WRONG, SPIRIT_RIGHT) are ignored in the box flow; `misses` stays 0 and is kept for the old states.
  *
  * The Open Letter (or Open the box) tap turns sound on (39.1, 49.7). The recipient never picks the mood (32.2).
  */
@@ -53,6 +56,9 @@ export type Scene =
   | "refuse"
   | "board"
   | "opened"
+  | "keyLocked"
+  | "keyOpen"
+  | "lettered"
   | "hand"
   | "aftermath"
   | "final"
@@ -134,8 +140,14 @@ export type PlayerEvent =
   | { type: "BOX_OPEN" }
   /** Box flow: GiftBox onOpened (Wish: the surprise ended; Dread: the locked lid finished). */
   | { type: "BOX_OPENED" }
-  /** Box flow, Dread: the board refused a wrong letter (onMiss). */
-  | { type: "SPIRIT_MISS" };
+  /** Old gift-box lid board: a refused letter (onMiss). Ignored in the wooden box flow. */
+  | { type: "SPIRIT_MISS" }
+  /** Wooden box, Dread: "Summon the demon" on the locked key lock. */
+  | { type: "SUMMON" }
+  /** Wooden box, Dread: the board's N letters are in; `right` when they equal the secret word. */
+  | { type: "BOARD_ENTERED"; right: boolean }
+  /** Wooden box, Dread: the key lock was submitted; `right` when the key equals the secret word. */
+  | { type: "KEY_SUBMITTED"; right: boolean };
 
 export const playerStateFor = (hasScare: boolean, kind: CardKind = "video", ritual: RitualKind | null = null, options: PlayerOptions = {}): PlayerState => ({
   scene: options.box ? "box" : "sealed",
@@ -160,9 +172,23 @@ export const initialPlayerState: PlayerState = playerStateFor(true);
 
 /** Scenes that Skip to Message leaves for the final card. Not refuse, hand or aftermath (48.2). */
 const SKIPPABLE: Scene[] = ["greeting", "jumpscare", "card", "ritual", "opening", "locked", "board", "opened", "error"];
+/** The old gift-box lid board events, ignored in the wooden box flow. */
+const LID_EVENTS: PlayerEvent["type"][] = ["SPIRIT_MISS", "SPIRIT_WRONG", "SPIRIT_RIGHT"];
 
 export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerState {
+  if (state.box && state.spirit) {
+    // The wooden box, Dread: no Skip anywhere, and the lid board is gone.
+    if (event.type === "SKIP" || LID_EVENTS.includes(event.type)) return state;
+  }
   switch (event.type) {
+    case "SUMMON":
+      return state.scene === "keyLocked" ? { ...state, scene: "board", scareKind: null } : state;
+    case "BOARD_ENTERED":
+      if (!state.box || state.scene !== "board") return state;
+      return event.right ? { ...state, scene: "keyOpen" } : { ...state, scene: "hand", scareKind: "wrong" };
+    case "KEY_SUBMITTED":
+      if (state.scene !== "keyOpen") return state;
+      return event.right ? { ...state, scene: "lettered", scareKind: "tooEasy" } : { ...state, scene: "hand", scareKind: "wrong" };
     case "OPEN":
       if (state.scene !== "sealed") return state;
       if (state.spirit) return { ...state, scene: "refuse", soundOn: true, attempts: 0, scareKind: null, transitioning: false, run: state.run + 1 };
@@ -174,14 +200,14 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
         : { ...state, scene: "opening", soundOn: true, transitioning: false, run: state.run + 1 };
     case "BOX_OPENED":
       if (state.scene === "opening") return { ...state, scene: "final" };
-      if (state.scene === "locked") return { ...state, scene: "board", misses: 0, scareKind: null };
+      if (state.scene === "locked") return { ...state, scene: "keyLocked", misses: 0, scareKind: null };
       return state;
     case "SPIRIT_MISS":
       return state.box && state.scene === "board" ? { ...state, misses: Math.min(SPIRIT.lives, state.misses + 1) } : state;
     case "OPEN_AT_SCARE":
       // Jumpscare preview in the creator: same player, starting at the cut. It skips the ritual.
       if (state.scene !== (state.box ? "box" : "sealed")) return state;
-      if (state.spirit) return { ...state, scene: "hand", scareKind: "wrong", attempts: 0, misses: state.box ? SPIRIT.lives : 0, soundOn: true, transitioning: false, run: state.run + 1 };
+      if (state.spirit) return { ...state, scene: "hand", scareKind: "wrong", attempts: 0, misses: 0, soundOn: true, transitioning: false, run: state.run + 1 };
       if (state.box || !state.hasScare) return state;
       return state.kind === "card"
         ? { ...state, scene: "card", cardFrom: "scare", soundOn: true, run: state.run + 1 }
@@ -236,14 +262,18 @@ export function playerReducer(state: PlayerState, event: PlayerEvent): PlayerSta
     case "SPIRIT_RIGHT":
       return state.scene === "board" ? { ...state, scene: "opened", scareKind: "tooEasy" } : state;
     case "OPENED_DONE":
-      return state.scene === "opened" ? { ...state, scene: "hand", scareKind: "tooEasy" } : state;
+      // The opened letter (old flow) or the card risen from the wooden box has been read: the hand anyway.
+      return state.scene === "opened" || state.scene === "lettered" ? { ...state, scene: "hand", scareKind: "tooEasy" } : state;
     case "HAND_IMPACT":
       return state.scene === "hand" ? { ...state, scene: "aftermath" } : state;
     case "RETRY":
       // Only a wrong letter offers Try again; after "too easy" the letter is the only way on.
       return state.scene === "aftermath" && state.scareKind === "wrong" ? { ...state, scene: "board", scareKind: null, misses: 0, attempts: state.attempts + 1 } : state;
     case "READ":
-      return state.scene === "aftermath" ? { ...state, scene: "final" } : state;
+      if (state.scene !== "aftermath") return state;
+      // The wooden box: a wrong answer offers only Try again.
+      if (state.box && state.scareKind === "wrong") return state;
+      return { ...state, scene: "final" };
     default:
       return state;
   }

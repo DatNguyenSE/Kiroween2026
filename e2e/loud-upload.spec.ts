@@ -19,6 +19,8 @@ test("loud upload is attenuated; preview and recipient use the same processed me
   const link = await apiPublish(page, { mood: "dread", occasion: "congrats", recipientName: "Lee", senderName: "Kim", scare: uploadSlotInput(up) });
   const token = link.split("/c/")[1];
   const { ctx, r } = await openAsRecipient(browser, page, link);
+  // The recipient gets the closed wooden box; nothing plays before Open the box.
+  await expect(r.getByTestId("wood-box")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   const recipientBytes = await r.request.get(`/api/cards/${token}/media/scare`).then((x) => x.body());
   const hash = (b: Buffer) => crypto.createHash("sha256").update(b).digest("hex");
   expect(hash(recipientBytes)).toBe(hash(previewBytes));

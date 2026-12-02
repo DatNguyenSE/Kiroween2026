@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiPublish, apiUpload, DAY, openCard, setClockOffset, uploadSlotInput, waitScene } from "./helpers";
+import { apiPublish, apiUpload, DAY, openCard, setClockOffset, summonDemon, uploadSlotInput } from "./helpers";
 
 test.afterEach(async ({ page }) => setClockOffset(page, null));
 
@@ -46,6 +46,6 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   await page.goto("/demo");
   await expect(page.getByTestId("box-card")).toContainText("For the Kiroween judges", { timeout: 60_000 });
   await openCard(page);
-  await waitScene(page, "board", 15_000);
+  await summonDemon(page);
   await expect(page.getByTestId("spirit-clue")).toHaveText("Spell the name of the spirit who helped build this.");
 });

@@ -394,7 +394,7 @@ Wave 2 (lead): Player integration and machine, spec and docs, e2e, UI review.
 
 ## Wooden box, wave 2 (lead)
 
-Built in wave 1 (commit `a2fa6a1`):
+Built in wave 1 (commit `9b0cc97`):
 - `components/player/box3d/WoodBox.tsx` (`WoodBox`, `preloadWoodBox(theme?)`), `Table.tsx` (`<Table light reduced>{children}</Table>`, `candleSpots(w, h)`). WoodBox must fill the same box as its Table. Testids `wood-box` (`data-stage`, `data-theme`, `data-render`), `box-card`, `open-box` (only at `closed`). Wish `onOpened` after `BOX.wishSurpriseMs`; locked `onOpened` after `BOX.lockedMs`.
 - `components/player/key/KeyModal.tsx` (`state`, `length`, `reduced`, `sfx`, `onSummon`, `onSubmit`); portals to body at z-index 950 (below HandScare 1000); submit only when all N letters are in. Testids `key-modal` (`data-state`), `key-input`, `key-summon`, `key-submit`.
 - `SpiritBoard` props `demonWord`, `entry="after-demon"`, `onEntered(value)`; `data-phase` demon or entry; the demon takes 700 ms + 900 ms per letter + 800 ms; testids `spirit-replay`/`spirit-clear` (dev and entry).

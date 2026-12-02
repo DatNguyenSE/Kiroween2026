@@ -2,24 +2,29 @@ import { expect, test, type Page } from "@playwright/test";
 import { SPIRIT } from "../lib/config";
 import { spiritDefaults } from "../lib/cards/spirit";
 import {
+  enterOnBoard,
   impactLineFor,
-  missLetters,
   openCard,
   openSample,
-  passSpirit,
+  passDread,
   playingVideos,
   readAfterScare,
   retryAfterScare,
+  reversed,
   showsLivesIndicator,
+  summonDemon,
+  waitDemonDone,
   waitHand,
+  waitKeyLocked,
   waitScareMessage,
   waitScene,
 } from "./helpers";
 
-// Requirements 45 to 48 and 51: the Dread spirit board in the gift box lid and the Hand_Scare, through the
-// shared Player. Most tests use the dev review page /dev/cards (`next dev` only): a sample card for Mia
-// from Alex, so the default rule gives the word ALEX and the "sender" clue. The judges' letter (/demo)
-// spells KIRO. The board has SPIRIT.lives lives: only the last wrong letter brings the hand.
+// Requirements 45 to 48 and 51, wooden box flow (rituals-contract.md, "Wooden box, wave 2"): the table spirit
+// board after "Summon the demon", the demon's reversed word, the recipient's N letters and the Hand_Scare,
+// through the shared Player. Most tests use the dev review page /dev/cards (`next dev` only): a sample card
+// for Mia from Alex, so the default rule gives the word ALEX and the "sender" clue. The judges' letter
+// (/demo) spells KIRO.
 
 const SAMPLE = spiritDefaults("Alex", "", "");
 const DEMO = { word: "KIRO", clue: "Spell the name of the spirit who helped build this.", name: "the Kiroween judges" };
@@ -30,8 +35,7 @@ interface Mark {
 }
 interface Seen {
   scene: Mark[];
-  stage: Mark[];
-  board: Mark[];
+  entered: Mark[];
   hand: Mark[];
   overlay: Mark[];
   /** Skip or Mute visible while the hand or the overlay's impact or black phase was on screen. */
@@ -39,15 +43,15 @@ interface Seen {
 }
 
 /**
- * Runs in the page before any script: records the Player scene, the gift box stage, the board state, the
- * hand phase and the overlay phase with page timestamps, so short phases (locked, impact, black) are never
- * missed, and notes any moment the Player controls are visible during the scare.
+ * Runs in the page before any script: records the Player scene, the board's entered letters, the hand phase
+ * and the overlay phase with page timestamps, and notes any moment the Player controls are visible during
+ * the scare.
  */
 function recordSpirit() {
-  const seen = { scene: [], stage: [], board: [], hand: [], overlay: [], controlsDuringScare: [] } as Seen;
+  const seen = { scene: [], entered: [], hand: [], overlay: [], controlsDuringScare: [] } as Seen;
   (window as unknown as { __spirit: Seen }).__spirit = seen;
   const push = (list: Mark[], v: string | null | undefined) => {
-    if (v && list[list.length - 1]?.v !== v) list.push({ v, t: performance.now() });
+    if (v !== null && v !== undefined && list[list.length - 1]?.v !== v) list.push({ v, t: performance.now() });
   };
   const visible = (id: string) => {
     const el = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -58,8 +62,7 @@ function recordSpirit() {
   };
   const scan = () => {
     push(seen.scene, document.querySelector('[data-testid="player"]')?.getAttribute("data-scene"));
-    push(seen.stage, document.querySelector('[data-testid="gift-box"]')?.getAttribute("data-stage"));
-    push(seen.board, document.querySelector('[data-testid="spirit-board"]')?.getAttribute("data-state"));
+    push(seen.entered, document.querySelector('[data-testid="spirit-board"]')?.getAttribute("data-entered"));
     const hand = document.querySelector('[data-testid="hand-scare"]')?.getAttribute("data-phase");
     const overlay = document.querySelector('[data-testid="impact-overlay"]')?.getAttribute("data-phase");
     push(seen.hand, hand);
@@ -67,7 +70,12 @@ function recordSpirit() {
     const scary = (hand && !overlay) || overlay === "impact" || overlay === "black";
     if (scary) for (const id of ["skip", "sound-toggle"]) if (visible(id) && !seen.controlsDuringScare.includes(id)) seen.controlsDuringScare.push(id);
   };
-  new MutationObserver(scan).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-scene", "data-stage", "data-state", "data-phase"] });
+  new MutationObserver(scan).observe(document, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ["data-scene", "data-entered", "data-phase"],
+  });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -83,24 +91,15 @@ function isSubsequence(needle: string[], hay: string[]): boolean {
   return i === needle.length;
 }
 
-function at(list: Mark[], v: string): number {
-  const m = list.find((x) => x.v === v);
-  if (!m) throw new Error(`Never saw "${v}"; saw ${values(list).join(" -> ") || "nothing"}`);
-  return m.t;
-}
-
-test("the box locks, then the spirit board in the lid shows the clue; no clip plays, no lives shown, Mute and Skip stay (45, 51.4)", async ({ page }) => {
+test("Summon the demon brings the table board with the clue and the hints; no clip, no lives, Mute stays, no Skip (45, 51.4)", async ({ page }) => {
   expect(SAMPLE.word).toBe("ALEX");
   await openSample(page, "christmas", "dread");
-  await waitScene(page, "board", 15_000);
-  const board = page.getByTestId("spirit-board");
-  await expect(board).toBeVisible();
-  await expect(board).toHaveAttribute("data-variant", "lid");
+  const board = await summonDemon(page);
+  await expect(board).toHaveAttribute("data-phase", "demon");
   await expect(board).toHaveAttribute("data-progress", "0");
-  await expect(board).toHaveAttribute("data-misses", "0");
-  await expect(page.getByTestId("gift-box")).toHaveAttribute("data-stage", "board");
   await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
-  await expect(board).toContainText("The box opens only when the spirits spell the word.");
+  await expect(board).toContainText("Don't trust the demon.");
+  await expect(board).toContainText("The opposite of a lie is the truth.");
   // Every letter is a real button.
   for (const ch of ["A", "M", "Z"]) await expect(page.getByTestId(`spirit-letter-${ch}`)).toHaveAccessibleName(`Letter ${ch}`);
   await expect(page.getByTestId("planchette")).toBeAttached();
@@ -108,45 +107,68 @@ test("the box locks, then the spirit board in the lid shows the clue; no clip pl
   expect(await playingVideos(page)).toBe(0);
   expect(await showsLivesIndicator(page), "no visible lives indicator").toBeNull();
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
-  await expect(page.getByTestId("skip")).toBeVisible();
-  // Nothing covers Skip on the board.
-  await page.getByTestId("skip").click({ trial: true });
-  const seen = await readSeen(page);
-  expect(values(seen.scene)[0]).toBe("box");
-  expect(isSubsequence(["closed", "locked", "board"], values(seen.stage)), `stages: ${values(seen.stage).join(" -> ")}`).toBe(true);
-  expect(values(seen.stage)).not.toContain("opening");
+  await expect(page.getByTestId("skip")).toHaveCount(0);
+  // The Clear control is locked while the demon spells.
+  await expect(page.getByTestId("spirit-clear")).toBeDisabled();
 });
 
-test("three wrong letters bring the hand, then \"Wrong, Mia.\" with both buttons; Try again gives a fresh board; Read the letter ends on the final card", async ({ page }) => {
+test("the demon spells the word reversed, then the recipient enters N letters, and Clear and Backspace fix them (51.3)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openSample(page, "halloween", "dread");
+  const board = await summonDemon(page);
+  const lie = await waitDemonDone(page, SAMPLE.word);
+  expect(lie).toBe(reversed(SAMPLE.word));
+  // Two letters, then Clear empties the strip.
+  await enterOnBoard(page, "XQ");
+  await expect(page.getByTestId("spirit-clear")).toBeEnabled();
+  await page.getByTestId("spirit-clear").click();
+  await expect(board).toHaveAttribute("data-entered", "");
+  await expect(board).toHaveAttribute("data-progress", "0");
+  // One letter, then Backspace removes it.
+  await enterOnBoard(page, "Q");
+  await page.getByTestId("spirit-type").focus();
+  await page.keyboard.press("Backspace");
+  await expect(board).toHaveAttribute("data-entered", "");
+  // Still the board: wrong letters are not judged one by one.
+  await waitScene(page, "board", 1_000);
+  await expect(page.getByTestId("hand-scare")).toHaveCount(0);
+  // The whole word: the unlocked key.
+  await enterOnBoard(page, SAMPLE.word);
+  await waitScene(page, "keyOpen", 10_000);
+  await expect(page.getByTestId("key-modal")).toHaveAttribute("data-state", "unlocked");
+});
+
+test("the demon's word is the trap: the silence, the hand, \"Wrong, Mia.\" with only Try again; Try again gives a fresh board", async ({ page }) => {
   test.setTimeout(150_000);
   await openSample(page, "congrats", "dread");
-  await passSpirit(page, { answer: "wrong", word: SAMPLE.word });
-  const hand = await waitHand(page, "wrong");
+  const { hand } = await passDread(page, { word: SAMPLE.word, answer: "wrong-board" });
   await expect(hand).toBeAttached();
   const overlay = await waitScareMessage(page, "wrong", "Mia");
   await expect(overlay.getByRole("heading")).toHaveText("Wrong, Mia.");
-  await expect(page.getByTestId("scare-retry")).toHaveText("Try again");
-  await expect(page.getByTestId("scare-read")).toHaveText("Read the letter");
-  // The first button takes focus.
   await expect(page.getByTestId("scare-retry")).toBeFocused();
 
   const first = await readSeen(page);
   expect(isSubsequence(["board", "hand"], values(first.scene)), `scenes: ${values(first.scene).join(" -> ")}`).toBe(true);
-  expect(values(first.board)).toContain("wrong");
+  expect(values(first.scene)).not.toContain("keyOpen");
   expect(values(first.hand)[0], "the hand starts by emerging from the box").toBe("emerge");
   // The 450 ms black phase can fall between two samples on a busy WebKit run, so only impact -> message is required.
   expect(isSubsequence(["impact", "message"], values(first.overlay)), `overlay: ${values(first.overlay).join(" -> ")}`).toBe(true);
-  // The silence after the last wrong letter comes before the hand (SPIRIT.silenceBeforeScareMs).
-  expect(at(first.hand, "emerge") - at(first.board, "wrong")).toBeGreaterThanOrEqual(SPIRIT.silenceBeforeScareMs - 100);
+  // The silence after the N-th letter comes before the hand (SPIRIT.silenceBeforeScareMs).
+  const full = first.entered.find((m) => m.v === reversed(SAMPLE.word));
+  expect(full, "the board took the demon's word").toBeTruthy();
+  expect(first.hand[0].t - full!.t).toBeGreaterThanOrEqual(SPIRIT.silenceBeforeScareMs - 100);
 
   await retryAfterScare(page);
   await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
   await expect(page.getByTestId("hand-scare")).toHaveCount(0);
 
-  // The second scare (faster) ends the same way; this time read the letter.
-  await passSpirit(page, { answer: "wrong", word: SAMPLE.word });
-  await waitHand(page, "wrong");
+  // A wrong key ends the same way.
+  await passDread(page, { word: SAMPLE.word, answer: "wrong-key" });
   await waitScareMessage(page, "wrong", "Mia");
+  await retryAfterScare(page);
+
+  // Then the right word and key; the final card.
+  await passDread(page, { word: SAMPLE.word, answer: "right" });
   await readAfterScare(page);
   const cta = page.getByTestId("prank-cta");
   await expect(cta).toHaveText("Prank someone else");
@@ -155,129 +177,84 @@ test("three wrong letters bring the hand, then \"Wrong, Mia.\" with both buttons
   await expect(page.getByTestId("final-card")).toContainText("With love, Alex");
 });
 
-test("a wrong letter is rejected and keeps the letters already spelled; the hand waits for the last life (51.3, 51.5)", async ({ page }) => {
-  test.setTimeout(120_000);
-  await openSample(page, "halloween", "dread");
-  await waitScene(page, "board", 15_000);
-  const board = page.getByTestId("spirit-board");
-  const input = page.getByTestId("spirit-type");
-  await input.focus();
-  // The first letter right, then straight on to a wrong one (a planchette left resting on a letter would
-  // select it again after a while).
-  await page.keyboard.press(SAMPLE.word[0]);
-  await expect(board).toHaveAttribute("data-progress", "1");
-  await missLetters(page, { word: SAMPLE.word, count: 1 });
-  await expect(board).toHaveAttribute("data-progress", "1");
-  await expect(page.getByTestId("spirit-spelled")).toContainText(SAMPLE.word[0]);
-  await missLetters(page, { word: SAMPLE.word, count: 1 });
-  await expect(board).toHaveAttribute("data-progress", "1");
-  // Two misses: still the board, no hand.
-  await waitScene(page, "board", 1_000);
-  await expect(page.getByTestId("hand-scare")).toHaveCount(0);
-  expect(await showsLivesIndicator(page), "no visible lives indicator after two misses").toBeNull();
-  await missLetters(page, { word: SAMPLE.word, count: 1 });
-  await waitHand(page, "wrong");
-  await waitScareMessage(page, "wrong", "Mia");
-  await readAfterScare(page);
-});
-
-test("the right word ALEX opens the box, then the hand comes anyway with only Read the letter", async ({ page }) => {
+test("the right word and key ALEX open the box, then the hand comes anyway with only Read the letter", async ({ page }) => {
   test.setTimeout(120_000);
   await openSample(page, "congrats", "dread");
-  await passSpirit(page, { answer: "right", word: SAMPLE.word });
-  await waitScene(page, "opened", 10_000);
-  await waitHand(page, "tooEasy");
+  await passDread(page, { word: SAMPLE.word, answer: "right" });
   await waitScareMessage(page, "tooEasy", "Mia");
   await expect(page.getByTestId("impact-overlay").getByRole("heading")).toHaveText(impactLineFor("tooEasy", "Mia"));
-  await expect(page.getByTestId("scare-retry")).toHaveCount(0);
   await expect(page.getByTestId("scare-read")).toBeFocused();
   const seen = await readSeen(page);
-  expect(values(seen.board)).toContain("right");
-  expect(isSubsequence(["board", "opened", "hand"], values(seen.scene)), `scenes: ${values(seen.scene).join(" -> ")}`).toBe(true);
-  // The opened box holds for SPIRIT.tooEasyHoldMs before the hand.
-  expect(at(seen.hand, "emerge") - at(seen.scene, "opened")).toBeGreaterThanOrEqual(SPIRIT.tooEasyHoldMs - 150);
-  await readAfterScare(page, { kind: "tooEasy" });
+  expect(isSubsequence(["board", "keyOpen", "lettered", "hand"], values(seen.scene)), `scenes: ${values(seen.scene).join(" -> ")}`).toBe(true);
+  await readAfterScare(page);
   await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
 });
 
-test("the judges' letter with the keyboard only: KIRO opens the box, the scare, Read the letter (44, 22.2)", async ({ page }) => {
+test("the judges' letter with the keyboard only: KIRO on the board and as the key, the scare, Read the letter (44, 22.2)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
   await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
-  await waitScene(page, "board", 15_000);
+  await summonDemon(page, { keyboard: true });
   await expect(page.getByTestId("spirit-clue")).toHaveText(DEMO.clue);
-  await passSpirit(page, { answer: "right", word: DEMO.word, keyboard: true });
-  await waitHand(page, "tooEasy");
+  await passDread(page, { word: DEMO.word, answer: "right", keyboard: true });
   await waitScareMessage(page, "tooEasy", DEMO.name);
-  await readAfterScare(page, { kind: "tooEasy", keyboard: true });
+  await readAfterScare(page, { keyboard: true });
   await expect(page.getByTestId("final-card")).toContainText("With love, the Wish & Dread team");
 });
 
-test("the judges' letter: three wrong letters say \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
+test("the judges' letter: the demon's ORIK says \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
   await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
-  await passSpirit(page, { answer: "wrong", word: DEMO.word, keyboard: true });
-  await waitHand(page, "wrong");
+  const { lie } = await passDread(page, { word: DEMO.word, answer: "wrong-board", keyboard: true });
+  expect(lie).toBe("ORIK");
   await waitScareMessage(page, "wrong", DEMO.name);
   await retryAfterScare(page, { keyboard: true });
   await expect(page.getByTestId("spirit-clue")).toHaveText(DEMO.clue);
 });
 
-test("Skip to Message on the board goes straight to the final card, with no scare", async ({ page }) => {
-  await openSample(page, "halloween", "dread");
-  await waitScene(page, "board", 15_000);
-  await page.getByTestId("skip").click();
-  await waitScene(page, "final", 3_000);
-  await expect(page.getByTestId("spirit-board")).toHaveCount(0);
-  await expect(page.getByTestId("hand-scare")).toHaveCount(0);
-  await expect(page.getByTestId("impact-overlay")).toHaveCount(0);
-  await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
-  const seen = await readSeen(page);
-  expect(values(seen.hand)).toEqual([]);
-});
-
-test("Mute works on the board; Mute and Skip are hidden during the hand and the impact, the message buttons lead on (48.2)", async ({ page }) => {
+test("Mute works on the board; Mute is hidden during the hand and the impact, the message button leads on (48.2)", async ({ page }) => {
   test.setTimeout(120_000);
   await openSample(page, "christmas", "dread");
-  await waitScene(page, "board", 15_000);
+  await summonDemon(page);
   const toggle = page.getByTestId("sound-toggle");
   const before = await toggle.getAttribute("aria-pressed");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
-  await passSpirit(page, { answer: "wrong", word: SAMPLE.word });
-  await waitHand(page, "wrong");
-  await expect(page.getByTestId("skip")).toBeHidden();
+  await passDread(page, { word: SAMPLE.word, answer: "wrong-board" });
   await expect(page.getByTestId("sound-toggle")).toBeHidden();
   await waitScareMessage(page, "wrong", "Mia");
   const seen = await readSeen(page);
   expect(seen.controlsDuringScare, "controls visible during the hand or the impact").toEqual([]);
-  await readAfterScare(page);
+  await retryAfterScare(page);
+  await expect(page.getByTestId("sound-toggle")).toBeVisible();
 });
 
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
   test("the board, the hand and the overlay still complete with reduced motion (48)", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(150_000);
     await openSample(page, "christmas", "dread");
-    await waitScene(page, "board", 15_000);
-    await expect(page.getByTestId("spirit-board")).toHaveClass(/\bspirit-reduced\b/);
-    await passSpirit(page, { answer: "wrong", word: SAMPLE.word });
-    await waitHand(page, "wrong");
+    const board = await summonDemon(page);
+    await expect(board).toHaveClass(/\bspirit-reduced\b/);
+    await passDread(page, { word: SAMPLE.word, answer: "wrong-board" });
     await expect(page.getByTestId("impact-overlay")).toHaveClass(/\bimpact-reduced\b/, { timeout: 25_000 });
-    await waitScareMessage(page, "wrong", "Mia");
+    await retryAfterScare(page);
+    await passDread(page, { word: SAMPLE.word, answer: "right" });
     await readAfterScare(page);
     await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
   });
 });
 
 test("no horizontal scroll at 360 px on the spirit board, and every letter is at least 44 px (22.1)", async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 360, height: 740 });
   await openSample(page, "congrats", "dread");
-  await waitScene(page, "board", 15_000);
+  await summonDemon(page);
+  await waitDemonDone(page, SAMPLE.word);
   // Let the board measure its space.
   await page.waitForTimeout(500);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -295,6 +272,7 @@ test("no horizontal scroll at 360 px on the spirit board, and every letter is at
 
 test("a published Dread card with no sender name falls back to BOO and the default clue (45)", async ({ page }) => {
   test.skip(test.info().project.name !== "chromium-desktop", "Server rule; one project is enough.");
+  test.setTimeout(120_000);
   const res = await page.request.post("/api/cards", {
     data: {
       publishRequestId: `spirit-anon-${Date.now().toString(36)}`.padEnd(26, "0"),
@@ -312,9 +290,10 @@ test("a published Dread card with no sender name falls back to BOO and the defau
   const { token } = (await res.json()) as { token: string };
   await page.goto(`/c/${token}`);
   await openCard(page);
-  await waitScene(page, "board", 15_000);
+  await waitKeyLocked(page);
+  await summonDemon(page);
   await expect(page.getByTestId("spirit-clue")).toHaveText(SPIRIT.clueDefault);
-  await passSpirit(page, { answer: "right", word: SPIRIT.fallbackWord });
+  await passDread(page, { word: SPIRIT.fallbackWord, answer: "right" });
   await waitHand(page, "tooEasy");
   await waitScareMessage(page, "tooEasy", "Mia");
 });

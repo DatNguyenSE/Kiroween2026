@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { fillBasics, goToStep, openAsRecipient, openCard, playingVideos, publish, waitScene } from "./helpers";
 
 // Requirements 31, 32 and 50: a Wish card has one clip slot in the Creator, no jumpscare, and its own onward
-// action. Since the gift box sprint the recipient gets the gift box: Open the box lifts the lid, shows the
-// occasion surprise and ends on the final card (no greeting clip, no ritual).
+// action. The recipient gets the wooden box: Open the box swings the lid open (stage `opening`), shows the
+// occasion surprise and ends on the final card (no greeting clip, no ritual, no key, no board).
 test("a Wish card has no jumpscare from creator to final card", async ({ page, browser }) => {
   test.setTimeout(120_000);
   await fillBasics(page, { recipient: "Mia", occasion: "congrats", sender: "Leo", mood: "wish" });
@@ -20,7 +20,8 @@ test("a Wish card has no jumpscare from creator to final card", async ({ page, b
   await expect(r.getByTestId("box-card")).toContainText("For Mia", { timeout: 60_000 });
   await expect(r.getByTestId("box-card")).toContainText("From Leo");
   await openCard(r);
-  await expect(r.getByTestId("gift-box")).toHaveAttribute("data-stage", /^(opening|open)$/);
+  await expect(r.getByTestId("wood-box")).toHaveAttribute("data-stage", /^(opening|open)$/);
+  await expect(r.getByTestId("key-modal")).toHaveCount(0);
   await waitScene(r, "final", 15_000);
   expect(await playingVideos(r)).toBe(0);
   await expect(r.getByTestId("scare-video")).toHaveCount(0);

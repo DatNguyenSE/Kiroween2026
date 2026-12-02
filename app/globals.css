@@ -1223,3 +1223,103 @@ body:has(.player-box[data-mood="wish"][data-scene="final"]:not([data-mode="previ
 .box-controls > .btn:hover:not(:disabled) {
   background: rgba(30, 20, 14, 0.78);
 }
+
+/* ---------- the wooden box flow (rituals contract, "Wooden box and the lying demon") ---------- */
+/* One candlelit Table with the WoodBox for every box scene. The stage size comes from .box-stage above. */
+.wood-stage > .w3t {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+}
+.wood-stage .wood-box-layer {
+  position: absolute;
+  inset: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.5s ease,
+    filter 0.5s ease;
+}
+/* The board slides onto the table between the candles; the box steps back, dimmed. */
+.wood-stage.is-board .wood-box-layer {
+  transform: translateY(-34%) scale(0.5);
+  opacity: 0.32;
+  filter: blur(1px) brightness(0.7);
+  pointer-events: none;
+}
+.wood-board-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  animation: wood-board-in 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+/* The board brings its own two candles: the table's pair burns out of view while it is down, so the table never
+   shows four. */
+.wood-stage .w3t-candle {
+  transition: opacity 0.5s ease;
+}
+.wood-stage.is-board .w3t-candle {
+  opacity: 0;
+}
+/* The table is the Player's: the board brings only itself and its two candles. */
+.wood-board-layer > .spirit {
+  background: transparent;
+}
+.wood-board-layer > .spirit > .spirit-table {
+  display: none;
+}
+@keyframes wood-board-in {
+  from {
+    opacity: 0;
+    transform: translateY(8%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* At the key lock, Mute sits above the modal's dimmed scene (the modal is at z-index 950). */
+.box-controls.is-over-modal {
+  position: relative;
+  z-index: 960;
+}
+/* The final card: the table and the box stay mounted behind it, soft and dim. */
+.player-box[data-scene="final"] {
+  position: relative;
+  isolation: isolate;
+}
+.wood-stage.is-backdrop {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 0;
+  width: min(100vw, 1040px);
+  height: 100%;
+  min-height: 480px;
+  margin: 0;
+  transform: translateX(-50%);
+  opacity: 0.42;
+  filter: blur(1.5px) saturate(0.9);
+  pointer-events: none;
+  animation: fade-in 1.2s ease both;
+}
+.player-box:has(.w3b-christmas) {
+  --final-ribbon: #9e1b22;
+}
+.player-box:has(.w3b-halloween) {
+  --final-ribbon: #e0761f;
+}
+.player-box:has(.w3b-congrats) {
+  --final-ribbon: #c9a35a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wood-stage .wood-box-layer {
+    transition: opacity 0.3s ease;
+  }
+  .wood-stage.is-board .wood-box-layer {
+    transform: none;
+    opacity: 0;
+  }
+  .wood-board-layer {
+    animation: fade-in 0.3s ease both;
+  }
+}
