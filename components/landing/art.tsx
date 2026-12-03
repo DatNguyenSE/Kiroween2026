@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Mood, OccasionId } from "@/lib/cards/types";
 
 /**
@@ -72,40 +71,6 @@ export function ShowCard({
   );
 }
 
-/**
- * The last How it works step, played out: the card slides into the envelope, the flap folds down, the wax
- * seal is pressed on, then the link appears and gets copied (landing.css `.se`). "Seal it again" replays it
- * by mounting a fresh copy. Reduced motion shows the sealed envelope straight away.
- */
-function SealAndSend({ mood }: { mood: Mood }) {
-  const [take, setTake] = useState(0);
-  return (
-    <div className="sa-send">
-      <div key={take} className="sa-send-art" aria-hidden="true">
-        <div className={`se se-${mood}`}>
-          <span className="se-back" />
-          <span className="se-card" />
-          <span className="se-front" />
-          <span className="se-flap" />
-          <span className="se-seal">
-            <span>{mood === "dread" ? "D" : "W"}</span>
-          </span>
-        </div>
-        <div className="sa-link">
-          <span>wishanddread.app/c/••••••</span>
-          <span className="sa-btn">
-            <span className="sa-btn-a">Copy link</span>
-            <span className="sa-btn-b">Copied</span>
-          </span>
-        </div>
-      </div>
-      <button key={`r${take}`} type="button" className="se-again" onClick={() => setTake((n) => n + 1)}>
-        Seal it again
-      </button>
-    </div>
-  );
-}
-
 /** A postage stamp with perforated edges. */
 export function Stamp({ mood, className = "" }: { mood: Mood; className?: string }) {
   return (
@@ -125,46 +90,6 @@ export function Stamp({ mood, className = "" }: { mood: Mood; className?: string
   );
 }
 
-/** Fixed little stars (Wish) or embers (Dread) scattered over the hero band. */
-const SPARKS = [
-  [6, 18, 1],
-  [12, 64, 0.7],
-  [19, 34, 0.5],
-  [24, 82, 1],
-  [31, 12, 0.6],
-  [36, 58, 0.8],
-  [41, 90, 0.5],
-  [58, 8, 0.7],
-  [63, 88, 0.9],
-  [69, 30, 0.5],
-  [74, 70, 1],
-  [80, 14, 0.6],
-  [86, 50, 0.8],
-  [91, 84, 0.5],
-  [95, 26, 1],
-  [47, 4, 0.5],
-  [53, 94, 0.6],
-] as const;
-export function Sparks({ mood }: { mood: Mood }) {
-  return (
-    <svg className={`sparks sparks-${mood}`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {SPARKS.map(([x, y, s], i) =>
-        mood === "wish" ? (
-          <path
-            key={i}
-            className="spark"
-            style={{ ["--i" as string]: i }}
-            transform={`translate(${x} ${y}) scale(${s * 0.9} ${s * 1.6})`}
-            d="M0 -1.6 C0.2 -0.4 0.4 -0.2 1.6 0 C0.4 0.2 0.2 0.4 0 1.6 C-0.2 0.4 -0.4 0.2 -1.6 0 C-0.4 -0.2 -0.2 -0.4 0 -1.6Z"
-          />
-        ) : (
-          <circle key={i} className="spark" style={{ ["--i" as string]: i }} cx={x} cy={y} r={s * 0.45} />
-        ),
-      )}
-    </svg>
-  );
-}
-
 /** Line icons for the occasion chips. Same outline in both moods. */
 export function OccasionIcon({ id }: { id: OccasionId }) {
   const paths: Record<OccasionId, string> = {
@@ -175,55 +100,5 @@ export function OccasionIcon({ id }: { id: OccasionId }) {
     <svg className="oc-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d={paths[id]} />
     </svg>
-  );
-}
-
-/** The illustration for one How it works step. Built from the same pieces as the real Creator. */
-export function StepArt({ mood, index }: { mood: Mood; index: number }) {
-  const dread = mood === "dread";
-  return (
-    <div className={`sa sa-${mood}`} data-step={index} aria-hidden={index === 3 ? undefined : true}>
-      {index === 0 && (
-        <div className="sa-write">
-          <div className="sa-field">
-            <span className="sa-label">To</span>
-            <span className="sa-value">Mia</span>
-          </div>
-          <div className="sa-field sa-field-tall">
-            <span className="sa-label">Your message</span>
-            <span className="sa-value sa-typing">{dread ? "Merry Christmas, Mia! Nothing to fear here." : "Merry Christmas, Mia! May your days be bright."}</span>
-          </div>
-        </div>
-      )}
-      {index === 1 && (
-        <div className="sa-clip">
-          <div className="sa-phone">
-            <span className="sa-phone-glow" />
-            <span className="sa-play" />
-          </div>
-          <div className="sa-chips">
-            <span className="sa-chip sa-on">Built-in</span>
-            <span className="sa-chip">Upload my own</span>
-          </div>
-          <span className="sa-meter">
-            <i />
-            {dread ? "Scare checked: safe level" : "Sound checked"}
-          </span>
-        </div>
-      )}
-      {index === 2 && (
-        <div className="sa-preview">
-          <div className="sa-phone sa-phone-wide">
-            <span className="sa-phone-glow" />
-            <span className="sa-caption">Merry Christmas, Mia!</span>
-            <span className="sa-progress">
-              <i />
-            </span>
-          </div>
-          <span className="sa-pill">Private preview</span>
-        </div>
-      )}
-      {index === 3 && <SealAndSend mood={mood} />}
-    </div>
   );
 }

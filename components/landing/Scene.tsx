@@ -3,7 +3,9 @@
 import Link from "next/link";
 import type { Ref } from "react";
 import type { Mood } from "@/lib/cards/types";
-import { OccasionIcon, ShowCard, Sparks, StepArt } from "./art";
+import { OccasionIcon, ShowCard } from "./art";
+import { HowGrid } from "./HowGrid";
+import "./how.css";
 import { cornerWeb } from "./cobweb";
 import { bannerSrc, COPY, createHref, OCCASION_CHIPS } from "./content";
 
@@ -184,8 +186,6 @@ interface Props {
   /** The scene the visitor can use. Only it gets ids, so anchors and landmarks never repeat. */
   active: boolean;
   demo: boolean;
-  step: number;
-  onStep: (i: number) => void;
   primaryRef?: Ref<HTMLAnchorElement>;
   /** Dread-only decoration rendered inside the hero band (cobwebs). */
   heroExtra?: React.ReactNode;
@@ -197,7 +197,7 @@ interface Props {
  * The whole landing page in one mood: announcement bar, header, hero band with cards, occasion chips,
  * How it works, examples and footer. Elements that change into each other share a `data-key`.
  */
-export function Scene({ mood, active, demo, step, onStep, primaryRef, heroExtra, chipsExtra }: Props) {
+export function Scene({ mood, active, demo, primaryRef, heroExtra, chipsExtra }: Props) {
   const c = COPY[mood];
   const dread = mood === "dread";
   const id = (name: string) => (active ? name : undefined);
@@ -303,52 +303,20 @@ export function Scene({ mood, active, demo, step, onStep, primaryRef, heroExtra,
             <Web id="w-how-br" corner="br" size={230} seed={22} />
           </>
         )}
-        <div className="lp-how-list" data-key="how-list">
+        <div className="lp-how-head">
           <h2 id={id("how-h")} className="lp-kicker">
             {c.howLabel}
           </h2>
-          <div role="tablist" aria-label={c.howLabel} aria-orientation="vertical" className="lp-tabs">
-            {c.steps.map((s, i) => (
-              <button
-                key={s.title}
-                type="button"
-                role="tab"
-                id={id(`how-tab-${i}`)}
-                aria-selected={step === i}
-                aria-controls={id("how-panel")}
-                tabIndex={step === i ? 0 : -1}
-                className="lp-tab"
-                onClick={() => onStep(i)}
-                onMouseEnter={() => onStep(i)}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowDown" || e.key === "ArrowRight") onStep((i + 1) % c.steps.length);
-                  if (e.key === "ArrowUp" || e.key === "ArrowLeft") onStep((i + c.steps.length - 1) % c.steps.length);
-                }}
-              >
-                <span className="lp-tab-title">
-                  <span className="lp-tab-num" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  {s.title}
-                </span>
-                <span className="lp-tab-body">{s.body}</span>
-              </button>
-            ))}
-          </div>
+          <p className="lp-how-title">{c.howTitle}</p>
         </div>
-        <div className="lp-how-art" data-key="how-art">
-          <div className="lp-how-panel" role="tabpanel" id={id("how-panel")} aria-labelledby={id(`how-tab-${step}`)}>
-            <Sparks mood={mood} />
-            <StepArt mood={mood} index={step} />
-          </div>
-          <div className="lp-how-actions">
-            <a className="lp-ghost" href="#examples">
-              See examples
-            </a>
-            <Link className="lp-pill lp-pill-solid" href={createHref(mood)}>
-              {c.primary}
-            </Link>
-          </div>
+        <HowGrid mood={mood} steps={c.steps} />
+        <div className="lp-how-actions">
+          <a className="lp-ghost" href="#examples">
+            See examples
+          </a>
+          <Link className="lp-pill lp-pill-solid" href={createHref(mood)}>
+            {c.primary}
+          </Link>
         </div>
       </section>
 

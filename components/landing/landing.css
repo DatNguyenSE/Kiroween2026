@@ -638,10 +638,6 @@
 /* ================= How it works ================= */
 
 .lp-how {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 72px);
-  align-items: center;
   max-width: 1200px;
   margin: 0 auto;
   padding: clamp(56px, 8vw, 96px) var(--gutter);
@@ -656,596 +652,22 @@
 .lp-center {
   text-align: center;
 }
-.lp-tabs {
-  display: grid;
-  gap: 6px;
-}
-.lp-tab {
-  all: unset;
-  display: grid;
-  gap: 8px;
-  padding: 6px 0;
-  cursor: pointer;
-  border-radius: 8px;
-}
-.lp-tab:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 4px;
-}
-.lp-tab-title {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-family: var(--serif);
-  font-size: clamp(28px, 3.3vw, 44px);
-  line-height: 1.12;
-  color: var(--w-mute);
-  transition: color 0.3s ease;
-}
-.lp-tab:hover .lp-tab-title {
-  color: #7d879a;
-}
-.lp-tab[aria-selected="true"] .lp-tab-title {
-  color: var(--w-ink);
-}
+
 /* The step number in a little gold seal; the open step gets it filled. */
-.lp-tab-num {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1.5px solid currentColor;
-  font-family: var(--font-ui);
-  font-size: 17px;
-  font-weight: 700;
-  transition:
-    background 0.3s ease,
-    color 0.3s ease,
-    border-color 0.3s ease;
-}
-.lp-tab[aria-selected="true"] .lp-tab-num {
-  border-color: #b8893a;
-  background: radial-gradient(circle at 35% 30%, #f6e2a8, #c99a45 70%);
-  color: #3a2a10;
-  box-shadow: 0 4px 10px -4px rgba(120, 80, 20, 0.6);
-}
-.lp-tab-body {
-  display: none;
-  padding-left: 56px;
-  max-width: 44ch;
-  font-size: 17px;
-  line-height: 1.55;
-  color: var(--w-ink-soft);
-}
-.lp-tab[aria-selected="true"] .lp-tab-body {
-  display: block;
-  animation: lp-fade-up 0.4s ease both;
-}
-@keyframes lp-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.lp-how-art {
-  display: grid;
-  gap: 18px;
-}
-.lp-how-panel {
-  position: relative;
-  overflow: hidden;
-  aspect-ratio: 5 / 4;
-  border-radius: 22px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.35)),
-    url("/mood/scene/garden-wish.webp") 70% 60% / cover;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 24px 50px -30px rgba(20, 28, 48, 0.55);
-}
-.lp-how-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-}
 
 /* ---------- Step illustrations ---------- */
 
-.sa {
-  position: relative;
-  z-index: 1;
-  width: min(82%, 380px);
-  animation: lp-fade-up 0.45s ease both;
-}
-.sa-write {
-  display: grid;
-  gap: 12px;
-  padding: 22px;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 24px 40px -22px rgba(20, 28, 48, 0.55);
-}
-.sa-field {
-  display: grid;
-  gap: 6px;
-}
-.sa-label {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--w-ink);
-}
-.sa-value {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1.5px solid #bcc3d0;
-  font-size: 15px;
-  color: var(--w-ink);
-}
-.sa-field-tall .sa-value {
-  min-height: 72px;
-}
-.sa-typing::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -2px;
-  background: currentColor;
-  animation: lp-caret 1.1s steps(1) infinite;
-}
-@keyframes lp-caret {
-  50% {
-    opacity: 0;
-  }
-}
-.sa-clip,
-.sa-preview,
-.sa-send {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-}
-.sa-phone {
-  position: relative;
-  width: 132px;
-  aspect-ratio: 9 / 16;
-  border-radius: 18px;
-  overflow: hidden;
-  background: linear-gradient(160deg, #f6c6b0, #e9a4a9 55%, #c7b0e0);
-  box-shadow:
-    0 0 0 6px #1f2a44,
-    0 26px 40px -18px rgba(20, 28, 48, 0.6);
-}
-.sa-phone-wide {
-  width: 150px;
-}
-.sa-phone-glow {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.7) 0 6px, transparent 7px),
-    radial-gradient(circle at 70% 55%, rgba(255, 255, 255, 0.6) 0 4px, transparent 5px),
-    radial-gradient(circle at 45% 78%, rgba(255, 255, 255, 0.5) 0 5px, transparent 6px);
-}
-.sa-play {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-}
-.sa-play::after {
-  content: "";
-  position: absolute;
-  left: 17px;
-  top: 13px;
-  border-style: solid;
-  border-width: 9px 0 9px 14px;
-  border-color: transparent transparent transparent var(--w-ink);
-}
-.sa-chips {
-  display: flex;
-  gap: 8px;
-}
-.sa-chip {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1.5px solid #bcc3d0;
-  background: #fff;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--w-ink);
-}
-.sa-chip.sa-on {
-  background: var(--w-ink);
-  border-color: var(--w-ink);
-  color: #fff;
-}
-.sa-meter {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #edf7f0;
-  color: #1d4a2b;
-  font-size: 14px;
-  font-weight: 700;
-}
-.sa-meter i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #2f6f3e;
-}
-.sa-caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 20%;
-  text-align: center;
-  font-family: var(--serif);
-  font-size: 15px;
-  color: #fff;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-.sa-progress {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
-  height: 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.4);
-  overflow: hidden;
-}
-.sa-progress i {
-  display: block;
-  width: 40%;
-  height: 100%;
-  background: #fff;
-  animation: lp-progress 4s linear infinite;
-}
-@keyframes lp-progress {
-  from {
-    width: 0;
-  }
-  to {
-    width: 100%;
-  }
-}
-.sa-pill {
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--w-ink);
-  font-size: 14px;
-  font-weight: 700;
-}
 /* ---------- Seal and send: the card goes in, the flap folds down, the wax seal is pressed on ---------- */
 
-.sa-send {
-  position: relative;
-}
-.sa-send-art {
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-}
-.se {
-  --w: 210px;
-  position: relative;
-  width: var(--w);
-  aspect-ratio: 4 / 3;
-  margin-top: 72px;
-  perspective: 700px;
-  animation: se-settle 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1.55s both;
-}
-.se > span {
-  position: absolute;
-  border-radius: 6px;
-}
-.se-back {
-  inset: 0;
-  z-index: 0;
-  background: #d7b98c;
-  box-shadow: 0 20px 40px -20px rgba(20, 28, 48, 0.55);
-}
 /* The card: a little white greeting with a title and two lines of writing. */
-.se-card {
-  z-index: 2;
-  left: 9%;
-  right: 9%;
-  top: 6%;
-  bottom: 8%;
-  border-radius: 4px !important;
-  background:
-    linear-gradient(#b8893a, #b8893a) 50% 22% / 46% 7px no-repeat,
-    linear-gradient(#c9ccd4, #c9ccd4) 50% 42% / 62% 4px no-repeat,
-    linear-gradient(#c9ccd4, #c9ccd4) 50% 54% / 50% 4px no-repeat,
-    #fffdf7;
-  box-shadow:
-    inset 0 0 0 5px #fffdf7,
-    inset 0 0 0 6px #e4cf9c,
-    0 4px 10px rgba(20, 28, 48, 0.18);
-  animation: se-card-in 0.7s cubic-bezier(0.5, 0, 0.3, 1) 0.15s both;
-}
-.se-front {
-  inset: 0;
-  z-index: 3;
-  background: linear-gradient(180deg, #e8cfa4, #dfc093);
-  clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%);
-  box-shadow: inset 0 -10px 20px rgba(120, 80, 30, 0.12);
-}
+
 /* The flap hinges on the top edge. Open, it stands behind the card showing its patterned liner; it turns
    edge-on halfway down, where it moves in front and shows the outside paper. */
-.se-flap {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 62%;
-  z-index: 1;
-  border-radius: 6px 6px 0 0 !important;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform-origin: 50% 0;
-  background: linear-gradient(180deg, #dcc092, #cfae7c);
-  animation: se-flap 0.62s cubic-bezier(0.55, 0, 0.35, 1) 0.85s both;
-}
-.se-seal {
-  z-index: 5;
-  left: calc(50% - 25px);
-  top: calc(62% - 30px);
-  width: 50px;
-  height: 50px;
-  border-radius: 47% 53% 50% 46% / 52% 46% 54% 48% !important;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 36% 30%, #c8323a, #8c1d2b 55%, #5e0f18);
-  box-shadow:
-    inset 0 0 0 4px rgba(0, 0, 0, 0.14),
-    inset 2px 3px 4px rgba(255, 255, 255, 0.25),
-    0 3px 6px rgba(60, 10, 15, 0.45);
-  animation: se-press 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 1.5s both;
-}
-.se-seal span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 220, 200, 0.35);
-  font-family: var(--serif);
-  font-size: 20px;
-  color: rgba(255, 225, 210, 0.85);
-  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35);
-}
+
 /* A ring of soft wax squeezed out round the stamp as it lands. */
-.se-seal::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-  border-radius: inherit;
-  border: 3px solid #8c1d2b;
-  opacity: 0;
-  animation: se-squish 0.6s ease-out 1.6s both;
-}
-@keyframes se-card-in {
-  from {
-    transform: translateY(-78%);
-  }
-}
-@keyframes se-flap {
-  0% {
-    z-index: 1;
-    transform: rotateX(180deg);
-    background:
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 6px, transparent 6px 18px),
-      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 18px),
-      #8c1d2b;
-  }
-  49% {
-    z-index: 1;
-    transform: rotateX(90deg);
-    background:
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 6px, transparent 6px 18px),
-      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 18px),
-      #8c1d2b;
-  }
-  51% {
-    z-index: 4;
-    transform: rotateX(88deg);
-    background: linear-gradient(180deg, #dcc092, #cfae7c);
-  }
-  100% {
-    z-index: 4;
-    transform: rotateX(0deg);
-    background: linear-gradient(180deg, #dcc092, #cfae7c);
-  }
-}
-@keyframes se-press {
-  0% {
-    opacity: 0;
-    transform: translateY(-34px) scale(1.9) rotate(-18deg);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(0.86, 0.8) rotate(4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes se-squish {
-  0% {
-    opacity: 0.8;
-    transform: scale(0.8);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.35);
-  }
-}
-@keyframes se-settle {
-  40% {
-    transform: translateY(5px) scaleY(0.97);
-  }
-}
-.sa-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 6px 6px 14px;
-  border-radius: 999px;
-  background: #fff;
-  font-size: 14px;
-  color: var(--w-ink-soft);
-  box-shadow: 0 12px 24px -14px rgba(20, 28, 48, 0.5);
-  animation: lp-fade-up 0.45s ease 2s both;
-}
-.sa-btn {
-  display: grid;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--w-ink);
-  color: #fff;
-  font-weight: 700;
-}
-.sa-btn > span {
-  grid-area: 1 / 1;
-  text-align: center;
-}
-.sa-btn-a {
-  animation: se-out 0.25s ease 2.9s both;
-}
-.sa-btn-b {
-  animation: se-in 0.3s ease 3s both;
-}
-@keyframes se-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-@keyframes se-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-.se-again {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1.5px solid var(--w-ink);
-  background: rgba(255, 253, 247, 0.92);
-  color: var(--w-ink);
-  font: 700 16px var(--font-ui);
-  cursor: pointer;
-  animation: lp-fade-up 0.4s ease 3.2s both;
-}
-.se-again:hover {
-  background: #fff;
-}
-.se-again:focus-visible {
-  outline: 3px solid var(--w-ink);
-  outline-offset: 3px;
-}
+
 /* Dread: a black envelope, a blood-red liner and a dripping seal. */
-.se-dread .se-back {
-  background: #1b1416;
-  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.9);
-}
-.se-dread .se-front {
-  background: linear-gradient(180deg, #2a2224, #1a1315);
-  box-shadow: inset 0 -10px 20px rgba(0, 0, 0, 0.4);
-}
-.se-dread .se-flap {
-  background: linear-gradient(180deg, #2f2629, #221a1c);
-  animation-name: se-flap-dread;
-}
-.se-dread .se-card {
-  background:
-    linear-gradient(#7a1015, #7a1015) 50% 22% / 46% 7px no-repeat,
-    linear-gradient(#8a7a66, #8a7a66) 50% 42% / 62% 4px no-repeat,
-    linear-gradient(#8a7a66, #8a7a66) 50% 54% / 50% 4px no-repeat,
-    #e6d6b4;
-  box-shadow:
-    inset 0 0 0 5px #e6d6b4,
-    inset 0 0 0 6px #7a5a3a,
-    0 4px 10px rgba(0, 0, 0, 0.5);
-}
-.se-dread .se-seal {
-  background: radial-gradient(circle at 36% 30%, #b0141c, #6e0a10 55%, #3a0306);
-}
-.se-dread .se-seal span {
-  font-family: var(--font-creep);
-  font-size: 22px;
-}
-.se-dread .se-seal::before {
-  content: "";
-  position: absolute;
-  left: 58%;
-  top: 80%;
-  width: 6px;
-  height: 22px;
-  border-radius: 0 0 4px 4px;
-  background: #6e0a10;
-  transform-origin: top;
-  animation: se-drip 1.4s cubic-bezier(0.5, 0, 0.9, 0.6) 2.1s both;
-}
-.se-dread .se-seal::after {
-  border-color: #6e0a10;
-}
-@keyframes se-drip {
-  from {
-    transform: scaleY(0);
-  }
-}
-@keyframes se-flap-dread {
-  0% {
-    z-index: 1;
-    transform: rotateX(180deg);
-    background: repeating-radial-gradient(circle at 50% 120%, #6e0a10 0 8px, #4a050a 8px 16px);
-  }
-  49% {
-    z-index: 1;
-    transform: rotateX(90deg);
-    background: repeating-radial-gradient(circle at 50% 120%, #6e0a10 0 8px, #4a050a 8px 16px);
-  }
-  51% {
-    z-index: 4;
-    transform: rotateX(88deg);
-    background: linear-gradient(180deg, #2f2629, #221a1c);
-  }
-  100% {
-    z-index: 4;
-    transform: rotateX(0deg);
-    background: linear-gradient(180deg, #2f2629, #221a1c);
-  }
-}
-.lp-dread .se-again {
-  border-color: rgba(233, 226, 208, 0.5);
-  background: rgba(10, 3, 4, 0.85);
-  color: var(--d-bone);
-}
-.lp-dread .se-again:focus-visible {
-  outline-color: var(--d-bone);
-}
+
 /* ================= Examples ================= */
 
 .lp-examples {
@@ -1524,74 +946,7 @@
 .lp-dread .lp-chip-dot {
   background: hsl(calc(var(--c) * 12 + 350) 60% 18%);
 }
-.lp-dread .lp-tab-title {
-  font-family: var(--font-letter);
-  color: rgba(233, 226, 208, 0.3);
-}
-.lp-dread .lp-tab:hover .lp-tab-title {
-  color: rgba(233, 226, 208, 0.55);
-}
-.lp-dread .lp-tab[aria-selected="true"] .lp-tab-title {
-  color: var(--d-bone);
-}
-.lp-dread .lp-tab-body {
-  color: var(--d-bone-soft);
-}
-.lp-dread .lp-how-panel {
-  background:
-    linear-gradient(180deg, rgba(8, 2, 3, 0.35), rgba(8, 2, 3, 0.6)),
-    url("/mood/scene/garden-dread.webp") 70% 60% / cover;
-  box-shadow:
-    inset 0 0 0 1px rgba(233, 226, 208, 0.1),
-    0 24px 50px -24px rgba(0, 0, 0, 0.9);
-}
-.lp-dread .lp-tab[aria-selected="true"] .lp-tab-num {
-  border-color: #6e0f14;
-  background: radial-gradient(circle at 35% 30%, #c8323a, #6e0f14 70%);
-  color: var(--d-bone);
-  box-shadow: 0 0 14px rgba(196, 30, 37, 0.45);
-}
-.lp-dread .sa-write,
-.lp-dread .sa-link,
-.lp-dread .sa-pill,
-.lp-dread .sa-chip {
-  background: #160304;
-  color: var(--d-bone);
-  border-color: rgba(233, 226, 208, 0.25);
-}
-.lp-dread .sa-label,
-.lp-dread .sa-value {
-  color: var(--d-bone);
-  border-color: rgba(233, 226, 208, 0.25);
-}
-.lp-dread .sa-chip.sa-on,
-.lp-dread .sa-btn {
-  background: var(--d-rim);
-  border-color: var(--d-red);
-  color: var(--d-bone);
-}
-.lp-dread .sa-meter {
-  background: rgba(95, 225, 230, 0.12);
-  color: rgb(var(--d-ghost));
-}
-.lp-dread .sa-meter i {
-  background: rgb(var(--d-ghost));
-}
-.lp-dread .sa-phone {
-  background: linear-gradient(160deg, #3a0609, #070102);
-  box-shadow:
-    0 0 0 6px #000,
-    0 26px 40px -18px rgba(0, 0, 0, 0.8);
-}
-.lp-dread .sa-phone-glow {
-  background: radial-gradient(circle at 50% 42%, rgba(196, 30, 37, 0.55), transparent 45%);
-}
-.lp-dread .sa-play {
-  background: rgba(233, 226, 208, 0.9);
-}
-.lp-dread .sa-play::after {
-  border-left-color: #2a0407;
-}
+
 .lp-dread .lp-banner {
   color: var(--d-bone);
   background: #0d131a;
@@ -2043,8 +1398,7 @@
   animation-delay: calc(var(--t, 0ms) - 220ms);
 }
 /* Night falls on each example: the scene settles in from a little closer as the wash reaches it. */
-.lp[data-wash] .lp-dread .lp-banner-img,
-.lp[data-wash] .lp-dread .lp-how-panel {
+.lp[data-wash] .lp-dread .lp-banner-img {
   animation: lp-nightfall 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   animation-delay: var(--t, 0ms);
 }
@@ -2226,32 +1580,18 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-sway,
   .lp-leg,
-  .sa-typing::after,
-  .sa-progress i,
   .lp[data-phase="dread"] .lp-cta-dread::before,
   .lp[data-phase="dread"] .bb-goo i,
   .lp-banner-fog,
-  .se,
-  .se > span,
-  .se-seal::before,
-  .se-seal::after,
-  .sa-link,
-  .sa-btn > span,
-  .se-again,
-  .lp[data-wash] .lp-dread .lp-banner-img,
-  .lp[data-wash] .lp-dread .lp-how-panel {
+  .lp[data-wash] .lp-dread .lp-banner-img {
     animation: none;
   }
   .lp-banner-img {
     transition: none;
   }
   /* Sealed from the start: flap closed in front, link already copied. */
-  .se-flap {
-    z-index: 4;
-  }
-  .sa-btn-a {
-    opacity: 0;
-  }
+  
+  
   .lp-banner:hover .lp-banner-img,
   .lp-banner:focus-within .lp-banner-img {
     transform: none;
@@ -2328,9 +1668,6 @@
     translate: -62% 0;
     margin-top: -150px;
   }
-  .lp-how {
-    grid-template-columns: 1fr;
-  }
   .lp-banners {
     grid-template-columns: 1fr;
   }
@@ -2399,13 +1736,8 @@
   .lp-chips {
     gap: 8px;
   }
-  .se {
-    --w: 170px;
-    margin-top: 64px;
-  }
-  .sa-send-art {
-    gap: 12px;
-  }
+  
+  
   .lp-chip {
     padding-right: 14px;
   }
