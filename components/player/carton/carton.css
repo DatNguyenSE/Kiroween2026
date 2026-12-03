@@ -115,11 +115,15 @@
 .cs-fingers {
   opacity: 0;
 }
+/* A flap is only ever visible well away from its edge-on angle: near -100deg it renders as a thin sliver beside
+   the closed box, which read as "ghost flaps". It fades out early when closing and fades in late when opening. */
 .cs-flap {
   opacity: 0;
+  visibility: hidden;
   transition:
-    transform 0.45s cubic-bezier(0.5, 0, 0.75, 0.4) 0.25s,
-    opacity 0.12s linear 0.62s;
+    transform 0.45s cubic-bezier(0.5, 0, 0.75, 0.4) 0.05s,
+    opacity 0.12s linear 0.25s,
+    visibility 0s linear 0.37s;
 }
 /* The hinge lines (FLAPS in scripts/prepare-carton.ts): mid-points at 26% / 74%, 36.3%, axes tilted outwards. */
 .cs-flap-l {
@@ -142,19 +146,31 @@
 }
 .cs[data-open] .cs-flap {
   opacity: 1;
+  visibility: visible;
   transform: none;
   transition:
     transform 0.75s cubic-bezier(0.2, 0.8, 0.25, 1) 0.08s,
-    opacity 0.1s linear 0.08s;
+    opacity 0.12s linear 0.2s,
+    visibility 0s linear 0.2s;
 }
-/* letterDrop: the flaps fold back in, then the closed photo returns. */
-.cs[data-stage="letterDrop"] .cs-body,
-.cs[data-stage="letterDrop"] .cs-front {
-  transition-delay: 0.72s;
+/* Opening: the closed photo holds until the flaps have risen clear of edge-on, then the open body replaces it. */
+.cs[data-open] .cs-body,
+.cs[data-open] .cs-front,
+.cs[data-open] .cs-garland-open {
+  transition-delay: 0.2s;
 }
+.cs[data-open] .cs-closed,
+.cs[data-open] .cs-garland-closed {
+  transition-delay: 0.26s;
+}
+/* letterDrop: the flaps fold back in, then the closed photo returns while they are still clearly flaps. */
 .cs[data-stage="letterDrop"] .cs-closed,
 .cs[data-stage="letterDrop"] .cs-garland-closed {
-  transition-delay: 0.7s;
+  transition-delay: 0.24s;
+}
+.cs[data-stage="letterDrop"] .cs-body,
+.cs[data-stage="letterDrop"] .cs-front {
+  transition-delay: 0.38s;
 }
 
 /* jolt: the box jumps once against the lock. */
@@ -637,10 +653,13 @@
 .cs.is-reduced[data-stage="jolt"] .cs-box {
   animation: cs-fade 0.5s ease both;
 }
-.cs.is-reduced .cs-flap,
+.cs.is-reduced .cs-flap {
+  transform: none;
+  transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
 .cs.is-reduced[data-open] .cs-flap {
   transform: none;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.4s ease, visibility 0s linear 0s;
 }
 .cs.is-reduced .cs-card {
   transition: opacity 0.45s ease, filter 0.7s ease;
