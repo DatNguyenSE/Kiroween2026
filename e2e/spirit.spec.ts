@@ -13,6 +13,7 @@ import {
   showsLivesIndicator,
   spellOnBoard,
   summonDemon,
+  waitBoard,
   waitHand,
   waitKeyLocked,
   waitScareMessage,
@@ -92,14 +93,23 @@ function isSubsequence(needle: string[], hay: string[]): boolean {
   return i === needle.length;
 }
 
-test("Summon the demon brings the spell board with the clue; no demon, no clip, no lives, Mute stays, no Skip (45, 51.4)", async ({ page }) => {
+test("Summon the demon: the demon spells the word reversed while the board is locked, then the board takes letters; blood hints, no clip, no lives, Mute stays, no Skip (45, 51.4)", async ({ page }) => {
   expect(SAMPLE.word).toBe("ALEX");
   await openSample(page, "christmas", "dread");
-  const board = await summonDemon(page);
+  await waitKeyLocked(page);
+  await page.getByTestId("key-summon").click();
+  const demonBoard = page.getByTestId("spirit-board");
+  // The demon holds the board first: nothing can be entered.
+  await expect(demonBoard).toHaveAttribute("data-phase", "demon", { timeout: 10_000 });
+  await expect(page.getByTestId("spirit-letter-A")).toHaveAttribute("aria-disabled", "true");
+  const board = await waitBoard(page);
+  // It spelled the lie: ALEX reversed.
+  await expect(board.getByRole("status")).toContainText("The spirit spelled X E L A.");
   await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
-  // The spell board has no demon line and no blood-ink hints.
-  await expect(board).not.toContainText("Don't trust the demon.");
-  await expect(board).not.toContainText("The opposite of a lie is the truth.");
+  // The two blood-ink hints under the clue; no demon line.
+  await expect(page.getByTestId("spirit-hints")).toContainText("Don't trust the demon.");
+  await expect(page.getByTestId("spirit-hints")).toContainText("The opposite of a lie is the truth.");
+  await expect(page.getByTestId("spirit-demon")).toHaveCount(0);
   // Every letter is a real button.
   for (const ch of ["A", "M", "Z"]) await expect(page.getByTestId(`spirit-letter-${ch}`)).toHaveAccessibleName(`Letter ${ch}`);
   await expect(page.getByTestId("planchette")).toBeAttached();
@@ -110,6 +120,17 @@ test("Summon the demon brings the spell board with the clue; no demon, no clip, 
   await expect(page.getByTestId("skip")).toHaveCount(0);
   // Nothing to clear yet.
   await expect(page.getByTestId("spirit-clear")).toBeDisabled();
+});
+
+test("left alone, the planchette is lured to the demon's letter and back, and it chooses nothing", async ({ page }) => {
+  await openSample(page, "christmas", "dread");
+  const board = await summonDemon(page);
+  // ALEX reversed is XELA: the first lure goes to X, 4 to 6 s after the planchette settles at its start
+  // (headless WebKit runs few animation frames, so the settle can take several seconds there).
+  const pull = page.locator(".spirit-board > .spirit-mark-pull");
+  await expect(pull).toHaveText("X", { timeout: 20_000 });
+  await expect(pull).toHaveCount(0, { timeout: 8_000 });
+  await expect(board).toHaveAttribute("data-entered", "");
 });
 
 test("the board judges only the N-th letter, and Clear and Backspace fix them (51.3)", async ({ page }) => {

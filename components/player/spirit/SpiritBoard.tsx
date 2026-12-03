@@ -54,7 +54,15 @@
  * (TABLE_TILT_DEG) on the room's table behind it, and pointer input undoes that perspective. onResult is
  * never called.
  *
- * Reduced motion: no drift, no spring or glide (the planchette jumps), opacity-only feedback.
+ * entry="spell" with `liar` (the carton Dread board, "the lying demon"): as spell, plus the demon. Phase `demon`
+ * first (data-phase="demon"): the planchette spells the word REVERSED by itself, exactly as in after-demon,
+ * while nothing can be entered. Two blood-ink hints sit under the clue ("Don't trust the demon." and "The
+ * opposite of a lie is the truth."); there is no demon line. Then phase `entry`: a held planchette is pulled
+ * toward the demon's letter for the current position (not a random letter), and after a random gap
+ * (LURE_EVERY_MS) a planchette nobody holds slides by itself to that letter, rests on it trembling, and slides
+ * back to its start. The lure never selects a letter; grabbing, tapping or typing cancels it.
+ *
+ * Reduced motion: no drift, no lure, no spring or glide (the planchette jumps), opacity-only feedback.
  * Flashing: the candle flare is one soft swell per selection, at most one every 400 ms (under 3 per second).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -101,6 +109,8 @@ export interface SpiritBoardProps {
   entry?: "free" | "after-demon" | "spell";
   /** after-demon and spell: fires once with the N entered letters. */
   onEntered?: (value: string) => void;
+  /** spell only: the demon spells the word reversed first, the blood hints show, and the planchette is lured to its lie. */
+  liar?: boolean;
 }
 
 type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove" | "demon" | "home";
@@ -119,6 +129,20 @@ const TABLE_TILT_DEG = 22;
 const TABLE_PERSPECTIVE = 2.4;
 /** Spell: how hard the ghost pulls a held planchette toward a wrong letter (share of the distance). */
 const HELD_PULL = 0.2;
+/** Liar: a planchette nobody holds is lured to the demon's letter after a random gap in this range (ms). */
+const LURE_EVERY_MS = [4000, 6000] as const;
+/** Liar: the lure's glide to the letter and its rest there, before it slides home. */
+const LURE_GLIDE_MS = 900;
+const LURE_HOLD_MS = 700;
+
+interface Lure {
+  from: Spot;
+  to: Spot;
+  ch: string;
+  start: number;
+  bend: number;
+}
+const lureGap = () => LURE_EVERY_MS[0] + Math.random() * (LURE_EVERY_MS[1] - LURE_EVERY_MS[0]);
 
 interface DemonMove {
   from: Spot;
@@ -168,15 +192,20 @@ export function SpiritBoard({
   demonWord,
   entry = "free",
   onEntered,
+  liar: liarProp = false,
 }: SpiritBoardProps) {
   const target = useMemo(() => normalizeSpiritWord(word) || "BOO", [word]);
   const afterDemon = entry === "after-demon";
   const spell = entry === "spell";
+  /** The carton board with the lying demon. */
+  const liar = spell && liarProp;
+  /** The demon spells its lie before the recipient may enter letters. */
+  const demonFirst = afterDemon || liar;
   /** Letters are accepted as entered and judged by the Player, not the board. */
   const unjudged = afterDemon || spell;
   /** The demon's lie: the word reversed (POD -> DOP). */
   const lie = useMemo(() => [...(normalizeSpiritWord(demonWord ?? word) || target)].reverse().join(""), [demonWord, word, target]);
-  const [phase, setPhase] = useState<SpiritPhase>(afterDemon ? "demon" : "entry");
+  const [phase, setPhase] = useState<SpiritPhase>(demonFirst ? "demon" : "entry");
   /** How many of the demon's letters have appeared, and the one it is resting on. */
   const [demonShown, setDemonShown] = useState(0);
   const [demonAt, setDemonAt] = useState<{ ch: string; n: number } | null>(null);
@@ -250,17 +279,22 @@ export function SpiritBoard({
     /** When the last pull started (or the board appeared): the next pull waits for the drift interval. */
     lastDriftAt: 0,
     /** after-demon: who holds the planchette, the demon's current move, and the letters entered. */
-    phase: (afterDemon ? "demon" : "entry") as SpiritPhase,
+    phase: (demonFirst ? "demon" : "entry") as SpiritPhase,
     demon: null as DemonMove | null,
     entered: "",
     /** Spell: the glide back to the start after a release. */
     home: null as { from: Spot; start: number } | null,
+    /** Liar: the demon sliding a planchette nobody holds to its letter, and when the next lure may start. */
+    lure: null as Lure | null,
+    nextLureAt: Infinity,
   });
+  /** The latest goHome, for the frame loop (it is redefined every render). */
+  const goHomeRef = useRef<() => void>(() => undefined);
   const layoutRef = useRef(layout);
   const scaleRef = useRef(scale);
-  const props = useRef({ sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, unjudged, spell, lie });
+  const props = useRef({ sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, unjudged, spell, lie, liar });
   useEffect(() => {
-    props.current = { sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, unjudged, spell, lie };
+    props.current = { sfx, onResult, onMiss, onEntered, reduced, target, lives, afterDemon, unjudged, spell, lie, liar };
     scaleRef.current = scale;
     // A layout switch keeps the planchette on the same letter region: map it to the new start.
     if (layoutRef.current !== layout) {
@@ -309,6 +343,8 @@ export function SpiritBoard({
       s.lock = { ch, ms: 0 };
       s.dwell = { ch: "", ms: 0 };
       s.drift = null;
+      s.lure = null;
+      s.nextLureAt = performance.now() + lureGap();
       setPullAt(null);
       if (how !== "dwell") {
         s.crept = false;
@@ -437,7 +473,7 @@ export function SpiritBoard({
 
   // The demon spells its lie: the reversed word, one letter every DEMON_STEP_MS, then hands over the board.
   useEffect(() => {
-    if (!afterDemon) return;
+    if (!demonFirst) return;
     const s = sim.current;
     s.phase = "demon";
     s.mode = "demon";
@@ -481,13 +517,14 @@ export function SpiritBoard({
       s.vel = { x: 0, y: 0 };
       s.crept = true;
       s.lastDriftAt = performance.now();
+      s.nextLureAt = performance.now() + lureGap();
       setDemonAt(null);
       setPhase("entry");
       setMessage(`The spirit spelled ${letters.join(" ")}. Now enter ${props.current.target.length} letters.`);
       if (window.matchMedia("(pointer: fine)").matches) typeRef.current?.focus({ preventScroll: true });
     });
     return () => timers.forEach((id) => window.clearTimeout(id));
-  }, [afterDemon, lie]);
+  }, [demonFirst, lie]);
 
   // The frame loop: weight, friction, the possession, dwell selection and the candle lean.
   useEffect(() => {
@@ -558,6 +595,25 @@ export function SpiritBoard({
             tremble = k < 1 ? 0.35 : 0.8;
           }
         }
+      } else if (s.lure) {
+        // Liar: the demon slides the planchette nobody holds to its letter, trembling, then lets it go home.
+        const lu = s.lure;
+        const k = red ? 1 : Math.min(1, (t - lu.start) / LURE_GLIDE_MS);
+        const dx = lu.to.x - lu.from.x;
+        const dy = lu.to.y - lu.from.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const e = easeInOut(k);
+        const bow = Math.sin(Math.PI * k) * lu.bend;
+        const prev = { ...s.pos };
+        s.pos = { x: lu.from.x + dx * e + (-dy / len) * bow, y: lu.from.y + dy * e + (dx / len) * bow };
+        s.vel = { x: (s.pos.x - prev.x) / f, y: (s.pos.y - prev.y) / f };
+        s.target = { ...s.pos };
+        tremble = k < 1 ? 0.3 : 0.7;
+        if (t - lu.start >= LURE_GLIDE_MS + LURE_HOLD_MS) {
+          s.lure = null;
+          s.nextLureAt = t + HOME_MS + lureGap();
+          goHomeRef.current();
+        }
       } else if (s.mode === "home" && s.home) {
         // Spell: let go, it slides back to where it started, eased.
         const k = red ? 1 : Math.min(1, (t - s.home.start) / HOME_MS);
@@ -592,7 +648,7 @@ export function SpiritBoard({
       // Draw: the lens center sits at (0.5, 0.62) of the planchette.
       const sc = scaleRef.current;
       // The demon's hand shakes harder than a drift.
-      const amp = s.phase === "demon" ? 4.5 : 1;
+      const amp = s.phase === "demon" ? 4.5 : s.lure ? 3 : 1;
       const jx = tremble > 0 && !red ? (Math.sin(t / 23) * 1.6 + Math.sin(t / 61) * 1.2) * tremble * amp : 0;
       const jy = tremble > 0 && !red ? (Math.cos(t / 29) * 1.4 + Math.sin(t / 47) * 0.8) * tremble * amp : 0;
       const px = (s.pos.x + jx) * sc;
@@ -660,12 +716,29 @@ export function SpiritBoard({
       const soft = props.current.spell;
       if (s.phase === "demon") return;
       const every = SPIRIT.driftEveryMs * (soft ? 0.5 : gentle ? 1.4 : Math.max(0.45, 1 - 0.2 * s.misses));
+      // Liar: now and then the demon slides a planchette nobody holds to its letter for this position.
+      if (props.current.liar && (s.mode === "rest" || s.mode === "glide") && !s.lure && !s.done && !s.drift && now >= s.nextLureAt) {
+        const g = glyphOf(layoutRef.current, props.current.lie[s.progress] ?? "");
+        if (g) {
+          s.lure = { from: { ...s.pos }, to: { x: g.x, y: g.y }, ch: g.ch, start: now, bend: (Math.random() < 0.5 ? -1 : 1) * (30 + 30 * Math.random()) };
+          s.dwell = { ch: "", ms: 0 };
+          s.crept = true;
+          setPullAt(g.ch);
+          props.current.sfx?.("whisper");
+          props.current.sfx?.("scrape");
+          s.lastScrape = now;
+        } else s.nextLureAt = now + lureGap();
+        return;
+      }
       // Spell: only while the recipient holds it, as a resistance; never by itself.
       if (soft && s.mode !== "drag") return;
       if (s.done || (!s.awake && !soft) || s.drift || s.mode === "shove" || now - s.lastDriftAt < every) return;
       const lay = layoutRef.current;
       let toward: { ch: string; x: number; y: number } | undefined;
-      if (soft) {
+      if (soft && props.current.liar) {
+        // Liar: the demon tempts the hand toward its own lie for this position.
+        toward = glyphOf(lay, props.current.lie[s.progress] ?? "");
+      } else if (soft) {
         // A letter that is not in the word, near the planchette.
         const word = props.current.target;
         const near = lay.letters
@@ -759,6 +832,7 @@ export function SpiritBoard({
   const goHome = () => {
     const s = sim.current;
     s.drift = null;
+    s.lure = null;
     setPullAt(null);
     setState((st) => (st === "drifting" ? "asking" : st));
     s.dwell = { ch: "", ms: 0 };
@@ -774,6 +848,9 @@ export function SpiritBoard({
       props.current.sfx?.("scrape");
     }
   };
+  useEffect(() => {
+    goHomeRef.current = goHome;
+  });
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = sim.current;
     if (s.done || s.phase === "demon" || (e.pointerType === "mouse" && e.button !== 0)) return;
@@ -789,6 +866,11 @@ export function SpiritBoard({
     s.target = { ...s.pos };
     s.mode = "drag";
     s.home = null;
+    if (s.lure) {
+      s.lure = null;
+      setPullAt(null);
+    }
+    s.nextLureAt = performance.now() + lureGap();
     s.awake = true;
     s.crept = false;
     // Spell: the ghost takes hold about a second after the recipient does.
@@ -818,6 +900,7 @@ export function SpiritBoard({
     // A short tap (not a drag) chooses a letter, so a letter under the planchette stays reachable on touch.
     if (e.type !== "pointerup" || s.down.moved || Math.hypot(e.clientX - s.down.x, e.clientY - s.down.y) >= SPIDER.clickSlopPx) {
       if (props.current.spell && !s.done) goHome();
+      s.nextLureAt = performance.now() + HOME_MS + lureGap();
       return;
     }
     s.target = { ...s.pos };
@@ -842,7 +925,7 @@ export function SpiritBoard({
     if (/^[A-Z]$/.test(ch)) select(ch, "type");
   };
 
-  const locked = afterDemon && phase === "demon";
+  const locked = demonFirst && phase === "demon";
   const finished = state === "right" || state === "wrong" || (unjudged && entered.length >= target.length);
   const dread = progress / target.length;
   const style = {
@@ -961,7 +1044,7 @@ export function SpiritBoard({
       ref={rootRef}
       className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted", afterDemon && "spirit-after-demon", spell && "spirit-spell"].filter(Boolean).join(" ")}
       data-testid="spirit-board"
-      data-phase={afterDemon ? phase : spell ? "entry" : undefined}
+      data-phase={demonFirst ? phase : spell ? "entry" : undefined}
       data-entered={unjudged ? entered : undefined}
       data-state={state}
       data-progress={progress}
@@ -996,7 +1079,22 @@ export function SpiritBoard({
               {clue}
             </p>
             {/* On the smallest boards the rule would run into YES and NO: screen readers still get it. */}
-            <p className={boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
+            {liar && (
+              // The demon's board: the two hints scrawled in blood under the clue, in place of the rule.
+              <div className="spirit-hints spirit-hints-clue" data-testid="spirit-hints">
+                <p className="spirit-hint spirit-hint-a">
+                  Don&apos;t trust the demon.
+                  <i className="spirit-drip" style={{ left: "22%", ["--drip" as string]: "9px" } as CSSProperties} aria-hidden="true" />
+                  <i className="spirit-drip" style={{ left: "70%", ["--drip" as string]: "6px", animationDelay: "0.7s" } as CSSProperties} aria-hidden="true" />
+                </p>
+                <p className="spirit-hint spirit-hint-b">
+                  The opposite of a lie is the truth.
+                  <i className="spirit-drip" style={{ left: "34%", ["--drip" as string]: "7px", animationDelay: "0.3s" } as CSSProperties} aria-hidden="true" />
+                  <i className="spirit-drip" style={{ left: "86%", ["--drip" as string]: "10px", animationDelay: "1.1s" } as CSSProperties} aria-hidden="true" />
+                </p>
+              </div>
+            )}
+            <p className={liar || boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
               {unjudged
                 ? "The box opens only for the true word."
                 : isLid

@@ -58,8 +58,8 @@ const CAM_UP = new THREE.Vector3(0, 1, 0).addScaledVector(CAM_FWD, -CAM_FWD.y).n
 const GLASS_D = 0.22;
 /** How far the crawl travels toward the lens. */
 const CRAWL_Z = 0.2;
-/** Freeze time (ms after crawlEnd) from which nothing moves: 150 ms of stillness before the leap. */
-const STILL_FROM = HAND_MS.freezeEnd - HAND_MS.crawlEnd - 150;
+/** Freeze time (ms after crawlEnd) from which nothing moves: 100 ms of stillness before the leap. */
+const STILL_FROM = HAND_MS.freezeEnd - HAND_MS.crawlEnd - 100;
 /** Standing on its stump, palm to the viewer, fingertips leaning at the lens, cocked sideways. */
 const Q_NOTICE = Q_FACE.clone()
   .premultiply(new THREE.Quaternion().setFromAxisAngle(AX_X, 0.62))
@@ -120,14 +120,11 @@ function crawlPose(T: number, out: HandPose) {
   return out;
 }
 
-/** Noticed you: splayed claw, the middle finger bent backward at its tip, the index straight (it curls next). */
+/** Noticed you: splayed claw, the middle finger bent backward at its tip, the index straight. */
 const P_NOTICE = allFingers(pose([0.15, 0.5, 0.4], 0.42));
 P_NOTICE.thumb = pose([0.1, 0.35, 0.3], 0.75);
 P_NOTICE.index = pose([0, 0.08, 0.05], 0.3);
 P_NOTICE.middle = pose([0.1, 0.25, -0.35], 0.4);
-const P_NOTICE_CURLED = allFingers(pose([0, 0, 0]));
-for (const f of FINGERS) P_NOTICE_CURLED[f] = { flex: [...P_NOTICE[f].flex], spread: P_NOTICE[f].spread };
-P_NOTICE_CURLED.index = pose([0.85, 1.55, 1.25], 0.3);
 /** Flat on the glass: fingers splayed wide, the tips pressed back. */
 const P_PRESS = allFingers(pose([0.12, 0.02, -0.22], 0.5));
 P_PRESS.thumb = pose([-0.1, 0, -0.1], 0.85);
@@ -410,8 +407,8 @@ function animateFrame(c: FrameCtx, three: RootState): boolean {
       m.visible = true;
     }
   } else if (T < HAND_MS.freezeEnd) {
-    // It stops dead. Then, in two stop-motion snaps, it stands on its stump and turns its palm to you,
-    // cocks itself sideways, and one finger curls slowly. The last 150 ms nothing moves at all.
+    // It stops dead. Then, in two stop-motion snaps, it stands on its stump and turns its palm to you and
+    // cocks itself sideways. The last 100 ms nothing moves at all.
     const nt = T - HAND_MS.crawlEnd;
     if (st.crawlEnd.lengthSq() === 0) {
       // Jumped straight here (dev review): rebuild the end of the crawl.
@@ -421,12 +418,7 @@ function animateFrame(c: FrameCtx, three: RootState): boolean {
     const r = nt < 60 ? 0 : nt < 110 ? 0.6 : nt < 150 ? 0.92 : 1;
     crawlPose(stutter(HAND_MS.crawlEnd - 1), c.tmp);
     lerpPose(c.tmp, P_NOTICE, r, c.work);
-    const curl = smooth((nt - 160) / (STILL_FROM - 160));
-    const idx = c.work.index;
-    idx.flex[0] += (0.85 - idx.flex[0]) * curl;
-    idx.flex[1] += (1.55 - idx.flex[1]) * curl;
-    idx.flex[2] += (1.25 - idx.flex[2]) * curl;
-    if (nt < STILL_FROM) for (const f of FINGERS) if (f !== "index") c.work[f].flex[2] += jitter(sl * 45, SEED[f]) * 0.025 * r;
+    if (nt < STILL_FROM) for (const f of FINGERS) c.work[f].flex[2] += jitter(sl * 45, SEED[f]) * 0.025 * r;
     q.quaternion.slerpQuaternions(st.crawlQ, Q_NOTICE, r);
     noticePos(o.position, st.crawlEnd, r);
     front = r;
@@ -435,7 +427,7 @@ function animateFrame(c: FrameCtx, three: RootState): boolean {
     // Leap straight at the lens; the light dips out mid-flight and comes back on the palm.
     const l = (T - HAND_MS.freezeEnd) / (HAND_MS.leapEnd - HAND_MS.freezeEnd);
     const e = l * l * (1.7 - 0.7 * l);
-    lerpPose(P_NOTICE_CURLED, P_PRESS, smooth((l - 0.35) / 0.55), c.work);
+    lerpPose(P_NOTICE, P_PRESS, smooth((l - 0.35) / 0.55), c.work);
     for (const f of FINGERS) c.work[f].flex[2] += jitter(sl * 50, SEED[f]) * 0.1;
     if (st.crawlEnd.lengthSq() === 0) st.crawlEnd.set(Math.sin(Math.PI * 2.2) * 0.05, 0.045, -0.12 + CRAWL_Z);
     noticePos(_v3, st.crawlEnd, 1);

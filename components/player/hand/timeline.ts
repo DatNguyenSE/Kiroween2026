@@ -4,19 +4,19 @@
  *
  *   0    to 650   emerge  fingers twitch inside the torn envelope, the hand flips out
  *   650  to 1300  crawl   stop-motion spider gait toward the lens, camera jolts on each snap
- *   1300 to 1900  freeze  it stops dead, snaps its palm toward the viewer, one finger curls slowly,
- *                         then 150 ms of total stillness (reported as phase "leap")
- *   1900 to 2150  leap    straight at the lens, the light dips out mid-flight, palm fills the screen
- *   2150          impact  onImpact; the palm stays flattened on the glass
- *   2550          done    onDone
+ *   1300 to 1550  freeze  it stops dead and snaps its palm toward the viewer, then 100 ms of total
+ *                         stillness (reported as phase "leap")
+ *   1550 to 1800  leap    straight at the lens, the light dips out mid-flight, palm fills the screen
+ *   1800          impact  onImpact; the palm stays flattened on the glass
+ *   2200          done    onDone
  *
  * Wave B may move these numbers into `lib/config.ts` (owned by the Spec and server agent).
  */
 export const HAND_MS = {
   emergeEnd: 650,
   crawlEnd: 1300,
-  freezeEnd: 1900,
-  leapEnd: 2150,
+  freezeEnd: 1550,
+  leapEnd: 1800,
   holdMs: 400,
   /** Reduced motion: the still hand fades in over this time, then the impact. */
   reducedFadeMs: 700,
@@ -109,9 +109,10 @@ export function stutter(t: number): number {
 }
 /**
  * The hard light's brightness multiplier: dips into darkness and back. At most 3 dips start in any one
- * second (photosensitive limit); the dips here are at least 600 ms apart, each about 120 ms long.
+ * second (photosensitive limit), counting the one light pop at the impact: the dips here are at least
+ * 600 ms apart, each about 120 ms long, and any one second holds at most two dips and the impact.
  */
-export const LIGHT_DIPS_MS = [380, 1130, 1960] as const;
+export const LIGHT_DIPS_MS = [380, 1000, 1600] as const;
 export function lightDip(t: number): number {
   let m = 1;
   for (const d of LIGHT_DIPS_MS) {

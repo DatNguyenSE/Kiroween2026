@@ -775,6 +775,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       <SpiritBoard
         key={`board-${state.run}-${state.attempts}`}
         entry="spell"
+        liar
         word={secret}
         clue={spirit.clue}
         reduced={reduced}

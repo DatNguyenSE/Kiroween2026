@@ -306,7 +306,8 @@ export async function waitKeyLocked(page: Page) {
 
 /**
  * Dread, from the locked key modal: "Summon the demon" -> scene `board`: the box slides back (carton stage
- * `back`) and the spirit board takes N letters at once (`entry="spell"`, `data-phase=entry`, nothing entered).
+ * `back`) and the spirit board (`entry="spell"` with `liar`): the demon spells the word reversed first
+ * (`data-phase=demon`, about 0.9 s a letter), then the board takes N letters (`data-phase=entry`, nothing entered).
  * With `keyboard`, Enter on the focused summon button.
  */
 export async function summonDemon(page: Page, opts: { keyboard?: boolean } = {}) {
