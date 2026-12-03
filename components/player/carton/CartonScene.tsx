@@ -22,7 +22,7 @@ export interface CartonSceneProps {
   theme: CartonTheme;
   mood: "wish" | "dread";
   stage: CartonStage;
-  /** 0 dark to 1 bright. Dims the room and the box (not the controls). */
+  /** 0 dark, 1 the photos as taken, up to 1.2 brighter. Dims the room and the box (not the controls). */
   light: number;
   recipientName: string;
   /** null: anonymous. */
@@ -200,7 +200,8 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
     stage === "lettered" ? "raised" : stage === "letterDrop" || dropped ? "gone" : open ? "aside" : "lid";
   const name = recipientName.trim() || "you";
   const from = senderName ? `From ${senderName}` : "From someone who knows you";
-  const l = Math.max(0, Math.min(1, Number.isFinite(light) ? light : 1));
+  // 1 shows the photos as taken; up to 1.2 brightens them (the Wish opening).
+  const l = Math.max(0, Math.min(1.2, Number.isFinite(light) ? light : 1));
   const showSurprise = mood === "wish" && (stage === "opening" || stage === "open");
 
   return (

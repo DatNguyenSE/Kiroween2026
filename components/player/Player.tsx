@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { dbToLinear } from "@/lib/audio-rules";
 import { ghostTwin } from "@/lib/cards/ghost";
-import { BOX, LIMITS, SPIRIT } from "@/lib/config";
+import { LIMITS, SPIRIT } from "@/lib/config";
 import type { PlayableCard, TextStyle } from "@/lib/cards/types";
 import { ritualFor } from "@/lib/rituals";
 import { Drips, WaxSeal } from "../decor";
@@ -52,14 +52,16 @@ const BOX_FLOW = true;
 /** A Dread card always has a word (the server fills one); this only guards older rows. */
 const FALLBACK_SPIRIT = { word: SPIRIT.fallbackWord, clue: SPIRIT.clueDefault };
 
-/** The carton box: the room before the first tap, the same in both moods. */
-export const ROOM_LIGHT = 0.6;
-/** Dread: the room after the jolt, while the key modal, the board and the box run. */
-export const GLOOM_LIGHT = 0.35;
+/** The carton box: the room before the first tap, the same in both moods. 1 shows the room photo as taken. */
+export const ROOM_LIGHT = 1;
+/** Wish: the room brightens a little while the box opens. */
+export const WISH_OPEN_LIGHT = 1.12;
+/** Dread: the room after the jolt, while the key modal, the board and the box run (subtle at first). */
+export const GLOOM_LIGHT = 0.62;
 /** Dread: the flaps open and the card rises (a breath of relief before the head). */
-export const LETTERED_LIGHT = 0.45;
+export const LETTERED_LIGHT = 0.75;
 /** Dread: the head stares out of the box. */
-export const HEAD_LIGHT = 0.2;
+export const HEAD_LIGHT = 0.4;
 /** Dread: near black, just before the hand. */
 export const HAND_LIGHT = 0.03;
 /** Dread: how long the room takes to grow gloomy after the jolt. */
@@ -74,9 +76,9 @@ export const cartonThemeFor = (theme: string): CartonTheme => (theme === "christ
 export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "dread"): number {
   switch (state.scene) {
     case "opening":
-      return BOX.openLight;
+      return WISH_OPEN_LIGHT;
     case "final":
-      return mood === "wish" ? BOX.openLight : GLOOM_LIGHT;
+      return mood === "wish" ? WISH_OPEN_LIGHT : GLOOM_LIGHT;
     case "jolt":
     case "locked":
     case "keyLocked":

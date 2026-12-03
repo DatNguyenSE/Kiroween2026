@@ -46,9 +46,13 @@
  *
  * entry="spell" (carton box sprint): no demon, no demon line and no blood hints. The clue sits at the top as
  * on the table board. The recipient enters exactly N letters (tap, drag and rest, or type), unjudged, with
- * Backspace and "Clear" before the N-th; then onEntered(value) fires once. Every few seconds the spirit pulls
- * the planchette gently toward a letter that is not in the word (weaker than the free-mode drift; a drag or
- * tap always wins, and a pull never selects a letter by itself). onResult is never called.
+ * Backspace and "Clear" before the N-th; then onEntered(value) fires once. Only while the recipient holds the
+ * planchette does the spirit pull it gently toward a nearby letter that is not in the word (a resistance the
+ * hand easily overcomes; it never moves a planchette nobody holds and never selects a letter by itself).
+ * Releasing it without a tap selection glides it back to its start spot (HOME_MS, eased, with a scrape);
+ * only a held planchette selects by resting. The board brings no table, candles or smoke: it lies tilted
+ * (TABLE_TILT_DEG) on the room's table behind it, and pointer input undoes that perspective. onResult is
+ * never called.
  *
  * Reduced motion: no drift, no spring or glide (the planchette jumps), opacity-only feedback.
  * Flashing: the candle flare is one soft swell per selection, at most one every 400 ms (under 3 per second).
@@ -99,7 +103,7 @@ export interface SpiritBoardProps {
   onEntered?: (value: string) => void;
 }
 
-type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove" | "demon";
+type Mode = "rest" | "drag" | "glide" | "slam" | "goodbye" | "shove" | "demon" | "home";
 export type SpiritPhase = "demon" | "entry";
 
 /** The demon: wait before the first letter, time per letter (glide + hold), glide share, hold after the last. */
@@ -107,6 +111,14 @@ const DEMON_LEAD_MS = 700;
 const DEMON_STEP_MS = 900;
 const DEMON_GLIDE_MS = 620;
 const DEMON_TAIL_MS = 800;
+
+/** Spell: a released planchette glides back to its start spot in this time. */
+const HOME_MS = 520;
+/** Spell: the board lies on the room's table, its far edge tilted away (degrees), seen from this far (board widths). */
+const TABLE_TILT_DEG = 22;
+const TABLE_PERSPECTIVE = 2.4;
+/** Spell: how hard the ghost pulls a held planchette toward a wrong letter (share of the distance). */
+const HELD_PULL = 0.2;
 
 interface DemonMove {
   from: Spot;
@@ -195,11 +207,11 @@ export function SpiritBoard({
       return Math.max(200, 1000 * s);
     }
     // The wide layout stands its candles on the table beside the board: leave room for them.
-    const over = candleOverhang(layout) * 2;
+    const over = spell ? 0 : candleOverhang(layout) * 2;
     const avail = size.w > 0 ? Math.min(((size.w - 12) * 1000) / (1000 + over), 1000) : 340;
     if (size.h <= 0) return avail;
     return Math.max(240, Math.min(avail, ((size.h - STRIP_H - 28 - extraH) * 1000) / layout.h));
-  }, [size, layout, isLid, extraH]);
+  }, [size, layout, isLid, extraH, spell]);
   const scale = boardW / 1000;
   const boardH = layout.h * scale;
   const pw = layout.planchetteW * scale;
@@ -241,6 +253,8 @@ export function SpiritBoard({
     phase: (afterDemon ? "demon" : "entry") as SpiritPhase,
     demon: null as DemonMove | null,
     entered: "",
+    /** Spell: the glide back to the start after a release. */
+    home: null as { from: Spot; start: number } | null,
   });
   const layoutRef = useRef(layout);
   const scaleRef = useRef(scale);
@@ -495,6 +509,12 @@ export function SpiritBoard({
 
       let tx = s.target.x;
       let ty = s.target.y;
+      if (s.drift && props.current.spell && s.mode !== "drag") {
+        // Spell: the ghost pulls only a held planchette.
+        s.drift = null;
+        setPullAt(null);
+        setState((st) => (st === "drifting" ? "asking" : st));
+      }
       const d = s.drift;
       let tremble = 0;
       if (d && !s.done) {
@@ -537,6 +557,21 @@ export function SpiritBoard({
             s.vel = { x: (s.pos.x - prev.x) / f, y: (s.pos.y - prev.y) / f };
             tremble = k < 1 ? 0.35 : 0.8;
           }
+        }
+      } else if (s.mode === "home" && s.home) {
+        // Spell: let go, it slides back to where it started, eased.
+        const k = red ? 1 : Math.min(1, (t - s.home.start) / HOME_MS);
+        const e = easeInOut(k);
+        const prev = { ...s.pos };
+        const to = lay.start;
+        s.pos = { x: s.home.from.x + (to.x - s.home.from.x) * e, y: s.home.from.y + (to.y - s.home.from.y) * e };
+        s.vel = { x: (s.pos.x - prev.x) / f, y: (s.pos.y - prev.y) / f };
+        if (k >= 1) {
+          s.home = null;
+          s.mode = "rest";
+          s.pos = { ...to };
+          s.target = { ...to };
+          s.vel = { x: 0, y: 0 };
         }
       } else if (red) {
         s.pos = { x: tx, y: ty };
@@ -589,7 +624,8 @@ export function SpiritBoard({
       // or a longer rest, so a double letter can still be spelled.
       // Only the recipient's hand selects by resting: a held planchette, or one they let go of. Where the
       // board crept by itself, nothing is chosen until they take hold again.
-      if (!s.done && (s.mode === "drag" || (s.mode === "rest" && !s.crept && !s.drift))) {
+      // Spell: only a held planchette selects by resting.
+      if (!s.done && (s.mode === "drag" || (!props.current.spell && s.mode === "rest" && !s.crept && !s.drift))) {
         const g = speed < 1.2 ? letterAt(lay, s.pos.x, s.pos.y) : null;
         if (s.lock) {
           const lg = glyphOf(lay, s.lock.ch);
@@ -623,7 +659,9 @@ export function SpiritBoard({
       const gentle = props.current.afterDemon;
       const soft = props.current.spell;
       if (s.phase === "demon") return;
-      const every = SPIRIT.driftEveryMs * (soft ? 1.15 : gentle ? 1.4 : Math.max(0.45, 1 - 0.2 * s.misses));
+      const every = SPIRIT.driftEveryMs * (soft ? 0.5 : gentle ? 1.4 : Math.max(0.45, 1 - 0.2 * s.misses));
+      // Spell: only while the recipient holds it, as a resistance; never by itself.
+      if (soft && s.mode !== "drag") return;
       if (s.done || (!s.awake && !soft) || s.drift || s.mode === "shove" || now - s.lastDriftAt < every) return;
       const lay = layoutRef.current;
       let toward: { ch: string; x: number; y: number } | undefined;
@@ -647,7 +685,7 @@ export function SpiritBoard({
       if (!toward) return;
       const anger = 1 + 0.32 * s.misses;
       s.lastDriftAt = now;
-      const strength = soft ? (s.mode === "drag" ? 0.08 : 0.13) : gentle ? (s.mode === "drag" ? 0.22 : 0.18) : Math.min(0.85, (s.mode === "drag" ? 0.5 : 0.4) * anger);
+      const strength = soft ? HELD_PULL : gentle ? (s.mode === "drag" ? 0.22 : 0.18) : Math.min(0.85, (s.mode === "drag" ? 0.5 : 0.4) * anger);
       s.drift = { start: now, toward: { x: toward.x, y: toward.y }, strength, ch: toward.ch };
       setPullAt(toward.ch);
       setState((st) => (st === "asking" ? "drifting" : st));
@@ -696,9 +734,45 @@ export function SpiritBoard({
 
   // Pointer: the planchette follows the hand under capture.
   const toBoard = (e: ReactPointerEvent) => {
-    const r = boardRef.current?.getBoundingClientRect();
-    if (!r) return { x: 0, y: 0 };
-    return { x: (e.clientX - r.left) / scaleRef.current, y: (e.clientY - r.top) / scaleRef.current };
+    const el = boardRef.current;
+    if (!el) return { x: 0, y: 0 };
+    const sc = scaleRef.current;
+    const parent = el.offsetParent;
+    if (props.current.spell && parent) {
+      // The board lies tilted on the table: undo the perspective. Offsets ignore transforms, so the
+      // untilted center comes from the (untransformed) parent and the board's offset in it.
+      const pr = parent.getBoundingClientRect();
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const p = w * TABLE_PERSPECTIVE;
+      const a = (TABLE_TILT_DEG * Math.PI) / 180;
+      const X = e.clientX - (pr.left + parent.clientLeft + el.offsetLeft + w / 2);
+      const Y = e.clientY - (pr.top + parent.clientTop + el.offsetTop + h / 2);
+      const y = (Y * p) / (Math.cos(a) * p + Y * Math.sin(a));
+      const k = p / (p - y * Math.sin(a));
+      return { x: (X / k + w / 2) / sc, y: (y + h / 2) / sc };
+    }
+    const r = el.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / sc, y: (e.clientY - r.top) / sc };
+  };
+  /** Spell: a released planchette glides back to its start spot, scraping. */
+  const goHome = () => {
+    const s = sim.current;
+    s.drift = null;
+    setPullAt(null);
+    setState((st) => (st === "drifting" ? "asking" : st));
+    s.dwell = { ch: "", ms: 0 };
+    s.crept = true;
+    s.target = { ...layoutRef.current.start };
+    s.home = { from: { ...s.pos }, start: performance.now() };
+    s.mode = "home";
+    if (props.current.reduced) {
+      s.pos = { ...s.target };
+      s.vel = { x: 0, y: 0 };
+    } else {
+      s.lastScrape = performance.now();
+      props.current.sfx?.("scrape");
+    }
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const s = sim.current;
@@ -714,8 +788,11 @@ export function SpiritBoard({
     s.grab = { x: p.x - s.pos.x, y: p.y - s.pos.y };
     s.target = { ...s.pos };
     s.mode = "drag";
+    s.home = null;
     s.awake = true;
     s.crept = false;
+    // Spell: the ghost takes hold about a second after the recipient does.
+    if (props.current.spell) s.lastDriftAt = performance.now() - SPIRIT.driftEveryMs * 0.5 + 900;
     setLifted(true);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -739,7 +816,10 @@ export function SpiritBoard({
     // Momentum carries it a little, then friction stops it.
     s.target = { x: s.pos.x + s.vel.x * 4, y: s.pos.y + s.vel.y * 4 };
     // A short tap (not a drag) chooses a letter, so a letter under the planchette stays reachable on touch.
-    if (e.type !== "pointerup" || s.down.moved || Math.hypot(e.clientX - s.down.x, e.clientY - s.down.y) >= SPIDER.clickSlopPx) return;
+    if (e.type !== "pointerup" || s.down.moved || Math.hypot(e.clientX - s.down.x, e.clientY - s.down.y) >= SPIDER.clickSlopPx) {
+      if (props.current.spell && !s.done) goHome();
+      return;
+    }
     s.target = { ...s.pos };
     const lay = layoutRef.current;
     const p = toBoard(e);
@@ -754,6 +834,7 @@ export function SpiritBoard({
     }
     ch ??= eye?.ch;
     if (ch) select(ch, "tap");
+    else if (props.current.spell && !s.done) goHome();
   };
 
   const onType = (raw: string) => {
@@ -889,17 +970,26 @@ export function SpiritBoard({
       data-variant={variant}
       style={style}
     >
-      {!isLid && <div className="spirit-table" aria-hidden="true" />}
+      {!isLid && !spell && <div className="spirit-table" aria-hidden="true" />}
       <div className="spirit-stack">
-        <div ref={boardRef} className="spirit-board" style={{ width: boardW, height: boardH }}>
+        <div
+          ref={boardRef}
+          className="spirit-board"
+          style={{
+            width: boardW,
+            height: boardH,
+            // Spell: laid on the room's table, its far edge tilted away like the box.
+            transform: spell ? `perspective(${(boardW * TABLE_PERSPECTIVE).toFixed(0)}px) rotateX(${TABLE_TILT_DEG}deg)` : undefined,
+          }}
+        >
           <div className={woodClass} aria-hidden="true">
             <BoardFace layout={layout} className="spirit-face" variant={variant} />
             <span className="spirit-pool" />
           </div>
           {mark}
           {rejectMark}
-          {!isLid && candle("left")}
-          {!isLid && candle("right")}
+          {!isLid && !spell && candle("left")}
+          {!isLid && !spell && candle("right")}
 
           <div className="spirit-clue-band" style={{ top: layout.clue.top * scale, height: layout.clue.height * scale }}>
             <p className="spirit-clue" data-testid="spirit-clue">
@@ -922,8 +1012,10 @@ export function SpiritBoard({
           )}
 
           {layout.letters.map((g) => {
-            const bw = Math.max(44, layout.hit.w * scale);
-            const bh = Math.max(44, layout.hit.h * scale);
+            // Spell: the tilt shrinks the far rows a little, so the targets start larger.
+            const minHit = spell ? 50 : 44;
+            const bw = Math.max(minHit, layout.hit.w * scale);
+            const bh = Math.max(minHit, layout.hit.h * scale);
             return (
               <button
                 key={g.ch}

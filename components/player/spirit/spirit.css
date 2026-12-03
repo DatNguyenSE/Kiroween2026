@@ -905,3 +905,22 @@
 .spirit-strip-row .spirit-clear:disabled {
   opacity: 0.35;
 }
+
+/* Spell: no table, candles or smoke of its own. The board lies on the room's pale tablecloth, tilted back
+   (inline transform), under a warm overhead light, with a soft contact shadow. */
+.spirit.spirit-spell {
+  background: transparent;
+}
+.spirit-spell .spirit-board {
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 3px 2px rgba(20, 10, 4, 0.55)) drop-shadow(0 14px 18px rgba(20, 10, 4, 0.42)) drop-shadow(0 30px 40px rgba(0, 0, 0, 0.25));
+}
+.spirit-spell .spirit-pool {
+  background:
+    radial-gradient(ellipse 70% 62% at 50% 34%, rgba(255, 214, 160, 0.3), rgba(255, 190, 120, 0.1) 46%, rgba(0, 0, 0, 0) 76%),
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
+}
+.spirit-spell .spirit-pool::after {
+  background: radial-gradient(ellipse 80% 76% at 50% 42%, rgba(0, 0, 0, 0) 46%, rgba(10, 4, 2, 0.6) 100%);
+  opacity: calc(0.35 + var(--dread) * 0.3);
+}

@@ -123,6 +123,14 @@ export function SpiritReview({ word, clue, forceReduced, initialVariant, lives, 
           >
             <div style={{ width: "100%", height: "100%" }}>{board}</div>
           </div>
+        ) : entry === "spell" ? (
+          // The carton room behind it, as in the Player: the board lies on the front two thirds of that table.
+          <div
+            data-testid="spirit-room"
+            style={{ position: "relative", width: "100%", height: "100%", background: "url(/photo/carton/table-wide.webp) center / cover no-repeat" }}
+          >
+            <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "66%" }}>{board}</div>
+          </div>
         ) : (
           <div style={{ width: "100%", height: "100%" }}>{board}</div>
         )}

@@ -1304,6 +1304,40 @@ body:has(.player-box[data-mood="wish"][data-scene="final"]:not([data-mode="previ
 }
 /* ---------- the carton box flow (rituals contract, "Carton box sprint") ---------- */
 /* CartonScene fills .box-stage; at the final card it stays mounted behind it, soft and dim. */
+/* On the card page and the demo the room photo is the only background: the stage covers the whole viewport,
+   with no frame, no border and no gradient around it. The creator preview keeps its framed stage. */
+body:has(.player-box:not([data-mode="preview"]) .carton-stage) {
+  background: #070504;
+}
+.player-box:not([data-mode="preview"]) .carton-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+/* Page content outside the Player (the dev review links) floats over the photo. */
+body:has(.player-box:not([data-mode="preview"]) .carton-stage) .shell > nav {
+  position: relative;
+  z-index: 5;
+}
+/* Mute and Skip float over the photo at the bottom of the screen. */
+.player-box:not([data-mode="preview"]):has(.carton-stage) > .box-controls {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  margin: 0;
+  pointer-events: none;
+}
+.player-box:not([data-mode="preview"]):has(.carton-stage) > .box-controls > .btn {
+  pointer-events: auto;
+}
+.player-box:not([data-mode="preview"]):has(.carton-stage) > .box-controls.is-over-modal {
+  z-index: 960;
+}
 .carton-stage.is-backdrop {
   position: absolute;
   z-index: -1;
@@ -1318,6 +1352,15 @@ body:has(.player-box[data-mood="wish"][data-scene="final"]:not([data-mode="previ
   filter: blur(1.5px) saturate(0.9);
   pointer-events: none;
   animation: fade-in 1.2s ease both;
+}
+.player-box:not([data-mode="preview"]) .carton-stage.is-backdrop {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  z-index: -1;
+  transform: none;
 }
 .player-box:has(.cs-christmas) {
   --final-ribbon: #9e1b22;
