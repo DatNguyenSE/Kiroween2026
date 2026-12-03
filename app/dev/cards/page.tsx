@@ -7,7 +7,7 @@ import { sampleCard } from "@/lib/sample-card";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Card review | Wish & Dread", robots: { index: false } };
 
-const OCCASIONS: OccasionId[] = ["christmas", "halloween", "congrats"];
+const OCCASIONS: OccasionId[] = ["christmas", "halloween"];
 const MOODS: Mood[] = ["wish", "dread"];
 
 /**

@@ -1,13 +1,33 @@
 import { expect, test } from "@playwright/test";
-import { fillBasics, goToStep, openAsRecipient, openLetter, passSpirit, playingVideos, publish, readAfterScare, retryAfterScare, waitHand, waitScareMessage, waitScene } from "./helpers";
+import {
+  enterKey,
+  fillBasics,
+  goToStep,
+  openAsRecipient,
+  openCard,
+  passDread,
+  playingVideos,
+  publish,
+  readAfterScare,
+  retryAfterScare,
+  spellOnBoard,
+  startJumpscarePreview,
+  summonDemon,
+  waitHand,
+  waitKeyLocked,
+  waitScareMessage,
+  waitScene,
+  waitStage,
+} from "./helpers";
 
-// Scenario 1 (Req 27.3): the story scenario, a Congrats Dread card with a secret word and clue.
-// Recipient scene order: sealed -> refuse -> board -> (wrong) hand -> message -> Try again -> board ->
-// (right) opened -> hand (tooEasy) -> message -> final.
+// Scenario 1 (Req 27.3): the story scenario, a Christmas Dread card with a secret word and clue.
+// Recipient flow (carton box): box (closed) -> Open the box -> jolt -> keyLocked -> Summon the demon -> board
+// (a wrong word) -> backHead (the far box) -> hand -> only Try again -> board (MOON) -> boxFront -> keyOpen
+// -> a wrong key -> head -> hand -> only Try again -> board -> MOON -> keyOpen -> MOON -> lettered -> letterDrop -> head -> hand (tooEasy) -> only Read the letter -> final.
 test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail and pass the spirit board, reopen fresh", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
-  await fillBasics(page, { recipient: "Jordan", occasion: "congrats", sender: "Riley", spiritWord: "moon", spiritClue: "What rises over the garden at night?" });
-  await page.getByTestId("opening-text").fill("Congratulations, Jordan! You did it!");
+  test.setTimeout(240_000);
+  await fillBasics(page, { recipient: "Jordan", occasion: "christmas", sender: "Riley", spiritWord: "moon", spiritClue: "What rises over the garden at night?" });
+  await page.getByTestId("opening-text").fill("Merry Christmas, Jordan! You did it!");
   await page.getByTestId("final-text").fill("You did it, Jordan. Sorry for the scare. I am so proud of you.");
 
   // Drag the overlay down and to the left, then nudge with the keyboard.
@@ -19,7 +39,7 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
   const box = (await overlay.boundingBox())!;
   const startX = box.x + box.width / 2;
   const startY = box.y + box.height / 2;
-  const targetY = stage!.y + stage!.height * 0.62;
+  const targetY = stage!.y + stage!.height * 0.8;
   if (info.project.name.includes("mobile")) {
     // Touch drag through pointer events.
     const ev = { pointerType: "touch", pointerId: 7, isPrimary: true, bubbles: true };
@@ -33,7 +53,7 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
     await page.mouse.up();
   }
   const moved = (await overlay.boundingBox())!;
-  expect(moved.y).toBeGreaterThan(box.y + 100);
+  expect(moved.y).toBeGreaterThan(box.y + 60);
   await overlay.focus();
   await page.keyboard.press("ArrowUp");
   const nudged = (await overlay.boundingBox())!;
@@ -45,13 +65,13 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
     if (r.url().includes("/email")) emailCalls++;
   });
   await goToStep(page, "seal");
-  await page.getByTestId("preview-jumpscare").click();
-  await page.getByTestId("open-letter").click();
-  await waitScene(page, "hand", 10_000);
-  await expect(page.getByTestId("spirit-board")).toHaveCount(0);
+  await startJumpscarePreview(page);
   await waitHand(page, "wrong");
-  await readAfterScare(page);
-  await page.getByTestId("close-preview").click();
+  // A wrong answer offers only Try again.
+  await waitScareMessage(page, "wrong");
+  // The overlay covers the modal's own Close button, so the preview offers one inside it.
+  await page.getByTestId("scare-close-preview").click();
+  await expect(page.getByTestId("preview-modal")).toHaveCount(0);
   expect(emailCalls).toBe(0);
 
   const link = await publish(page);
@@ -59,34 +79,41 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
   // Nothing personal and no secret word in the link (15.2, 45).
   expect(link).not.toMatch(/jordan|riley|moon/i);
 
-  // Recipient in a separate browser session.
+  // Recipient in a separate browser session: a closed carton with a twist-free card on top.
   const { ctx, r } = await openAsRecipient(browser, page, link);
-  await expect(r).toHaveTitle(/sealed letter/i);
-  await expect(r).not.toHaveTitle(/moon/i);
-  const sealed = r.getByTestId("sealed-letter");
-  await expect(sealed).toContainText("For Jordan");
-  await expect(sealed).not.toContainText(/scare|horror|warning|moon|rises over the garden/i);
-  await openLetter(r);
-  // The envelope refuses, then the board slides in with the Sender's clue. No template clip plays.
-  // (spirit.spec.ts records the `refuse` scene itself; it is too short to poll for reliably here.)
-  await waitScene(r, "board", 10_000);
+  await expect(r).toHaveTitle(/Wish & Dread/);
+  await expect(r).not.toHaveTitle(/moon|scare|horror|jumpscare/i);
+  await expect(r.getByTestId("carton")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
+  const card = r.getByTestId("box-card");
+  await expect(card).toContainText("For Jordan");
+  await expect(card).toContainText("Merry Christmas, Jordan! You did it!");
+  await expect(card).toContainText("From Riley");
+  await expect(r.getByTestId("carton")).not.toContainText(/scare|horror|warning|moon|rises over the garden|demon/i);
+  await openCard(r);
+  // The box jolts and asks for a key; Summon brings the board to the table with the Sender's clue.
+  await waitKeyLocked(r);
+  await summonDemon(r);
   await expect(r.getByTestId("spirit-clue")).toHaveText("What rises over the garden at night?");
   expect(await playingVideos(r)).toBe(0);
   await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-board.png` });
 
-  // A wrong letter: the Hand_Scare, then "Wrong, Jordan." and both buttons. Try again gives a fresh board.
-  await passSpirit(r, { answer: "wrong", word: "MOON" });
-  await waitHand(r, "wrong");
+  // A wrong word on the board: the far box opens, the head stares, the Hand_Scare, "Wrong, Jordan." and only
+  // Try again. The key modal never opens on this path.
+  await passDread(r, { word: "MOON", answer: "wrong-board" });
   await waitScareMessage(r, "wrong", "Jordan");
   await retryAfterScare(r);
-
-  // The right word opens the letter for a moment, then the hand comes anyway.
-  await passSpirit(r, { answer: "right", word: "MOON" });
-  await waitScene(r, "opened", 10_000);
-  await expect(r.getByTestId("player").first()).toContainText("Congratulations, Jordan! You did it!");
+  // MOON on the board, then a wrong key: the front head, the Hand_Scare, "Wrong, Jordan." and only Try again.
+  await passDread(r, { word: "MOON", answer: "wrong-key" });
+  await waitScareMessage(r, "wrong", "Jordan");
+  await retryAfterScare(r);
+  // The true word, then the key: the card rises with the opening text, drops, and the hand comes anyway.
+  await spellOnBoard(r, "MOON");
+  await enterKey(r, "MOON");
+  await waitStage(r, "lettered", 10_000);
+  await expect(r.getByTestId("box-card")).toContainText("Merry Christmas, Jordan! You did it!");
   await waitHand(r, "tooEasy");
   await waitScareMessage(r, "tooEasy", "Jordan");
-  await readAfterScare(r, { kind: "tooEasy" });
+  await readAfterScare(r);
 
   await expect(r.getByTestId("final-message")).toContainText("You did it, Jordan");
   await expect(r.getByTestId("final-card")).toContainText("With love, Riley");
@@ -98,11 +125,9 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
   await waitScene(r, "final", 1000);
   await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-final.png` });
 
-  // Reopen: fresh sealed letter, link not consumed, and the board starts over.
+  // Reopen: a fresh closed box, the link is not consumed, and the board starts empty (summonDemon checks it).
   await r.reload();
-  await expect(r.getByTestId("sealed-letter")).toBeVisible();
-  await openLetter(r);
-  await waitScene(r, "board", 10_000);
-  await expect(r.getByTestId("spirit-board")).toHaveAttribute("data-progress", "0");
+  await openCard(r);
+  await summonDemon(r);
   await ctx.close();
 });

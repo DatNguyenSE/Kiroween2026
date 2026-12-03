@@ -123,6 +123,25 @@ export const SPIRIT = {
   fallbackWord: "BOO",
   clueFromSender: "Spell the name of the one who sent this.",
   clueDefault: "The spirits want a word.",
+  /** Wrong letters allowed on the box lid board; the last one brings the Hand_Scare (51.5). No visible indicator. */
+  lives: 3,
+} as const;
+
+/**
+ * The gift box that replaces the envelope (Requirements 49 to 51). Safe for client bundles.
+ * Light values drive the `--box-light` CSS variable on the Player root (0 dark to 1 bright).
+ */
+export const BOX = {
+  /** Street-light tone before any interaction, the same in both moods (49.5). */
+  startLight: 0.55,
+  /** Dread: light after the 1st, 2nd and 3rd wrong letter (51.6 to 51.8). */
+  missLight: [0.35, 0.15, 0.03],
+  /** Wish: light when the lid lifts (50.2). */
+  openLight: 1,
+  /** Dread: the locked lid shudders and the view moves onto it this long (51.1). */
+  lockedMs: 1200,
+  /** Wish: the occasion surprise shows this long before the final card (50.4). */
+  wishSurpriseMs: 2500,
 } as const;
 
 /** The haunted Dread Creator (Requirement 43). Safe for client bundles. */

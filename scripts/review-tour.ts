@@ -10,7 +10,7 @@
  *   landing Wish (top, occasions, examples); the spider held below the pull threshold; the Unmasking
  *   after a click on "Pull the spider"; landing Dread (top, occasions, examples);
  *   /create and /create?mood=dread (who, who typed, words, clips, style; nothing is published);
- *   /dev/cards?occasion=christmas|halloween|congrats&mood=wish|dread: envelope, greeting, ritual wait,
+ *   /dev/cards?occasion=christmas|halloween&mood=wish|dread: envelope, greeting, ritual wait,
  *   then Wish reward, or Dread fake-out, second control, scare and dark letter (animated cards only),
  *   then the final card.
  * A failed step is logged and saved as <nn>-<name>-FAILED.png. The rest of that flow is skipped, except
@@ -51,7 +51,7 @@ const VIEWPORTS: Viewport[] = [
   { w: 390, h: 844 },
   { w: 1280, h: 800 },
 ];
-const OCCASIONS = ["christmas", "halloween", "congrats"] as const;
+const OCCASIONS = ["christmas", "halloween"] as const;
 const MOODS = ["wish", "dread"] as const;
 type Occasion = (typeof OCCASIONS)[number];
 type Mood = (typeof MOODS)[number];

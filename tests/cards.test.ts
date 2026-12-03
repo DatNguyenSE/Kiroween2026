@@ -6,8 +6,7 @@ import { lookupCard, publishCard, toPlayable } from "@/lib/cards/service";
 import { isWellFormedToken, newCardToken } from "@/lib/cards/token";
 import { LIMITS, RITUAL } from "@/lib/config";
 import { AppError } from "@/lib/errors";
-import { templateFor } from "@/lib/templates";
-import { cardBody, setClock, uploadFixture, wishTemplateSlot, withTempStorage } from "./helpers";
+import { cardBody, setClock, templateSlot, uploadFixture, wishTemplateSlot, withTempStorage } from "./helpers";
 
 const store = withTempStorage();
 afterEach(() => setClock(null));
@@ -39,9 +38,9 @@ describe("moods (Req 31.5, 31.6, 32.3)", () => {
     if (l.state !== "ok") throw new Error("card not found");
     expect(l.card.mood).toBe("wish");
     expect(l.card.scareSlot).toBeNull();
-    const wt = templateFor("congrats", "wish");
-    // The greeting plus the popper's reward (41.18).
-    expect(l.card.timedDurationMs).toBe(wt.kind === "video" ? wt.greeting.durationMs + RITUAL.rewardMs : -1);
+    const wt = templateFor("halloween", "wish");
+    // The letter plus the ritual's reward (41.18).
+    expect(l.card.timedDurationMs).toBe(wt.kind === "card" ? wt.card.durationMs + RITUAL.rewardMs : -1);
     const p = await toPlayable(l.card);
     expect(p.mood).toBe("wish");
     expect(p.scare).toBeNull();
@@ -80,30 +79,41 @@ describe("occasion templates (Req 35, 36)", () => {
     expect(l.card.timedDurationMs).toBe(6000 + RITUAL.fakeoutMs + 6000);
     expect(await toPlayable(l.card)).toMatchObject({ kind: "card", cardTheme: "halloween", theme: "halloween", scare: { durationMs: 6000 } });
   });
-  it("a Dread video card adds the fake-out to the pair", async () => {
-    const r = await publishCard(cardBody(), "t1");
+  it("a Dread video card (uploaded clips) adds the fake-out and the cut to the pair", async () => {
+    const g = await uploadFixture(store, "greeting", "short-greeting.webm", "video-pair");
+    const s = await uploadFixture(store, "scare", "loud-scare.mp4", "video-pair");
+    const r = await publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: g.assetId, secret: g.secret }, scare: { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } }), "t1");
     const l = await lookupCard(r.token);
     if (l.state !== "ok") throw new Error("card not found");
-    const t = templateFor("congrats", "dread");
-    if (t.kind !== "video") throw new Error("expected a video template");
-    expect(l.card.timedDurationMs).toBe(t.greeting.durationMs + RITUAL.fakeoutMs + t.scare!.durationMs + LIMITS.transitionAddedMs);
+    expect(l.card.timedDurationMs).toBe(g.status.durationMs! + RITUAL.fakeoutMs + s.status.durationMs! + LIMITS.transitionAddedMs);
+    expect((await toPlayable(l.card)).kind).toBe("video");
   });
   it("cards naming removed templates still read (old rows)", async () => {
-    const r = await publishCard(cardBody(), "t1");
     const db = await getDb();
-    const gone = { kind: "template" as const, templateId: "anniversary-dread" };
-    await db.update(cards).set({ occasion: "anniversary", greetingSlot: gone, scareSlot: gone }).where(eq(cards.token, r.token));
+    for (const [occasion, templateId] of [["anniversary", "anniversary-dread"], ["congrats", "congrats-dread"], ["custom", "congrats-dread"]]) {
+      const r = await publishCard(cardBody(), "t1");
+      const gone = { kind: "template" as const, templateId };
+      await db.update(cards).set({ occasion, greetingSlot: gone, scareSlot: gone }).where(eq(cards.token, r.token));
+      const l = await lookupCard(r.token);
+      if (l.state !== "ok") throw new Error("card not found");
+      // Removed occasions fall back to the Halloween look and its current Template.
+      const p = await toPlayable(l.card);
+      expect(p).toMatchObject({ kind: "card", theme: "halloween", cardTheme: "halloween" });
+      expect(p.greeting.src).toBe("");
+    }
+  });
+  it("an old Congrats Wish row still opens in the Halloween look", async () => {
+    const r = await publishCard(cardBody({ mood: "wish", greeting: wishTemplateSlot, scare: undefined }), "t1");
+    const db = await getDb();
+    await db.update(cards).set({ occasion: "congrats", greetingSlot: { kind: "template", templateId: "congrats-wish" } }).where(eq(cards.token, r.token));
     const l = await lookupCard(r.token);
     if (l.state !== "ok") throw new Error("card not found");
-    // The occasion falls back to the Congrats look and its current Template.
-    const p = await toPlayable(l.card);
-    expect(p).toMatchObject({ kind: "video", theme: "congrats" });
-    expect(p.greeting.src.startsWith("/templates/")).toBe(true);
-    expect(p.scare!.src.startsWith("/templates/")).toBe(true);
+    expect(await toPlayable(l.card)).toMatchObject({ mood: "wish", kind: "card", theme: "halloween", scare: null });
   });
   it("an old card whose video Template became an animated card does not throw", async () => {
-    const up = await uploadFixture(store, "greeting", "short-greeting.webm");
-    const r = await publishCard(cardBody({ occasion: "congrats", greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "t1");
+    const up = await uploadFixture(store, "greeting", "short-greeting.webm", "old-video");
+    const sc = await uploadFixture(store, "scare", "loud-scare.mp4", "old-video");
+    const r = await publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, scare: { kind: "upload", mediaAssetId: sc.assetId, secret: sc.secret } }), "t1");
     const db = await getDb();
     await db.update(cards).set({ scareSlot: { kind: "template", templateId: "halloween-dread" } }).where(eq(cards.token, r.token));
     const l = await lookupCard(r.token);
@@ -120,11 +130,19 @@ describe("occasion templates (Req 35, 36)", () => {
   it("a Template of the other mood is refused", async () => {
     await expectAppError(publishCard(cardBody({ greeting: { kind: "template", templateId: "christmas-wish" } }), "t1"), "wrong_mood");
   });
-  it("a custom occasion plays in the Congrats look", async () => {
-    const r = await publishCard(cardBody({ occasion: "custom", customOccasion: "first marathon" }), "t1");
-    const l = await lookupCard(r.token);
-    if (l.state !== "ok") throw new Error("card not found");
-    expect((await toPlayable(l.card)).theme).toBe("congrats");
+  it("a stale client that sends a removed occasion gets a Halloween card", async () => {
+    for (const occasion of ["custom", "congrats", undefined]) {
+      const r = await publishCard(cardBody({ occasion, customOccasion: "first marathon" }), "t1");
+      const l = await lookupCard(r.token);
+      if (l.state !== "ok") throw new Error("card not found");
+      expect(l.card.occasion).toBe("halloween");
+      expect(l.card.customOccasion).toBeNull();
+      expect((await toPlayable(l.card)).theme).toBe("halloween");
+    }
+  });
+  it("a Template of a removed occasion is refused at publish", async () => {
+    const gone = { kind: "template", templateId: "congrats-dread" };
+    await expectAppError(publishCard(cardBody({ greeting: gone, scare: gone }), "t1"), "unknown_template");
   });
 });
 describe("publishing (Req 6, 7)", () => {
@@ -150,9 +168,10 @@ describe("publishing (Req 6, 7)", () => {
   });
 
   it("ignores any client duration and rejects pairs over 30 s from verified media", async () => {
-    const up = await uploadFixture(store, "greeting", "long-greeting.mp4");
+    const up = await uploadFixture(store, "greeting", "long-greeting.mp4", "too-long");
+    const sc = await uploadFixture(store, "scare", "loud-scare.mp4", "too-long");
     expect(up.status.status).toBe("safe");
-    const body = cardBody({ greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, timedDurationMs: 1000 });
+    const body = cardBody({ greeting: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret }, scare: { kind: "upload", mediaAssetId: sc.assetId, secret: sc.secret }, timedDurationMs: 1000 });
     const e = await expectAppError(publishCard(body, "c1"), "too_long");
     expect(e.message).toMatch(/seconds over the 30-second limit/);
     const db = await getDb();
@@ -170,34 +189,38 @@ describe("publishing (Req 6, 7)", () => {
     await expectAppError(publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: "nope" } }), "c1"), "unknown_upload");
   });
 
-  it("supports all four template/upload combinations", async () => {
+  it("publishes Template/Template and Upload/Upload; the animated card refuses a mix with uploads", async () => {
+    // Every Template is an Animated_Card now (Christmas and Halloween only), so only the two pure pairs publish.
     const combos: Array<[boolean, boolean]> = [[false, false], [false, true], [true, false], [true, true]];
     for (const [gUp, sUp] of combos) {
-      const g = gUp ? await uploadFixture(store, "greeting", "short-greeting.webm") : null;
-      const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4") : null;
-      const r = await publishCard(
-        cardBody({
-          greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : { kind: "template", templateId: "congrats-dread" },
-          scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : { kind: "template", templateId: "congrats-dread" },
-        }),
-        "combo",
-      );
+      const g = gUp ? await uploadFixture(store, "greeting", "short-greeting.webm", "combo") : null;
+      const s = sUp ? await uploadFixture(store, "scare", "loud-scare.mp4", "combo") : null;
+      const body = cardBody({
+        greeting: g ? { kind: "upload", mediaAssetId: g.assetId, secret: g.secret } : templateSlot,
+        scare: s ? { kind: "upload", mediaAssetId: s.assetId, secret: s.secret } : templateSlot,
+      });
+      if (gUp !== sUp) {
+        await expectAppError(publishCard(body, "combo"), "card_mix");
+        continue;
+      }
+      const r = await publishCard(body, "combo");
       const l = await lookupCard(r.token);
       if (l.state !== "ok") throw new Error("not ok");
       const p = await toPlayable(l.card);
-      expect(p.greeting.src.startsWith(gUp ? "/api/cards/" : "/templates/")).toBe(true);
-      expect(p.scare!.src.startsWith(sUp ? "/api/cards/" : "/templates/")).toBe(true);
+      expect(p.kind).toBe(gUp ? "video" : "card");
+      expect(p.greeting.src).toBe(gUp ? `/api/cards/${r.token}/media/greeting` : "");
+      expect(p.scare!.src).toBe(sUp ? `/api/cards/${r.token}/media/scare` : "");
       expect(p.scareGainDb).toBeLessThanOrEqual(0);
     }
   });
-
   it("an upload cannot be attached to two cards", async () => {
-    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
+    const g1 = await uploadFixture(store, "greeting", "short-greeting.webm", "twice");
+    const g2 = await uploadFixture(store, "greeting", "short-greeting.webm", "twice");
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4", "twice");
     const slot = { kind: "upload", mediaAssetId: up.assetId, secret: up.secret };
-    await publishCard(cardBody({ scare: slot }), "c1");
-    await expectAppError(publishCard(cardBody({ scare: slot }), "c1"), "upload_used");
+    await publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: g1.assetId, secret: g1.secret }, scare: slot }), "c1");
+    await expectAppError(publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: g2.assetId, secret: g2.secret }, scare: slot }), "c1"), "upload_used");
   });
-
   it("validates required fields with English messages", async () => {
     const e = await expectAppError(publishCard(cardBody({ recipientName: " ", finalMessage: "" }), "c1"), "invalid_input");
     expect((e.extra.fields as Record<string, string>).recipientName).toMatch(/Enter/);
@@ -237,11 +260,14 @@ describe("lookup (Req 8.9, 15.6, 16.2)", () => {
   });
 
   it("uploaded media rows are attached to the published card", async () => {
-    const up = await uploadFixture(store, "scare", "loud-scare.mp4");
-    const r = await publishCard(cardBody({ scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "c1");
+    const g = await uploadFixture(store, "greeting", "short-greeting.webm", "attach");
+    const up = await uploadFixture(store, "scare", "loud-scare.mp4", "attach");
+    const r = await publishCard(cardBody({ greeting: { kind: "upload", mediaAssetId: g.assetId, secret: g.secret }, scare: { kind: "upload", mediaAssetId: up.assetId, secret: up.secret } }), "c1");
     const db = await getDb();
     const [card] = await db.select().from(cards).where(eq(cards.token, r.token));
-    const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, up.assetId));
-    expect(asset.cardId).toBe(card.id);
+    for (const id of [g.assetId, up.assetId]) {
+      const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, id));
+      expect(asset.cardId).toBe(card.id);
+    }
   });
 });

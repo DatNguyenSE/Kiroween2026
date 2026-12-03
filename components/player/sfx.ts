@@ -5,7 +5,9 @@
  * burn and the card jumpscare. The Ritual sounds (Requirement 41.16): the gift paper tearing, one knock
  * on the door (played once per knock), the door creaking open, the party popper, the reward chime and the
  * popper fizzling. The spirit board and Hand_Scare sounds: whispers and a heartbeat (both loopable), the
- * planchette scraping, a candle snuffed, the hand crawling, the palm slamming the glass and a shriek.
+ * planchette scraping, a candle snuffed, the hand crawling, the palm slamming the glass and a shriek. The
+ * gift box sounds: nails scratching and a thud inside the box, the box rattling, the lock clicking, the
+ * lid lifting and the wrapping paper peeling away.
  * Files come from `npm run sfx:generate` and are measured there against the Peak_Cap and the
  * Short_Term_Limit.
  *
@@ -29,7 +31,13 @@ export type SfxName =
   | "candleout"
   | "crawl"
   | "slam"
-  | "scream";
+  | "scream"
+  | "scratch"
+  | "thud"
+  | "rattle"
+  | "lockclick"
+  | "lidlift"
+  | "paperpeel";
 const FILES: Record<SfxName, string> = {
   open: "/sfx/open.m4a",
   whoosh: "/sfx/whoosh.m4a",
@@ -48,6 +56,12 @@ const FILES: Record<SfxName, string> = {
   crawl: "/sfx/crawl.m4a",
   slam: "/sfx/slam.m4a",
   scream: "/sfx/scream.m4a",
+  scratch: "/sfx/scratch.m4a",
+  thud: "/sfx/thud.m4a",
+  rattle: "/sfx/rattle.m4a",
+  lockclick: "/sfx/lockclick.m4a",
+  lidlift: "/sfx/lidlift.m4a",
+  paperpeel: "/sfx/paperpeel.m4a",
 };
 
 export function isSfxName(name: string): name is SfxName {

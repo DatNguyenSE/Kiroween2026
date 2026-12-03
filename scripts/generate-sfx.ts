@@ -247,7 +247,94 @@ const SFX: Sfx[] = [
       RITUAL_TAIL,
     ].join(","),
   },
+
+  // Gift box sounds (gift box sprint). "scratch", "thud" and "rattle" come from inside a closed cardboard
+  // box, so they are low-passed (muffled by the walls).
+  {
+    // Nails dragged along the inside of the box: three rough strokes of band-passed noise with stick-slip
+    // judder, the last one slower.
+    name: "scratch",
+    seconds: 1.3,
+    lufs: -21,
+    graph: [
+      "anoisesrc=d=1.3:c=white:a=0.9:seed=51,bandpass=f=1900:w=2200,lowpass=f=3200",
+      "volume='(0.3+0.7*pow(abs(sin(2*PI*(46+20*t)*t)),3))*(between(t,0.04,0.34)*sin(PI*(t-0.04)/0.3)+between(t,0.42,0.7)*sin(PI*(t-0.42)/0.28)+0.9*between(t,0.8,1.2)*sin(PI*(t-0.8)/0.4))':eval=frame",
+      "equalizer=f=900:t=q:w=2:g=5",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // One heavy knock from inside the box: a low falling body thump and a dull cardboard slap.
+    name: "thud",
+    seconds: 0.6,
+    lufs: -17,
+    graph: [
+      "aevalsrc='(1.0*sin(2*PI*(62*t+1.8*(1-exp(-30*t))))*exp(-11*t)+0.35*sin(2*PI*180*t)*exp(-40*t))*(1-exp(-900*t))+0.5*(2*random(0)-1)*exp(-160*t)':d=0.6:s=48000",
+      "lowpass=f=900,afade=t=out:st=0.45:d=0.15",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // The box shaken from inside: irregular knocks against the walls over a loose rattle.
+    name: "rattle",
+    seconds: 1.6,
+    lufs: -15,
+    graph: [
+      `aevalsrc='${boxKnocks()}':d=1.6:s=48000,lowpass=f=1500[knocks]`,
+      "anoisesrc=d=1.6:c=pink:a=0.5:seed=53,bandpass=f=700:w=900,volume='pow(abs(sin(2*PI*13*t)),6)*(0.4+0.6*sin(PI*t/1.6))':eval=frame[rattle]",
+      `[knocks][rattle]amix=inputs=2:normalize=0,afade=t=out:st=1.35:d=0.25,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // A small brass latch snapping shut: two metallic clicks with short ringing partials.
+    name: "lockclick",
+    seconds: 0.4,
+    lufs: -22,
+    graph: [
+      "aevalsrc='(2*random(0)-1)*exp(-900*t)+0.5*(sin(2*PI*2450*t)+0.6*sin(2*PI*3920*t)+0.4*sin(2*PI*5630*t))*exp(-70*t)+gte(t,0.07)*(0.8*(2*random(1)-1)*exp(-1100*(t-0.07))+0.45*(sin(2*PI*2210*(t-0.07))+0.5*sin(2*PI*4410*(t-0.07)))*exp(-55*(t-0.07)))':d=0.4:s=48000",
+      "highpass=f=600,afade=t=out:st=0.3:d=0.1",
+      RITUAL_TAIL,
+    ].join(","),
+  },
+  {
+    // A snug cardboard lid lifted off: soft friction rising, a little suction "fwoop" and a light pop.
+    name: "lidlift",
+    seconds: 0.9,
+    lufs: -24,
+    graph: [
+      "anoisesrc=d=0.9:c=pink:a=0.8:seed=57,bandpass=f=1100:w=1600,volume='min(1,t/0.35)*if(lt(t,0.55),1,exp(-(t-0.55)*14))*(0.7+0.3*sin(2*PI*21*t))':eval=frame[rub]",
+      "aevalsrc='0.6*gte(t,0.52)*sin(2*PI*(210*(t-0.52)+2*(1-exp(-40*(t-0.52)))))*exp(-30*(t-0.52))':d=0.9:s=48000[pop]",
+      `[rub][pop]amix=inputs=2:normalize=0,lowpass=f=5000,afade=t=out:st=0.75:d=0.15,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // Wrapping paper peeling and catching: a slow uneven rip with dry fire crackles under it.
+    name: "paperpeel",
+    seconds: 1.6,
+    lufs: -22,
+    graph: [
+      "aevalsrc='if(lt(random(4),0.002+0.01*t),st(6,pow(random(5),2)),0);0.7*(2*random(3)-1)*(0.15+0.85*ld(6))*min(1,t/0.08)*if(lt(t,1.2),1,exp(-(t-1.2)*8))':d=1.6:s=48000,highpass=f=800,lowpass=f=7000,equalizer=f=3000:t=q:w=1.2:g=3[rip]",
+      "aevalsrc='(gt(random(0),0.994))*(0.4+0.6*random(1))*(2*random(2)-1)*min(1,t/0.4)':d=1.6:s=48000,highpass=f=1500[crack]",
+      `[rip][crack]amix=inputs=2:normalize=0,afade=t=out:st=1.3:d=0.3,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
 ];
+
+/** Knocks for "rattle": about 11 irregular hits on the box walls, low and woody, the middle ones loudest. */
+function boxKnocks(): string {
+  let seed = 19;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const terms: string[] = [];
+  let t0 = 0.03;
+  while (t0 < 1.4) {
+    const a = ((0.5 + 0.5 * rnd()) * (0.6 + 0.4 * Math.sin((Math.PI * t0) / 1.4))).toFixed(2);
+    const f = Math.round(85 + 70 * rnd());
+    const u = `(t-${t0.toFixed(3)})`;
+    terms.push(`gte(t,${t0.toFixed(3)})*${a}*(sin(2*PI*${f}*${u}*(1+3*exp(-50*${u})))*exp(-24*${u})+0.4*(2*random(${terms.length % 8})-1)*exp(-300*${u}))`);
+    t0 += 0.07 + 0.14 * rnd();
+  }
+  return terms.join("+");
+}
 
 /** Fingertip taps for "crawl": about 16 irregular hits, each a click, a wet low thud and a short squelch. */
 function crawlTaps(): string {

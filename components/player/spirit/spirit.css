@@ -456,6 +456,116 @@
   transition: color 0.6s ease-out, text-shadow 0.6s ease-out;
 }
 
+/* ---------- a refused letter (lives > 1) ---------- */
+/* One red swell in the glass eye and on the refused letter per miss: a single soft pulse, never a strobe. */
+.spirit-lens-reject {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 60, 40, 0.75), rgba(190, 10, 6, 0.55) 45%, rgba(120, 0, 0, 0.2) 75%, rgba(0, 0, 0, 0) 100%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: spirit-refuse-eye 1s ease-out both;
+}
+.spirit-mark-reject {
+  animation: spirit-refuse 1.5s ease-out both;
+}
+@keyframes spirit-refuse-eye {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes spirit-refuse {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---------- variant "lid": burned into a gift box lid, seen from above ---------- */
+/* No table, candles or backdrop: the board fills the panel the box gives it. It is lit by the same light
+   as the box (`--box-light` from the Player, 0 to 1), so it darkens with every wrong letter. */
+.spirit-variant-lid {
+  background: transparent;
+}
+.spirit-variant-lid .spirit-stack {
+  gap: 0;
+}
+/* Inside the gift box the lid already darkens everything on it (brightness 0.05 + light * 1.55, box.css).
+   The board lifts part of that back so the letters stay playable: together the board reads at
+   0.12 + light * 1.5 (0.95 at the start, then 0.65, 0.35 and 0.17), darker with every miss. */
+.spirit-variant-lid .spirit-board {
+  filter: brightness(calc((0.12 + var(--box-light, 0.55) * 1.5) / (0.05 + var(--box-light, 0.55) * 1.55)));
+  transition: filter 0.9s ease-out;
+}
+.spirit-wood-lid {
+  background-position: 50% 40%;
+}
+.spirit-wood-lid::before {
+  /* Darker, older wood than the table board: the lid of a box kept somewhere it should not be. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 45%, rgba(60, 26, 10, 0.25), rgba(14, 5, 2, 0.6) 100%),
+    linear-gradient(rgba(28, 12, 5, 0.42), rgba(28, 12, 5, 0.42));
+  mix-blend-mode: multiply;
+}
+.spirit-variant-lid .spirit-pool {
+  /* One soft light from above, the same warm street-light as the box. */
+  background:
+    radial-gradient(ellipse 70% 48% at 50% 6%, rgba(255, 190, 110, 0.2), rgba(255, 170, 90, 0) 100%),
+    radial-gradient(ellipse 62% 30% at 50% 52%, rgba(255, 190, 120, 0.12), rgba(255, 170, 100, 0) 100%);
+}
+.spirit-variant-lid .spirit-pool::after {
+  background: radial-gradient(ellipse 74% 72% at 50% 52%, rgba(0, 0, 0, 0) 46%, rgba(6, 2, 1, 0.8) 100%);
+  opacity: calc(0.35 + var(--dread) * 0.35);
+}
+.spirit-variant-lid .spirit-planchette {
+  filter: drop-shadow(0 7px 6px rgba(0, 0, 0, 0.75)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.85));
+}
+.spirit-variant-lid .spirit-clue {
+  font-size: clamp(18px, calc(var(--u) * 40), 34px);
+}
+/* The spelled letters glow in a groove burned into the lid, like embers. */
+.spirit-groove {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.spirit-groove .spirit-spelled {
+  height: auto;
+  gap: clamp(6px, calc(var(--u) * 22), 14px);
+  font-size: clamp(22px, calc(var(--u) * 76), 44px);
+  line-height: 1;
+  color: #ffd294;
+  text-shadow: 0 0 10px rgba(255, 120, 40, 0.7), 0 0 22px rgba(200, 60, 10, 0.45), 0 1px 0 #000;
+}
+.spirit-groove .spirit-slot {
+  width: clamp(14px, calc(var(--u) * 46), 26px);
+  margin-bottom: 4px;
+  background: rgba(255, 196, 140, 0.32);
+}
+
 /* ---------- motion ---------- */
 @keyframes spirit-flicker {
   0%,
@@ -587,4 +697,249 @@
   .spirit .spirit-flame-wrap {
     transform: none;
   }
+}
+
+/* ---------- entry "after-demon": the demon spells its lie, then the recipient enters the word ---------- */
+.spirit[data-phase="demon"] .spirit-planchette,
+.spirit[data-phase="demon"] .spirit-letter {
+  cursor: default;
+}
+/* While possessed, the glass eye sees the board colder and harsher. */
+.spirit[data-phase="demon"] .spirit-lens-view {
+  filter: brightness(1.08) contrast(1.2) saturate(0.55) hue-rotate(-12deg);
+}
+/* The letter under the demon's eye burns from within: a hot core in a halo of old blood. One swell per
+   letter, about one a second (well under 3 flashes per second). */
+.spirit-mark-demon {
+  color: #ffc27a;
+  text-shadow: 0 0 6px rgba(255, 170, 80, 0.95), 0 0 18px rgba(220, 40, 14, 0.85), 0 0 40px rgba(150, 0, 0, 0.7);
+  animation: spirit-demon-glow 0.9s ease-out both;
+}
+@keyframes spirit-demon-glow {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.78;
+  }
+}
+
+/* The strip is not yours while the demon spells: blurred under a small iron lock. */
+.spirit-after-demon .spirit-spelled {
+  transition: filter 0.6s ease-out, opacity 0.6s ease-out;
+}
+.spirit[data-phase="demon"] .spirit-spelled {
+  filter: blur(4px);
+  opacity: 0.45;
+}
+.spirit-lock {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #b9a07a;
+  background: radial-gradient(circle at 40% 35%, #3a2414, #140904 75%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 220, 170, 0.18);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+}
+.spirit-lock[data-on] {
+  opacity: 1;
+}
+.spirit-lock:not([data-on]) {
+  transform: translate(-50%, -50%) scale(0.7);
+}
+
+/* Under the board: the demon's line, the two blood-ink hints, and Clear. */
+.spirit-demon-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+.spirit-demon-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.spirit-demon {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: rgba(214, 200, 184, 0.72);
+  text-shadow: 0 0 10px rgba(150, 10, 10, 0.55), 0 1px 1px #000;
+}
+.spirit-demon-label {
+  letter-spacing: 0.01em;
+}
+.spirit-demon-ch {
+  min-width: 0.7em;
+  font-style: normal;
+  font-size: 21px;
+  color: #e7a98e;
+  text-shadow: 0 0 8px rgba(200, 30, 14, 0.8), 0 1px 1px #000;
+  opacity: 0;
+  filter: blur(3px);
+  transition: opacity 0.5s ease-out, filter 0.5s ease-out;
+}
+.spirit-demon-ch[data-on] {
+  opacity: 0.88;
+  filter: none;
+}
+.spirit-clear {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 14px;
+  border: 1px solid rgba(230, 200, 160, 0.32);
+  border-radius: 6px;
+  background: linear-gradient(#2a170c, #160b05);
+  color: #eedcbd;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 220, 170, 0.12);
+  transition: opacity 0.3s ease-out;
+}
+.spirit-clear:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.spirit-clear:focus-visible {
+  outline: 2px solid #f4dcb2;
+  outline-offset: 2px;
+}
+.spirit-hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+}
+/* Written with a finger dipped in blood: uneven, slightly crooked, a few drops running down. */
+.spirit-hint {
+  position: relative;
+  margin: 0;
+  padding-bottom: 16px;
+  font-family: "IM Fell English", Georgia, serif;
+  font-style: italic;
+  font-size: 17px;
+  line-height: 1.2;
+  color: #d8392b;
+  text-shadow: 0 0 1px rgba(90, 0, 0, 0.9), 0 1px 0 rgba(40, 0, 0, 0.9), 0 0 12px rgba(160, 10, 6, 0.45);
+}
+/* The demon's board (spell with liar): the hints sit under the clue, in place of the rule line. */
+.spirit-hints-clue {
+  gap: 0 18px;
+  margin-top: 4px;
+}
+.spirit-hints-clue .spirit-hint {
+  padding-bottom: 4px;
+  font-size: 16px;
+  line-height: 1.15;
+  color: #ff4a36;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 1), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.85), 0 0 14px rgba(170, 12, 6, 0.5);
+}
+/* Drops run only from the lower line, so they never cross the text. */
+.spirit-hints-clue .spirit-hint-a .spirit-drip {
+  display: none;
+}
+.spirit-hints-clue .spirit-drip {
+  top: 78%;
+}
+.spirit-hint-a {
+  transform: rotate(-2.2deg);
+}
+.spirit-hint-b {
+  transform: rotate(1.4deg);
+}
+.spirit-drip {
+  position: absolute;
+  top: 58%;
+  width: 2.5px;
+  height: var(--drip, 12px);
+  border-radius: 1px 1px 3px 3px;
+  background: linear-gradient(#c8281a, #b51d12 30%, #7a0904);
+  box-shadow: 0 0 2px rgba(120, 0, 0, 0.6);
+  transform-origin: top;
+  animation: spirit-drip 3.2s cubic-bezier(0.5, 0, 0.7, 1) both;
+}
+.spirit-drip::after {
+  content: "";
+  position: absolute;
+  left: -1.25px;
+  bottom: -3px;
+  width: 5px;
+  height: 6px;
+  border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+  background: #8e0d06;
+}
+@keyframes spirit-drip {
+  from {
+    transform: scaleY(0.15);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.spirit-reduced .spirit-drip,
+.spirit-reduced .spirit-mark-demon {
+  animation: none;
+}
+.spirit-reduced .spirit-demon-ch {
+  filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spirit .spirit-drip {
+    animation: none;
+  }
+}
+
+/* ---------- entry "spell": the recipient spells N letters, Clear beside the strip ---------- */
+.spirit-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+.spirit-strip-row .spirit-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+}
+.spirit-strip-row .spirit-clear:disabled {
+  opacity: 0.35;
+}
+
+/* Spell: no table, candles or smoke of its own. The board lies on the room's pale tablecloth, tilted back
+   (inline transform), under a warm overhead light, with a soft contact shadow. */
+.spirit.spirit-spell {
+  background: transparent;
+}
+.spirit-spell .spirit-board {
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 3px 2px rgba(20, 10, 4, 0.55)) drop-shadow(0 14px 18px rgba(20, 10, 4, 0.42)) drop-shadow(0 30px 40px rgba(0, 0, 0, 0.25));
+}
+.spirit-spell .spirit-pool {
+  background:
+    radial-gradient(ellipse 70% 62% at 50% 34%, rgba(255, 214, 160, 0.3), rgba(255, 190, 120, 0.1) 46%, rgba(0, 0, 0, 0) 76%),
+    radial-gradient(ellipse 62% 26% at 50% 55%, rgba(255, 190, 120, 0.14), rgba(255, 170, 100, 0) 100%);
+}
+.spirit-spell .spirit-pool::after {
+  background: radial-gradient(ellipse 80% 76% at 50% 42%, rgba(0, 0, 0, 0) 46%, rgba(10, 4, 2, 0.6) 100%);
+  opacity: calc(0.35 + var(--dread) * 0.3);
 }

@@ -102,9 +102,13 @@
   --env: #3f1c33;
   --env-light: #5b2a46;
 }
-/* The pocket is the bottom of the same envelope the Recipient opened (38.1). */
-.ac-halloween .ac-env-front {
-  background: url("/mood/envelope/halloween.webp") center bottom / 100% auto no-repeat, var(--env);
+/* The pocket is the bottom of the same paper envelope the Recipient opened (38.1). */
+.ac-env-back {
+  background: url("/photo/envelope/body.webp") center top / cover no-repeat, #6b5230;
+  filter: brightness(0.62);
+}
+.ac-env-front {
+  background: url("/photo/envelope/body.webp") center bottom / cover no-repeat, #c9a86f;
 }
 @keyframes ac-lie-down {
   0%,

@@ -16,9 +16,14 @@ test("loud upload is attenuated; preview and recipient use the same processed me
   expect(body.measurements!.after.shortTermMaxLufs).toBeLessThanOrEqual(-14);
 
   const previewBytes = await page.request.get(body.previewSrc!).then((r) => r.body());
-  const link = await apiPublish(page, { mood: "dread", occasion: "congrats", recipientName: "Lee", senderName: "Kim", scare: uploadSlotInput(up) });
+  // The built-in Templates are Animated_Cards, which cannot be mixed with uploads (35.3), so the greeting is an
+  // upload too (silent, so it does not change the scare's measured values).
+  const greeting = await apiUpload(page, "greeting", "silent-greeting.mp4");
+  const link = await apiPublish(page, { mood: "dread", occasion: "halloween", recipientName: "Lee", senderName: "Kim", greeting: uploadSlotInput(greeting), scare: uploadSlotInput(up) });
   const token = link.split("/c/")[1];
   const { ctx, r } = await openAsRecipient(browser, page, link);
+  // The recipient gets the closed carton; nothing plays before Open the box.
+  await expect(r.getByTestId("carton")).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   const recipientBytes = await r.request.get(`/api/cards/${token}/media/scare`).then((x) => x.body());
   const hash = (b: Buffer) => crypto.createHash("sha256").update(b).digest("hex");
   expect(hash(recipientBytes)).toBe(hash(previewBytes));

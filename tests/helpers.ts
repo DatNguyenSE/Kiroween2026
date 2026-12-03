@@ -16,8 +16,9 @@ export function setClock(iso: string | null) {
   else delete process.env.CLOCK_OVERRIDE_ISO;
 }
 
-export const templateSlot = { kind: "template", templateId: "congrats-dread" };
-export const wishTemplateSlot = { kind: "template", templateId: "congrats-wish" };
+/** Christmas and Halloween only (carton box sprint). Both Templates are Animated_Cards, so they cannot mix with uploads. */
+export const templateSlot = { kind: "template", templateId: "halloween-dread" };
+export const wishTemplateSlot = { kind: "template", templateId: "halloween-wish" };
 
 let n = 0;
 export function cardBody(over: Record<string, unknown> = {}) {
@@ -25,8 +26,8 @@ export function cardBody(over: Record<string, unknown> = {}) {
   return {
     publishRequestId: `req-${Date.now()}-${n}-padpadpadpadpad`,
     recipientName: "Sam",
-    occasion: "congrats",
-    openingText: "Congratulations, Sam!",
+    occasion: "halloween",
+    openingText: "Happy Halloween, Sam!",
     finalMessage: "I love you.",
     senderName: "Alex",
     anonymous: false,

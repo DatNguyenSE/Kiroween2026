@@ -41,12 +41,14 @@ export interface TextStyle {
   y: number;
 }
 
-/** The occasions (Requirement 35.1). Each has its own Templates; `custom` uses the Congrats look. */
+/**
+ * The occasions a Sender can pick (Requirement 35.1, carton box sprint 2026-12-03: Christmas and Halloween
+ * only). Each has its own Templates. Stored rows may still say `congrats` or `custom`; they play in the
+ * Halloween look (`themeOf` in lib/templates.ts).
+ */
 export const OCCASIONS = [
   { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
-  { id: "congrats", label: "Congrats" },
-  { id: "custom", label: "Something else" },
 ] as const;
 
 export type OccasionId = (typeof OCCASIONS)[number]["id"];

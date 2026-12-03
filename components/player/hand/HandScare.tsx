@@ -55,13 +55,15 @@ async function warmShaders() {
   if (!hasWebGL()) return;
   try {
     const THREE = await import("three");
-    const { createSkinMaterial, createTableMaterial } = await import("./materials");
+    const { createBloodPoolMaterial, createBoneMaterial, createNailMaterial, createPaperMaterial, createSkinMaterial, createTableMaterial, createWoundMaterial } = await import("./materials");
     const r = new THREE.WebGLRenderer({ antialias: false });
     r.setSize(4, 4);
     const sc = new THREE.Scene();
     sc.add(new THREE.SpotLight());
     sc.add(new THREE.Mesh(new THREE.BoxGeometry(), createSkinMaterial(0.07).material));
-    sc.add(new THREE.Mesh(new THREE.PlaneGeometry(), createTableMaterial()));
+    const tex = new THREE.DataTexture(new Uint8Array([40, 40, 40, 255]), 1, 1);
+    tex.needsUpdate = true;
+    for (const m of [createTableMaterial(tex), createPaperMaterial(tex), createWoundMaterial(), createNailMaterial(), createBoneMaterial(), createBloodPoolMaterial()]) sc.add(new THREE.Mesh(new THREE.PlaneGeometry(), m));
     r.compile(sc, new THREE.PerspectiveCamera());
     r.dispose();
     r.forceContextLoss();

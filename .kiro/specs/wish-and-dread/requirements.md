@@ -899,6 +899,192 @@ A Dread card no longer plays the Dread Template clips or a Dread Ritual. The env
 | 5.7, 13.2, 13.4 | Unchanged and kept on purpose (48.3, 48.4) |
 | 6.1 to 6.3, 31.6 | Unchanged: Dread cards keep their Slots and the 30-second check (47.6) |
 
+### Requirements 49 to 51: Gift box and card (added 2026-12-03)
+
+The Recipient no longer gets an envelope. They get a gift box with a card on top. Before the first interaction the box and the card look exactly the same in Wish and Dread: a normal, beautiful gift. A Wish box opens into light and an occasion surprise. A Dread box stays locked: the view moves onto the lid, the wrapping paper peels away from a spirit board engraved in the lid, and the Recipient has three tries to spell the secret word. Every miss makes the room darker and the box angrier. These requirements replace the envelope, the sealed letter screen, the Wish Rituals and the refusal step of Requirement 47 (see the table at the end).
+
+#### Glossary additions
+
+- **Gift_Box**: The sealed screen of every Card: a wrapped box with a ribbon and a Box_Card on top, drawn for one Occasion_Theme. Something else uses the Congrats box.
+- **Box_Card**: The card lying on the Gift_Box. It shows "For {recipient name}", the opening text and "From {sender name}", or "From someone who knows you" for an Anonymous_Card.
+- **Box_Light**: The light level of the Player background, from 0 (black) to 1 (bright), held in the CSS variable `--box-light` on the Player root. Values live in `BOX` in `lib/config.ts`.
+- **Lid_Board**: The Spirit_Board engraved in the lid of a Dread Gift_Box, shown after the wrapping paper peels away.
+- **Miss**: One wrong letter on the Lid_Board. A Dread Card allows `SPIRIT.lives` (3) Misses per try.
+
+### Requirement 49: Gift box and card
+
+**User Story:** As a Recipient, I want a lovely gift box with a card on top, so that I want to open it without guessing what is inside.
+
+#### Acceptance Criteria
+
+1. WHEN a Recipient opens a valid Card_Link, THE Recipient_View SHALL show the Gift_Box of the Card's Occasion_Theme with the Box_Card on top and one control labeled "Open the box".
+2. THE App SHALL provide one Gift_Box design for each Occasion_Theme (Christmas, Halloween, Congrats), and Something else SHALL use the Congrats Gift_Box.
+3. WHILE the Recipient has not activated "Open the box", THE Gift_Box and the Box_Card SHALL render the same markup, the same text and the same look for the Wish and Dread Cards of an occasion, with no mood attribute and no mood-dependent text.
+4. THE Box_Card SHALL show "For {recipient name}", the opening text, and "From {sender name}" or, for an Anonymous_Card, "From someone who knows you", and SHALL contain no jumpscare reference, no warning and no Ghost_Text (8.2, 19.4, 42.7).
+5. WHILE the Gift_Box is closed, THE Player background SHALL show a neutral, slightly dark warm tone like street light at night (an amber glow from above fading into warm charcoal), with no street scene, at Box_Light `BOX.startLight` in both Moods.
+6. THE "Open the box" control SHALL be at least 44 px tall, SHALL take focus when the Gift_Box appears, and SHALL work by click, tap, Enter and Space (22.2, 22.4).
+7. THE Recipient_View SHALL start no media and no sound before the Recipient activates "Open the box", and that activation SHALL turn sound on as part of the same gesture (8.3, 39.1).
+8. WHEN a Recipient reopens a valid Card_Link, THE Recipient_View SHALL start from a fresh, closed Gift_Box (8.8).
+9. THE Gift_Box and the Box_Card SHALL fit a Mobile_Viewport without horizontal scrolling (22.1).
+10. THE page title, the social preview metadata, the Link_Preview_Image and the email SHALL stay twist-free and identical for both Moods (8.11, 32.1, 33).
+
+### Requirement 50: Wish box opening
+
+**User Story:** As a Recipient of a Wish card, I want the box to open into light and a small surprise, so that the card ends warmly.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient activates "Open the box" on a Wish Card, THE Player SHALL lift the lid and let warm light spill out of the box.
+2. WHILE the lid lifts, THE Player SHALL raise the Box_Light toward `BOX.openLight`, so the background brightens.
+3. WHEN the lid is open, THE Player SHALL show the surprise of the occasion: snow, a warm glow and a small star for Christmas; candy and a small friendly ghost for Halloween; a confetti burst for Congrats and Something else.
+4. WHEN the surprise has shown for `BOX.wishSurpriseMs`, THE Player SHALL show the Final_Card with its one action "Make your own card" (32.6).
+5. THE Wish box opening SHALL contain no horror, no Ghost_Text and no Hand_Scare (31.2, 42.7).
+6. WHILE the box opens, THE Player SHALL keep Mute and Skip to Message visible and usable, and Skip to Message SHALL go straight to the Final_Card (9.5).
+7. THE box opening SHALL play short sound effects (the lid lifting, the surprise) within the Peak_Cap and the Short_Term_Limit (48.4).
+8. WHERE Reduced_Motion is active, THE Player SHALL keep the same steps and SHALL use opacity-only changes.
+
+### Requirement 51: Dread locked box
+
+**User Story:** As a Sender of a Dread card, I want the box to stay locked until the Recipient spells my secret word, so that every mistake makes the trap tighter.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient activates "Open the box" on a Dread Card, THE Player SHALL show the lid refusing to lift (the box shudders and a lock clicks) for `BOX.lockedMs`.
+2. WHEN the refusal ends, THE Player SHALL move the view down onto the lid until the lid fills the stage from above, and SHALL peel and burn away the wrapping paper on the lid to reveal the Lid_Board with the Spirit_Clue (45.6).
+3. THE Lid_Board SHALL select letters as in 45.9 (resting the Planchette, a tap or click, or typing), so that the drag has a click and keyboard alternative (22.3).
+4. THE Player SHALL give the Recipient `SPIRIT.lives` (3) Misses per try and SHALL show no lives indicator, no counter and no text that states the number of tries left.
+5. WHEN the Recipient selects a wrong letter, THE Lid_Board SHALL reject that letter, SHALL keep the letters already spelled, and SHALL let play continue until the last Miss.
+6. WHEN the first Miss happens, THE Player SHALL play a scratch from inside the box and a low thud, lower the Box_Light to `BOX.missLight[0]` (0.35), shake the box once, and make a few letters of the Box_Card text bleed.
+7. WHEN the second Miss happens, THE Player SHALL play a louder rattle and knocking from inside the box, lower the Box_Light to `BOX.missLight[1]` (0.15), turn the ribbon blood red, and turn half of the Box_Card text into the Ghost_Text (42.1).
+8. WHEN the third Miss happens, THE Player SHALL stay silent for `SPIRIT.silenceBeforeScareMs`, lower the Box_Light to `BOX.missLight[2]` (0.03), and then start the Hand_Scare of kind `wrong` bursting out of the box (46.1).
+9. WHEN the Hand_Scare message shows after kind `wrong`, THE Player SHALL show "Wrong, {name}." with the Ghost_Text and offer "Try again" and "Read the letter" (46.3, 47.4).
+10. WHEN the Recipient activates "Try again", THE Player SHALL return to the Lid_Board with no letters spelled, reset the Misses to 0 and the box to its look at 0 Misses, and run the next Hand_Scare faster.
+11. WHEN the Recipient spells the whole Spirit_Word on any try, THE Player SHALL open the lock, lift the lid, show the Box_Card with the opening text for `SPIRIT.tooEasyHoldMs`, and then start the Hand_Scare of kind `tooEasy`, followed by "Did you really think it would be that easy, {name}?" and only "Read the letter" (46.3, 47.5).
+12. THE Player SHALL announce each Miss reaction in an English live region (for example "Something moves inside the box.") without stating the number of tries left.
+13. WHILE the refusal and the Lid_Board are shown, THE Player SHALL keep Mute and Skip to Message visible and usable, and MAY hide them only during the Hand_Scare (48.2).
+14. THE Miss reactions SHALL contain no flashing that exceeds three flashes in any one-second period (48.3), and their sounds SHALL stay within the Peak_Cap and the Short_Term_Limit (48.4).
+15. WHERE Reduced_Motion is active, THE Player SHALL keep the same steps, Misses and outcomes, and SHALL replace the camera move, the paper peel and the box shake with opacity-only changes (48.5).
+16. WHEN the Sender runs the Jumpscare preview, THE Player SHALL start at the Hand_Scare of kind `wrong`, as before.
+
+#### Criteria changed by Requirements 49 to 51
+
+| Criterion | Change |
+|---|---|
+| 8.1, 8.2, 8.8, 8.11 | The sealed screen is the Gift_Box with the Box_Card (49.1, 49.4, 49.8); the twist-free wording rule stays |
+| 8.3, 9.1, 39.1 | Nothing plays before "Open the box"; that tap turns sound on (49.7) |
+| 8.4, 32.3 | A Wish Card opens the box into the occasion surprise and the Final_Card (50) |
+| 32.1, 38.1 to 38.4 | Replaced: the Gift_Box of the occasion, identical for both Moods before the first interaction (49.2, 49.3); the Theme_Envelope, the Envelope_Hint, the rising letter and the Card_Fly_In from the envelope no longer run |
+| 33, 38.5 | Unchanged: one Link_Preview_Image for all Cards (49.10) |
+| 41.1 to 41.11, 41.13, 41.14 | Replaced for Wish Cards: the box opening is the gesture and the surprise is the Reward (50); the Ritual components are no longer played |
+| 44.3, 44.4 | The judges' letter arrives in the Christmas Gift_Box and runs the Lid_Board with "KIRO" |
+| 45.8, 47.1 | Replaced: the locked lid and the Lid_Board (51.1, 51.2) instead of the refusing envelope and the board sliding onto the table |
+| 46.1 | The Hand_Scare bursts out of the box instead of the envelope |
+| 47.2 | Replaced: a wrong letter is a Miss; only the third Miss starts the Hand_Scare (51.5 to 51.8) |
+| 47.3 | Replaced: the lock opens and the lid lifts instead of the seal cracking (51.11) |
+| 47.4 | "Try again" also resets the Misses (51.10) |
+| 48.6 | The Gift_Box takes the Envelope's place in the twist-free rule |
+| 6.1 to 6.3, 41.17, 41.18 | Unchanged: the server Timed_Duration formula and the 30-second check stay as before, so publishing is unchanged |
+| 10.4, 32.6, 32.7 | Unchanged: exactly one onward action per Mood |
+
+### Requirements 52 to 54: Wooden box and the lying demon (added 2026-12-03)
+
+The paper gift box is replaced by a carved wooden box on a dark table lit by two candles, rendered in 3D. The card lies on the lid. Before the first tap the scene is identical in both Moods. A Wish box opens at once into a realistic surprise. A Dread box is locked: a key modal asks for a key the Recipient does not have, the Recipient summons a demon on the spirit board, and the demon spells the key backwards. Entering the demon's word as spelled is the trap. Every wrong answer ends in the Hand_Scare with only "Try again". The right key opens the box, and the hand attacks anyway. These requirements replace the gift box of Requirement 49, the lid board and the three tries of Requirement 51 (see the table at the end).
+
+#### Glossary additions
+
+- **Wood_Box**: The 3D carved wooden box of an Occasion_Theme, standing on the Candle_Table with the Box_Card lying on its lid. Christmas: dark walnut with carved fir branches, brass corners and red velvet lining. Halloween: black ebony with carved pumpkins and bats, rusted iron hinges and plum velvet lining. Congrats (and Something else): light oak with a carved laurel wreath, a gold inlay border and cream silk lining.
+- **Candle_Table**: The dark wooden table seen from above at a slight angle and lit by two candles, shared by the Wood_Box and the Spirit_Board in every box and board scene.
+- **Key_Modal**: The dialog of a Dread Card that asks for the key of the box. State `locked`: the key input is blurred and disabled and the only button is "Summon the demon". State `unlocked`: the key input is enabled and focused and the only button is "Open the box".
+- **Demon_Spelling**: The phase in which the Planchette moves by itself and spells the Spirit_Word reversed, one letter at a time.
+- **Board_Entry**: The phase after the Demon_Spelling in which the Recipient enters exactly N letters on the Spirit_Board, where N is the length of the Spirit_Word.
+
+### Requirement 52: Wooden box on the candlelit table
+
+**User Story:** As a Recipient, I want a real-looking carved wooden box on a candlelit table, so that the gift feels like a physical object I want to open.
+
+#### Acceptance Criteria
+
+1. WHEN a Recipient opens a valid Card_Link, THE Recipient_View SHALL show the Wood_Box of the Card's Occasion_Theme on the Candle_Table, with the Box_Card lying on its lid and one control labeled "Open the box".
+2. THE App SHALL provide one Wood_Box design for each Occasion_Theme (Christmas, Halloween, Congrats), and Something else SHALL use the Congrats Wood_Box.
+3. WHILE the Recipient has not activated "Open the box", THE Wood_Box, the Box_Card and the Candle_Table SHALL render the same markup, the same text, the same light and the same look for the Wish and Dread Cards of an occasion, with no mood attribute and no mood-dependent text.
+4. THE Wood_Box SHALL use physically based wood materials (color, surface normal and roughness maps), metal fittings with metalness, and a velvet or silk lining with sheen, so that it reads as a photographed object and not as flat or plastic shapes.
+5. THE Candle_Table SHALL light the scene with the two candles as warm, gently flickering key lights and a faint cool fill, and SHALL show soft shadows of the Wood_Box on the table.
+6. THE Box_Card SHALL show "For {recipient name}", the opening text, and "From {sender name}" or, for an Anonymous_Card, "From someone who knows you", in an accessible DOM copy that stays readable on a Mobile_Viewport, and SHALL contain no jumpscare reference, no warning and no Ghost_Text (8.2, 19.4, 42.7).
+7. THE "Open the box" control SHALL be at least 44 px tall, SHALL take focus when the Wood_Box appears, and SHALL work by click, tap, Enter and Space (22.2, 22.4).
+8. THE Recipient_View SHALL start no media and no sound before the Recipient activates "Open the box", and that activation SHALL turn sound on as part of the same gesture (8.3, 39.1).
+9. IF WebGL is missing or fails, THEN THE Player SHALL show a 2D Wood_Box built from a real photograph of a wooden box, with the same controls, text and steps.
+10. THE Wood_Box textures and models SHALL have licenses that allow redistribution and SHALL be listed in the asset attributions (24.6).
+11. WHEN a Recipient reopens a valid Card_Link, THE Recipient_View SHALL start from a fresh, closed Wood_Box (8.8).
+12. THE Wood_Box scene SHALL fit a Mobile_Viewport without horizontal scrolling (22.1).
+13. WHERE Reduced_Motion is active, THE Player SHALL keep the same steps and SHALL replace the lid swing and the candle flicker with opacity-only changes.
+
+### Requirement 53: Wish opening
+
+**User Story:** As a Recipient of a Wish card, I want the box to open at once into a believable surprise, so that the card ends warmly.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient activates "Open the box" on a Wish Card, THE Player SHALL swing the lid open on its hinges with a wood creak and let warm light spill out of the box.
+2. WHILE the lid opens, THE Player SHALL raise the Box_Light toward `BOX.openLight`, so the room brightens.
+3. WHEN the lid is open, THE Player SHALL show a realistic surprise of the occasion with physically believable motion (gravity, drag, depth): snowflakes with depth and a small star ornament for Christmas; wrapped candies tumbling and a small friendly sheet ghost for Halloween; paper confetti that curls and catches the light for Congrats and Something else.
+4. WHEN the surprise has shown for `BOX.wishSurpriseMs`, THE Player SHALL show the Final_Card with its one action "Make your own card" (32.6).
+5. THE Wish opening SHALL contain no horror, no Ghost_Text, no Key_Modal and no Hand_Scare (31.2, 42.7).
+6. WHILE the box opens, THE Player SHALL keep Mute and Skip to Message visible and usable, and Skip to Message SHALL go straight to the Final_Card (9.5).
+7. THE opening sounds SHALL stay within the Peak_Cap and the Short_Term_Limit (48.4).
+
+### Requirement 54: Dread key and the lying demon
+
+**User Story:** As a Sender of a Dread card, I want the Recipient to need a key that only a lying demon can give, so that the Recipient walks into the trap by trusting it.
+
+#### Acceptance Criteria
+
+1. WHEN the Recipient activates "Open the box" on a Dread Card, THE Player SHALL jolt the lid without opening it and play a lock click for `BOX.lockedMs`, and SHALL dim the room over about 2 seconds from `BOX.startLight` to a gloom level of about 0.3 (lower candles, a deeper vignette, a cold tint).
+2. WHEN the locked lid ends, THE Player SHALL open the Key_Modal in the `locked` state with the text "This box needs a key.", a key input that is blurred and disabled, and one button "Summon the demon".
+3. THE Key_Modal SHALL be a modal dialog with an English accessible name, SHALL trap focus while open, and SHALL return focus when it closes (22.2, 22.4).
+4. WHEN the Recipient activates "Summon the demon", THE Player SHALL close the Key_Modal and show the Spirit_Board on the Candle_Table with the Spirit_Clue.
+5. WHEN the Spirit_Board appears, THE Player SHALL run the Demon_Spelling: the Planchette SHALL move by itself to each letter of the Spirit_Word in reverse order (for "POD": D, O, P), about 900 ms per letter, with each letter glowing and a whisper per letter.
+6. THE Spirit_Board SHALL show two small blood-ink hints: "Don't trust the demon." and "The opposite of a lie is the truth.".
+7. WHILE the Demon_Spelling runs, THE Spirit_Board SHALL show its entry strip blurred and locked and SHALL accept no letter input.
+8. WHEN the Demon_Spelling ends, THE Spirit_Board SHALL start the Board_Entry, in which the Recipient enters exactly N letters by tapping or clicking a letter, resting the Planchette on it, or typing it (45.9, 22.3), with no letter judged on its own.
+9. WHEN the Recipient has entered N letters, THE Player SHALL treat the entry as right if it equals the Spirit_Word and as wrong otherwise, including when it equals the reversed word the demon spelled.
+10. WHEN the Board_Entry is right, THE Player SHALL open the Key_Modal in the `unlocked` state with the key input enabled and focused and one button "Open the box".
+11. THE Key_Modal key input SHALL accept letters only, SHALL uppercase them, SHALL hold at most N letters, and SHALL submit on Enter or on "Open the box" only when N letters are in.
+12. IF the Recipient submits a key that differs from the Spirit_Word, THEN THE Player SHALL treat it as a wrong answer (54.13).
+13. WHEN a wrong answer happens on the Spirit_Board or in the Key_Modal, THE Player SHALL lower the Box_Light to `BOX.missLight[2]`, stay silent for `SPIRIT.silenceBeforeScareMs`, burst the lid open, and start the Hand_Scare of kind `wrong` (46.1).
+14. WHEN the Hand_Scare message shows after kind `wrong`, THE Player SHALL show "Wrong, {name}." with the Ghost_Text and offer only "Try again", with no "Read the letter" and no Skip to Message.
+15. WHEN the Recipient activates "Try again", THE Player SHALL return to a fresh Spirit_Board on which the demon spells again, and SHALL run the next Hand_Scare faster.
+16. WHEN the Recipient submits the Spirit_Word in the Key_Modal, THE Player SHALL swing the lid open, raise the Box_Card with the opening text for `SPIRIT.tooEasyHoldMs`, and then start the Hand_Scare of kind `tooEasy`, followed by "Did you really think it would be that easy, {name}?" and only "Read the letter" (46.3).
+17. WHEN the Recipient activates "Read the letter", THE Player SHALL show the Final_Card with its one action "Prank someone else" (32.7).
+18. THE Player SHALL show no Skip to Message control anywhere in the Dread flow, and SHALL keep Mute visible and usable everywhere except during the Hand_Scare (48.2).
+19. THE Spirit_Board and the Key_Modal SHALL never state the number of tries.
+20. THE Demon_Spelling, the gloom and the burst SHALL contain no flashing that exceeds three flashes in any one-second period (48.3), and their sounds SHALL stay within the Peak_Cap and the Short_Term_Limit (48.4).
+21. WHERE Reduced_Motion is active, THE Player SHALL keep the same steps and outcomes, SHALL show the Demon_Spelling as letters lighting up in turn without Planchette travel, and SHALL replace the lid jolt and the burst with opacity-only changes (48.5).
+22. WHEN the Sender runs "Preview the wrong answer", THE Player SHALL start at the Hand_Scare of kind `wrong`; WHEN the Sender runs "Preview the right answer", THE Player SHALL play the full Dread flow.
+23. THE Judge_Demo SHALL run this flow in the Christmas Wood_Box with the Spirit_Word "KIRO", so the demon spells "ORIK" (45.12, 44).
+
+#### Criteria changed by Requirements 52 to 54
+
+| Criterion | Change |
+|---|---|
+| 49.1 to 49.6, 49.8, 49.9 | Replaced: the Wood_Box on the Candle_Table (52.1 to 52.12) instead of the paper Gift_Box and the street-light background; the twist-free and identical-in-both-Moods rules stay (52.3, 52.6) |
+| 49.7, 8.3, 39.1 | Unchanged: nothing plays before "Open the box"; that tap turns sound on (52.8) |
+| 49.10, 33 | Unchanged: title, social metadata, Link_Preview_Image and email stay twist-free and identical for both Moods |
+| 50.1 to 50.8 | Replaced by 53: the lid swings open on hinges and the surprise is realistic; Skip and Mute stay in Wish (53.6) |
+| 51.1 | Replaced: the lid jolts, the lock clicks and the room grows gloomy (54.1) |
+| 51.2, 51.3 | Replaced: no lid camera move and no paper peel; the Key_Modal, then the Spirit_Board on the Candle_Table with the Demon_Spelling and the Board_Entry (54.2 to 54.8) |
+| 51.4 to 51.8, 51.12 | Replaced: no three tries and no Miss reactions; one wrong answer, on the board or in the Key_Modal, starts the Hand_Scare (54.9, 54.12, 54.13); no tries are stated anywhere (54.19) |
+| 51.9, 47.4 | Replaced: after kind `wrong` only "Try again" is offered; "Read the letter" is offered only after kind `tooEasy` (54.14, 54.16) |
+| 51.10 | Replaced: "Try again" returns to a fresh Spirit_Board and the demon spells again (54.15) |
+| 51.11, 47.3 | Replaced: the right Board_Entry unlocks the Key_Modal and the right key opens the box before the `tooEasy` Hand_Scare (54.10, 54.16) |
+| 51.13, 9.2, 9.5, 48.2 | Changed for Dread: no Skip to Message anywhere in the Dread flow; Mute stays except during the Hand_Scare (54.18). Wish keeps Skip (53.6) |
+| 51.15, 48.5 | Replaced by 54.21 for the new steps |
+| 51.16 | Replaced by 54.22 |
+| 45.8, 47.1, 47.2 | Replaced for the box flow by 54.1 to 54.13 |
+| 9.6, 9.7 | Unchanged: if media fails to load, the Player still offers continue and read-message controls in both Moods |
+| 44.3, 44.4, 18.2 | The judges' letter arrives in the Christmas Wood_Box and runs the Key_Modal and the lying demon with "KIRO" (54.23) |
+| 6.1 to 6.3, 41.17, 41.18 | Unchanged: the server Timed_Duration formula and the 30-second check stay as before; the time the Recipient takes on the board and in the Key_Modal is not counted |
+| 10.4, 32.6, 32.7 | Unchanged: exactly one onward action per Mood |
+
 ## Assumptions and Reversible Decisions
 
 | ID | Decision or assumption | Default | Reversal cost | Verify before committing |
@@ -926,6 +1112,8 @@ A Dread card no longer plays the Dread Template clips or a Dread Ritual. The env
 | A21 | Wish fonts | Playfair Display and Dancing Script (OFL-1.1), self-hosted | Low | License text |
 | A22 | Ritual timings | `RITUAL` in `lib/config.ts`: hint after 4 s, Wish Reward 2.5 s, Dread Fake_Out 1.5 s, 3 knocks, 90 px drag threshold | Low | Playtest on a phone; every Template stays within the Max_Timed_Duration |
 | A23 | Ghost_Text source | Rule-based `ghostTwin`, derived on demand, not stored and not editable | Low | Team review of the generated lines for each occasion |
+| A24 | Gift box timings and light | `BOX` in `lib/config.ts`: start light 0.55, Miss light 0.35, 0.15 and 0.03, open light 1, locked lid 1.2 s, Wish surprise 2.5 s; `SPIRIT.lives` 3 | Low | Playtest on a phone; text over the background keeps a 4.5:1 contrast ratio at every light step |
+| A25 | Wooden box rendering and the demon timing | three.js Wood_Box with CC0 Poly Haven materials and a photo-based 2D fallback; Dread gloom about 0.3; the demon takes 700 ms + 900 ms per letter + 800 ms | Low | Frame rate on a mid-range phone; WebGL fallback screenshot; the reversed word is readable at 360 px |
 
 Limit values in A1 to A3, A5, and A10 are placeholders until verified against current official documentation, with date and URL recorded in `docs/DEPLOYMENT.md` as required by criterion 14.3.
 
@@ -945,3 +1133,6 @@ Limit values in A1 to A3, A5, and A10 are placeholders until verified against cu
 | Wish and Dread moods | 30, 31, 32, 33, 34 | Task 15 checks in `tasks.md` |
 | Occasion themes, animated cards, card fly-in | 35 to 40 | Task 16 checks |
 | Rituals, Ghost_Text, haunted creator, judges' letter | 41 to 44 | Task 17 checks |
+| Spirit board and Hand_Scare | 45 to 48 | Task 18 checks |
+| Gift box and card (replaced by 52 to 54) | 49 to 51 | Task 19 checks |
+| Wooden box and the lying demon | 52 to 54 | Task 20 checks |

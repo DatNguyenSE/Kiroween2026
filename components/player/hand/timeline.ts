@@ -2,20 +2,21 @@
  * Hand_Scare timeline (rituals contract, "Horror direction for the Hand_Scare"). Pure, no DOM.
  * Times are milliseconds at speed 1; `speed` 1.4 (after "Try again") divides every time.
  *
- *   0    to 700   emerge  fingers twitch inside the torn envelope, the hand flips out
- *   700  to 1700  crawl   spider gait toward the lens, camera head-bob
- *   1700 to 1850  freeze  the hand rears up and holds still (reported as phase "leap")
- *   1850 to 2150  leap    straight at the lens, motion blur, palm fills the screen
- *   2150          impact  onImpact; the palm stays squashed on the glass
- *   2550          done    onDone
+ *   0    to 650   emerge  fingers twitch inside the torn envelope, the hand flips out
+ *   650  to 1300  crawl   stop-motion spider gait toward the lens, camera jolts on each snap
+ *   1300 to 1550  freeze  it stops dead and snaps its palm toward the viewer, then 100 ms of total
+ *                         stillness (reported as phase "leap")
+ *   1550 to 1800  leap    straight at the lens, the light dips out mid-flight, palm fills the screen
+ *   1800          impact  onImpact; the palm stays flattened on the glass
+ *   2200          done    onDone
  *
  * Wave B may move these numbers into `lib/config.ts` (owned by the Spec and server agent).
  */
 export const HAND_MS = {
-  emergeEnd: 700,
-  crawlEnd: 1700,
-  freezeEnd: 1850,
-  leapEnd: 2150,
+  emergeEnd: 650,
+  crawlEnd: 1300,
+  freezeEnd: 1550,
+  leapEnd: 1800,
   holdMs: 400,
   /** Reduced motion: the still hand fades in over this time, then the impact. */
   reducedFadeMs: 700,
@@ -77,4 +78,46 @@ export function jitter(t: number, seed: number): number {
   const f = t - i;
   const u = f * f * (3 - 2 * f);
   return h(i) * (1 - u) + h(i + 1) * u;
+}
+/**
+ * Stop-motion time: holds the pose for 60 to 120 ms, then snaps to the present. About one hold in four
+ * is replaced by a short fluid burst, so the gait is irregular instead of a steady low frame rate.
+ * Pure function of `t` (speed-1 ms), so the same moment always renders the same frame.
+ */
+const HOLDS: number[] = (() => {
+  const out: number[] = [0];
+  let t = 0;
+  let k = 0;
+  while (t < 4000) {
+    const r = Math.abs(Math.sin(++k * 78.233) * 43758.5453) % 1;
+    t += 60 + r * 60;
+    out.push(t);
+  }
+  return out;
+})();
+export function stutter(t: number): number {
+  if (t <= 0) return t;
+  let lo = 0;
+  let hi = HOLDS.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (HOLDS[mid] <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  const fluid = Math.abs(Math.sin(lo * 12.9898) * 43758.5453) % 1 < 0.25;
+  return fluid ? t : HOLDS[lo];
+}
+/**
+ * The hard light's brightness multiplier: dips into darkness and back. At most 3 dips start in any one
+ * second (photosensitive limit), counting the one light pop at the impact: the dips here are at least
+ * 600 ms apart, each about 120 ms long, and any one second holds at most two dips and the impact.
+ */
+export const LIGHT_DIPS_MS = [380, 1000, 1600] as const;
+export function lightDip(t: number): number {
+  let m = 1;
+  for (const d of LIGHT_DIPS_MS) {
+    const x = (t - d) / 120;
+    if (x > 0 && x < 1) m = Math.min(m, 1 - 0.93 * Math.sin(x * Math.PI));
+  }
+  return m;
 }

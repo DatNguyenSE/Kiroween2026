@@ -9,7 +9,7 @@ export interface Step {
   body: string;
 }
 /** The example scenes. Each has a Wish photo and a Dread twin of the same composition. */
-export type BannerScene = "christmas" | "halloween" | "congrats" | "grad";
+export type BannerScene = "christmas" | "halloween";
 export interface Banner {
   key: string;
   occasion: OccasionId;
@@ -38,8 +38,6 @@ export interface SiteCopy {
 export const OCCASION_CHIPS: { id: OccasionId; label: string }[] = [
   { id: "christmas", label: "Christmas" },
   { id: "halloween", label: "Halloween" },
-  { id: "congrats", label: "Congrats" },
-  { id: "custom", label: "Something else" },
 ];
 
 export const COPY: Record<Mood, SiteCopy> = {
@@ -58,7 +56,7 @@ export const COPY: Record<Mood, SiteCopy> = {
       { title: "Seal and send", body: "Copy the link or send it by email. It opens like a letter and disappears after seven days." },
     ],
     examplesLabel: "Examples",
-    examplesTitle: "Something for every kind of celebration.",
+    examplesTitle: "Two seasons, one little box.",
     banners: [
       {
         key: "b-christmas",
@@ -75,14 +73,6 @@ export const COPY: Record<Mood, SiteCopy> = {
         title: "Halloween",
         body: "Candy, costumes and a friendly ghost at the door. Knock three times.",
         action: "Start a Halloween card",
-      },
-      {
-        key: "b-congrats",
-        occasion: "congrats",
-        scene: "congrats",
-        title: "Congrats",
-        body: "A new job, a new home, a big win. Pull the string.",
-        action: "Start a congrats card",
       },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
@@ -102,7 +92,7 @@ export const COPY: Record<Mood, SiteCopy> = {
       { title: "Seal it and wait", body: "Send the link. The envelope looks innocent. The card vanishes after seven days." },
     ],
     examplesLabel: "Examples",
-    examplesTitle: "Something for every kind of victim.",
+    examplesTitle: "Two seasons. One box. No escape.",
     banners: [
       {
         key: "b-christmas",
@@ -120,14 +110,6 @@ export const COPY: Record<Mood, SiteCopy> = {
         body: "The candles are lit. Someone is home. Knock three times.",
         action: "Haunt the doorstep",
       },
-      {
-        key: "b-congrats",
-        occasion: "congrats",
-        scene: "congrats",
-        title: "Congrats",
-        body: "Big news. Bigger fright. Pull the string.",
-        action: "Scare the winner",
-      },
     ],
     footLine: "Free. No account. Every card disappears seven days after it is sent.",
   },
@@ -135,11 +117,10 @@ export const COPY: Record<Mood, SiteCopy> = {
 
 /**
  * The picture behind a banner. The occasion scenes are real photographs (`public/photo/landing/`, made by
- * `scripts/prepare-photos-landing.ts`, credits in `docs/attributions/landing.md`); the older graduation
- * scene stays in `public/mood/scene/`.
+ * `scripts/prepare-photos-landing.ts`, credits in `docs/attributions/landing.md`).
  */
 export function bannerSrc(scene: BannerScene, mood: Mood): string {
-  return scene === "grad" ? `/mood/scene/ex-grad-${mood}.webp` : `/photo/landing/ex-${scene}-${mood}.webp`;
+  return `/photo/landing/ex-${scene}-${mood}.webp`;
 }
 
 /** Where each Creator link goes, carrying the mood and an optional occasion. */

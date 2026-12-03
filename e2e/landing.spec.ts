@@ -101,26 +101,21 @@ test("reduced motion: no sway, a plain crossfade (30.9)", async ({ browser }) =>
   await ctx.close();
 });
 
-test("examples: Christmas wide first, then Halloween and Congrats, each with a Dread twin; four chips (40.1, 40.3, 40.4)", async ({ page }) => {
+test("examples: a Christmas and a Halloween banner, each with a Dread twin; two occasion chips (40.1, 40.3, 40.4)", async ({ page }) => {
   await ready(page);
+  // Carton sprint: Christmas and Halloween are the only occasions (no Congrats, no "Something else" chip).
   const banners = page.locator('[data-testid^="banner-"]');
-  await expect(banners).toHaveCount(3);
-  expect(await banners.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual([
-    "banner-christmas",
-    "banner-halloween",
-    "banner-congrats",
-  ]);
-  const xmas = (await page.getByTestId("banner-christmas").boundingBox())!;
-  const hall = (await page.getByTestId("banner-halloween").boundingBox())!;
-  // Desktop: one wide banner over a row of two. Phones stack all three at full width.
-  if (page.viewportSize()!.width > 820) expect(xmas.width).toBeGreaterThan(hall.width * 1.5);
-  else expect(Math.abs(xmas.width - hall.width)).toBeLessThan(2);
+  await expect(banners).toHaveCount(2);
+  expect(await banners.evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).toEqual(["banner-christmas", "banner-halloween"]);
+  await expect(page.getByTestId("banner-congrats")).toHaveCount(0);
+  // The banner layout is the Occasions agent's choice, so only the order and the photos are asserted here.
   // Each Wish photo has a Dread twin in the same place, so the nightfall turns one into the other.
-  for (const o of ["christmas", "halloween", "congrats"]) {
+  for (const o of ["christmas", "halloween"]) {
     const srcs = await page.locator(`[data-key="b-${o}"] .lp-banner-img`).evaluateAll((els) => els.map((e) => e.getAttribute("src")));
     expect(srcs).toEqual([`/photo/landing/ex-${o}-wish.webp`, `/photo/landing/ex-${o}-dread.webp`]);
   }
-  for (const id of ["christmas", "halloween", "congrats", "custom"]) await expect(page.getByTestId(`chip-${id}`)).toBeVisible();
+  for (const id of ["christmas", "halloween"]) await expect(page.getByTestId(`chip-${id}`)).toBeVisible();
+  for (const id of ["congrats", "custom"]) await expect(page.getByTestId(`chip-${id}`)).toHaveCount(0);
   // Nothing scrolls sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

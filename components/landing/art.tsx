@@ -169,9 +169,7 @@ export function Sparks({ mood }: { mood: Mood }) {
 export function OccasionIcon({ id }: { id: OccasionId }) {
   const paths: Record<OccasionId, string> = {
     christmas: "M12 3l4 6h-2.5l3.5 5h-3l3 5H7l3-5H7l3.5-5H8Z M12 19v2",
-    congrats: "M4 20l5-13 8 8Z M14 4v2M18 6l-1.5 1.5M20 10h-2M11 9c1-2 3-3 5-3",
     halloween: "M12 7c-5 0-8 3-8 7s3 6 8 6 8-2 8-6-3-7-8-7Z M12 7V4l2-1M9 12l1 1M15 12l-1 1M9 16c2 1 4 1 6 0",
-    custom: "M12 3l2.2 5.6L20 9l-4.4 3.8L17 19l-5-3.2L7 19l1.4-6.2L4 9l5.8-.4Z",
   };
   return (
     <svg className="oc-icon" viewBox="0 0 24 24" aria-hidden="true">

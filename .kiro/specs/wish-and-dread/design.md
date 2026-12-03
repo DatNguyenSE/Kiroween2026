@@ -1031,3 +1031,103 @@ Data: `cards.spirit_word` varchar(12) and `cards.spirit_clue` varchar(80), nulla
 | Default word | Sender name if 3 to 12 letters, else "BOO" | Always require a word | Publishing stays possible with no new required field; anonymous cards never use the name |
 | Old Dread Slots | Kept and validated as before | Drop them | No change to publish, uploads or the 30-second rule; reversible if the clips return |
 | Safety | Gore, shake and hidden Skip allowed during the Hand_Scare; flash and audio limits kept | Keep the stylized rule | Team decision for a real scare; the flash limit protects against seizures and the audio cap against hearing damage (48.3, 48.4) |
+
+## Gift box (Requirements 49 to 51)
+
+The envelope and the sealed letter screen are replaced by a gift box with a card on top. Before "Open the box" the markup is the same for both Moods (49.3): the Gift_Box component receives the mood but renders no mood attribute or mood-dependent text while its stage is `closed`. The Wish Rituals are no longer played; the box opening is the Wish gesture. The server, the publish rules and the 30-second check are unchanged.
+
+```mermaid
+flowchart TD
+  C["Gift_Box closed, Box_Card on top (identical in both Moods), --box-light 0.55"] -->|Open the box, sound on| M{Mood}
+  M -->|wish| WO[Lid lifts, light spills, --box-light to 1]
+  WO --> WS["Occasion surprise for BOX.wishSurpriseMs"]
+  WS --> WF[Final_Card: Make your own card]
+  M -->|dread| L["Locked: shudder and lock click for BOX.lockedMs"]
+  L --> P[View moves onto the lid, paper peels and burns away]
+  P --> B[Lid_Board with the Spirit_Clue]
+  B -->|Miss 1| M1["scratch + thud, --box-light 0.35, shake, a few letters bleed"]
+  M1 --> B
+  B -->|Miss 2| M2["rattle + knocking, --box-light 0.15, red ribbon, half the text is Ghost_Text"]
+  M2 --> B
+  B -->|Miss 3| M3["SPIRIT.silenceBeforeScareMs of silence, --box-light 0.03"]
+  M3 --> HW[Hand_Scare kind wrong bursts out of the box]
+  B -->|whole word right, any try| R["Lock opens, lid lifts, Box_Card for SPIRIT.tooEasyHoldMs"]
+  R --> HT[Hand_Scare kind tooEasy]
+  HW --> MW["Wrong, name. + Ghost_Text"]
+  HT --> MT["Did you really think it would be that easy, name?"]
+  MW -->|Try again: Misses reset, faster hand| B
+  MW -->|Read the letter| DF[Final_Card: Prank someone else]
+  MT -->|Read the letter| DF
+```
+
+### `--box-light` steps
+
+The Player root sets `--box-light` (0 to 1) and the background derives its amber glow and charcoal from it, so one number drives the mood of the room. Values come from `BOX` in `lib/config.ts`.
+
+| Moment | `--box-light` | Source |
+|---|---|---|
+| Closed box, both Moods | 0.55 | `BOX.startLight` |
+| Wish lid lifts | to 1 | `BOX.openLight` |
+| Dread Miss 1 | 0.35 | `BOX.missLight[0]` |
+| Dread Miss 2 | 0.15 | `BOX.missLight[1]` |
+| Dread Miss 3, before the Hand_Scare | 0.03 | `BOX.missLight[2]` |
+| Dread "Try again" | back to 0.55 | `BOX.startLight` |
+
+Components: the GiftBox component in `components/player/box/` (stages `closed`, `opening`, `open`, `locked`, `board`, `burst`, driven by `misses`) and the SpiritBoard with `variant="lid"`, `lives` and `onMiss`, rendered inside the lid panel. The contract is in the "Gift box sprint" section of `rituals-contract.md`.
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Sealed screen | Gift box with a card on top | Keep the envelope | A box can lock, rattle and burst, so the trap and the misses have a physical home |
+| Tries | 3 Misses, no visible counter | Scare on the first wrong letter | The rising dread across misses is the costume; a counter would break the spell |
+| Light | One CSS variable on the Player root | Separate background images per step | One value, smooth transitions, reduced motion only changes opacity |
+| Server | Unchanged duration and publish rules | Recompute for the box flow | Box playback is shorter than the stored upper bound, so the 30-second cap still holds |
+
+## Wooden box and the lying demon (Requirements 52 to 54)
+
+The paper gift box and the lid board are replaced. Every card starts on one Candle_Table (`components/player/box3d/Table.tsx`, two candles as key lights) with a 3D Wood_Box (`components/player/box3d/WoodBox.tsx`, three.js, loaded with `next/dynamic` and `ssr: false`) and the Box_Card on its lid. The closed scene is identical in both Moods (52.3). A Dread box needs a key: the Key_Modal (`components/player/key/KeyModal.tsx`) starts `locked`, the Recipient summons the demon, the demon spells the Spirit_Word backwards on the table SpiritBoard (`entry="after-demon"`, `demonWord`), and the Recipient's N letters decide the outcome. The server, the publish rules and the 30-second check are unchanged.
+
+```mermaid
+flowchart TD
+  C["Candle_Table + Wood_Box closed, Box_Card on the lid (identical in both Moods), --box-light BOX.startLight"] -->|Open the box, sound on| M{Mood}
+  M -->|wish| WO["Lid swings open, creak, warm light, --box-light to BOX.openLight"]
+  WO --> WS["Realistic surprise for BOX.wishSurpriseMs (snow and star / candy and ghost / confetti)"]
+  WS --> WF[Final_Card: Make your own card]
+  M -->|dread| L["Lid jolts, lock click for BOX.lockedMs, gloom to about 0.3 over 2 s"]
+  L --> KL["Key_Modal locked: This box needs a key., blurred disabled input, Summon the demon"]
+  KL -->|Summon the demon| B["Spirit_Board on the Candle_Table, Spirit_Clue, two blood hints"]
+  B --> DS["Demon_Spelling: Spirit_Word reversed, about 900 ms per letter, entry strip locked"]
+  DS --> BE[Board_Entry: Recipient enters N letters]
+  BE -->|"value != word (the reversed word is the trap)"| W["--box-light 0.03, silence SPIRIT.silenceBeforeScareMs, lid bursts"]
+  BE -->|value == word| KU["Key_Modal unlocked: input enabled and focused, Open the box"]
+  KU -->|key != word| W
+  KU -->|key == word| R["Lid swings open, Box_Card rises with the opening text for SPIRIT.tooEasyHoldMs"]
+  W --> HW["Hand_Scare kind wrong"]
+  HW --> MW["Wrong, name. + Ghost_Text, ONLY Try again"]
+  MW -->|Try again: fresh board, demon spells again, faster hand| B
+  R --> HT[Hand_Scare kind tooEasy]
+  HT --> MT["Did you really think it would be that easy, name? ONLY Read the letter"]
+  MT --> DF[Final_Card: Prank someone else]
+```
+
+### Player scenes
+
+| Scene | Mood | Shows | Leaves on |
+|---|---|---|---|
+| `box` | both | Table + WoodBox `closed`, `open-box` | "Open the box" |
+| `opening` | wish | WoodBox `opening`/`open`, light to 1 | `onOpened` after `BOX.wishSurpriseMs` → `final` |
+| `locked` | dread | WoodBox `locked`, light falls to about 0.3 | `onOpened` after `BOX.lockedMs` → `keyLocked` |
+| `keyLocked` | dread | KeyModal `locked` over the table | `key-summon` → `board` |
+| `board` | dread | SpiritBoard `variant="table"`, `entry="after-demon"`, WoodBox dimmed behind | `onEntered(value)` → `keyOpen` or wrong |
+| `keyOpen` | dread | KeyModal `unlocked` | submit → `lettered` or wrong |
+| `lettered` | dread | WoodBox `lettered` for `SPIRIT.tooEasyHoldMs` | HandScare `tooEasy` |
+| wrong | dread | light 0.03, silence, WoodBox `burst`, HandScare `wrong` | ImpactOverlay "Try again" → `board` |
+
+Controls: Wish keeps Mute and Skip to Message. Dread shows Mute only (no Skip anywhere, 54.18), hidden during the Hand_Scare. The ImpactOverlay gets a prop that hides "Read the letter" after kind `wrong`; it already hides "Try again" after kind `tooEasy`. The KeyModal portals to `body` at z-index 950, below the HandScare at 1000. The old GiftBox and the lid board stay compiling but are unreachable from the Player.
+
+| Decision | Chosen | Alternative | Why |
+|---|---|---|---|
+| Box | three.js Wood_Box with PBR wood and a photo-based 2D fallback | Keep the paper gift box | A carved, candlelit object reads as real and fits the spirit board on the same table |
+| Trap | The demon spells the key reversed; the hints say not to trust it | Three Misses on the lid board | One clever trap the Recipient can solve by thinking, and the failure is caused by trusting the demon |
+| Retry | Only "Try again" after a wrong answer, no Skip in Dread | "Try again" and "Read the letter" | The final letter is the reward for solving the trap; Mute stays for comfort and the flash and audio limits stay (48.3, 48.4) |
+| Key entry | Board first, then the Key_Modal | Type the key straight into the modal | The locked modal shows the goal at once; the board is the only way to unlock it |
+| Server | Unchanged duration and publish rules | Recompute for the new flow | Recipient-paced steps are not counted, so the 30-second cap still holds |

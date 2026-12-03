@@ -11,8 +11,6 @@ const THEMES: GhostTheme[] = ["christmas", "halloween", "congrats"];
 const OCCASION_THEME: [OccasionId, GhostTheme][] = [
   ["christmas", "christmas"],
   ["halloween", "halloween"],
-  ["congrats", "congrats"],
-  ["custom", "congrats"],
 ];
 
 /** Words found in no table, exactly `len` characters long, ending in a letter. */
@@ -46,12 +44,11 @@ describe("ghostTwin: default opening texts (Requirement 42)", () => {
     expect(ghostTwin("Something special for Mia!", "congrats", "Mia")).toBe("Something final for Mia! Enjoy it while it lasts.");
   });
 
-  it("twists the custom default with a custom occasion name", () => {
-    const opening = suggestText("custom", "Mia", "Housewarming", "dread").opening;
-    const out = ghostTwin(opening, "congrats", "Mia");
-    expect(out).toContain("Housewarming");
-    expect(out).toContain("Mia");
-    expect(out.endsWith(GHOST_CLOSERS.congrats)).toBe(true);
+  it("removed occasions (congrats, custom) get the Halloween default text", () => {
+    for (const mood of ["wish", "dread"] as Mood[]) {
+      expect(suggestText("custom", "Mia", "Housewarming", mood)).toEqual(suggestText("halloween", "Mia", "", mood));
+      expect(suggestText("congrats", "Mia", "", mood)).toEqual(suggestText("halloween", "Mia", "", mood));
+    }
   });
 });
 

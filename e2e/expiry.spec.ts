@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { apiPublish, apiUpload, DAY, openLetter, setClockOffset, uploadSlotInput, waitScene } from "./helpers";
+import { apiPublish, apiUpload, DAY, openCard, setClockOffset, summonDemon, uploadSlotInput } from "./helpers";
 
 test.afterEach(async ({ page }) => setClockOffset(page, null));
 
@@ -7,10 +7,20 @@ test.afterEach(async ({ page }) => setClockOffset(page, null));
 test("after 7 days the card and its media are gone, cleanup deletes uploads, templates and demo stay", async ({ page }) => {
   await setClockOffset(page, null);
   // The Dread Creator has no clips step any more, so the jumpscare upload goes through the uploader's API.
-  // Congrats is a video pair, so its jumpscare slot takes an upload on its own.
+  // The built-in Templates are Animated_Cards, which cannot be mixed with uploads (35.3), so both slots are uploads.
+  const greeting = await apiUpload(page, "greeting", "silent-greeting.mp4");
+  expect(greeting.status.status).toBe("safe");
   const scare = await apiUpload(page, "scare", "landscape-scare.mp4");
   expect(scare.status.status).toBe("safe");
-  const link = await apiPublish(page, { mood: "dread", occasion: "congrats", recipientName: "Dana", senderName: "Eli", scare: uploadSlotInput(scare), spiritWord: "lantern" });
+  const link = await apiPublish(page, {
+    mood: "dread",
+    occasion: "halloween",
+    recipientName: "Dana",
+    senderName: "Eli",
+    greeting: uploadSlotInput(greeting),
+    scare: uploadSlotInput(scare),
+    spiritWord: "lantern",
+  });
   const token = link.split("/c/")[1];
   expect((await page.request.get(`/api/cards/${token}/media/scare`)).status()).toBe(200);
 
@@ -25,6 +35,7 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   await expect(page.getByTestId("expired")).toHaveText(/This surprise has expired/);
   await expect(page.getByTestId("expired").locator("a, button")).toHaveCount(0);
   await expect(page.getByTestId("spirit-board")).toHaveCount(0);
+  await expect(page.getByTestId("open-box")).toHaveCount(0);
 
   expect((await page.request.get("/api/cron/cleanup")).status()).toBe(401);
   const run = await page.request.get("/api/cron/cleanup", { headers: { authorization: "Bearer e2e-cron-secret" } });
@@ -43,8 +54,8 @@ test("after 7 days the card and its media are gone, cleanup deletes uploads, tem
   // The judge demo ignores the 7-day rule: the judges' letter opens on the spirit board (Requirement 44).
   await setClockOffset(page, 400 * DAY);
   await page.goto("/demo");
-  await expect(page.getByTestId("sealed-letter")).toContainText("For the Kiroween judges");
-  await openLetter(page);
-  await waitScene(page, "board", 15_000);
+  await expect(page.getByTestId("box-card")).toContainText("For the Kiroween judges", { timeout: 60_000 });
+  await openCard(page);
+  await summonDemon(page);
   await expect(page.getByTestId("spirit-clue")).toHaveText("Spell the name of the spirit who helped build this.");
 });

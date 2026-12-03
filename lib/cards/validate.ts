@@ -63,8 +63,9 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   const b = (body ?? {}) as Record<string, unknown>;
   const errors: Record<string, string> = {};
   const recipientName = clean(b.recipientName);
-  const occasion = (OCCASIONS.some((o) => o.id === b.occasion) ? b.occasion : "custom") as OccasionId;
-  const customOccasion = clean(b.customOccasion);
+  // Christmas and Halloween only (35.1). A stale client that sends a removed occasion (congrats, custom)
+  // gets the Halloween card, like `themeOf` does for stored rows.
+  const occasion: OccasionId = OCCASIONS.find((o) => o.id === b.occasion)?.id ?? "halloween";
   const openingText = clean(b.openingText);
   const finalMessage = str(b.finalMessage).replace(/\r\n/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
   const anonymous = b.anonymous === true;
@@ -73,7 +74,6 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
   field(errors, "openingText", "the opening text", openingText, TEXT_LIMITS.openingText, true);
   field(errors, "finalMessage", "the final message", finalMessage, TEXT_LIMITS.finalMessage, true);
   field(errors, "senderName", "your name", senderName, TEXT_LIMITS.senderName, false);
-  if (occasion === "custom") field(errors, "customOccasion", "the occasion", customOccasion, TEXT_LIMITS.customOccasion, false);
   // Older clients send no mood; their cards always had a jumpscare.
   const mood = parseMood(b.mood);
   const greeting = parseSlot(b.greeting, "greeting");
@@ -101,7 +101,7 @@ export function parsePublishInput(body: unknown, fallbackStyles: { overlay: Text
     mood,
     recipientName,
     occasion,
-    customOccasion: occasion === "custom" ? customOccasion : "",
+    customOccasion: "",
     openingText,
     finalMessage,
     senderName,
