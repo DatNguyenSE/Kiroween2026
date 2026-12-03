@@ -33,7 +33,20 @@ export function KeyReview({ initialState, length, reduced }: { initialState: Key
         color: "#eee",
       }}
     >
-      <div style={{ display: "grid", gap: 10, justifyItems: "center", background: "rgba(0,0,0,0.55)", padding: 20, borderRadius: 12 }}>
+      <div
+        style={{
+          position: "fixed",
+          top: 12,
+          left: 12,
+          display: "grid",
+          gap: 8,
+          justifyItems: "start",
+          background: "rgba(0,0,0,0.55)",
+          padding: 12,
+          borderRadius: 12,
+          maxWidth: "calc(100vw - 24px)",
+        }}
+      >
         <h1 style={{ margin: 0, fontSize: 22 }}>Key review</h1>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
           <button type="button" className="btn" data-testid="key-review-open" onClick={() => setOpen(true)}>

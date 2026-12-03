@@ -16,7 +16,7 @@ import "./carton.css";
  * `closed` renders the same markup in both moods. Reduced motion: opacity only, same timings.
  */
 export type CartonTheme = "christmas" | "halloween";
-export type CartonStage = "closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "lettered" | "letterDrop" | "burst";
+export type CartonStage = "closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "backHead" | "lettered" | "letterDrop" | "burst";
 
 export interface CartonSceneProps {
   theme: CartonTheme;
@@ -32,9 +32,9 @@ export interface CartonSceneProps {
   sfx: (name: string) => void;
   /** The "Open the box" button. */
   onOpenRequest: () => void;
-  /** Called once per timed stage: jolt, opening, front, head, lettered, letterDrop. */
+  /** Called once per timed stage: jolt, opening, front, head, backHead, lettered, letterDrop. */
   onStageDone: (stage: CartonStage) => void;
-  /** Rendered at the front of the table during `back` (the spirit board). */
+  /** Rendered at the front of the table during `back` (the spirit board), and dimmed and inert during `backHead`. */
   board?: ReactNode;
 }
 
@@ -45,6 +45,8 @@ export const CARTON_MS = {
   front: 900,
   /** Flaps 0 to 450, head rise 200 to 1000, fingers 900 to 1150, stare 1000 to 2900 with a tilt at 1800. */
   head: 2900,
+  /** The same head rise and stare, from the far box behind the board. */
+  backHead: 2900,
   /** The card lifts for 600 ms, then holds for SPIRIT.tooEasyHoldMs. */
   lettered: 600 + SPIRIT.tooEasyHoldMs,
   letterDrop: 1000,
@@ -54,7 +56,9 @@ export const CARTON_MS = {
 const HAS_GARLAND = false;
 
 const P = "/photo/carton";
-const OPEN_STAGES: CartonStage[] = ["opening", "open", "head", "lettered", "burst"];
+const OPEN_STAGES: CartonStage[] = ["opening", "open", "head", "backHead", "lettered", "burst"];
+/** Stages that put the box at the far end of the table. `burst` keeps the place the head rose from. */
+const FAR_STAGES: CartonStage[] = ["back", "backHead"];
 
 type CardPos = "lid" | "aside" | "raised" | "gone";
 
@@ -154,11 +158,14 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
 
   // The card leaves the lid at the first open and never comes back after it dropped into the box.
   const [dropped, setDropped] = useState(false);
+  const [far, setFar] = useState(FAR_STAGES.includes(stage));
   const [prevStage, setPrevStage] = useState(stage);
   if (prevStage !== stage) {
     setPrevStage(stage);
     if (stage === "letterDrop") setDropped(true);
     if (stage === "closed") setDropped(false);
+    if (FAR_STAGES.includes(stage)) setFar(true);
+    else if (stage !== "burst") setFar(false);
   }
 
   useEffect(() => {
@@ -184,6 +191,9 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
         break;
       case "head":
         ids = [play("creak", 40), done(CARTON_MS.head)];
+        break;
+      case "backHead":
+        ids = [play("creak", 40), done(CARTON_MS.backHead)];
         break;
       case "lettered":
         ids = [play("lidlift", 200), done(CARTON_MS.lettered)];
@@ -211,6 +221,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       data-stage={stage}
       data-theme={theme}
       data-open={open || undefined}
+      data-far={far || undefined}
       data-card={card}
       style={{ "--light": l } as CSSProperties}
     >
@@ -245,13 +256,17 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       </div>
       <span className="cs-cold" aria-hidden="true" />
 
-      {stage === "back" && board != null && <div className="cs-board">{board}</div>}
+      {(stage === "back" || stage === "backHead") && board != null && (
+        <div className={`cs-board${stage === "backHead" ? " is-locked" : ""}`} inert={stage === "backHead"}>
+          {board}
+        </div>
+      )}
 
       <span className="cs-dark" aria-hidden="true" />
 
       {stage === "closed" && (
         <div className="cs-actions">
-          <button type="button" className="btn btn-primary cs-open" onClick={onOpenRequest} autoFocus data-testid="open-box">
+          <button type="button" className="btn cs-open" onClick={onOpenRequest} autoFocus data-testid="open-box">
             Open the box
           </button>
         </div>

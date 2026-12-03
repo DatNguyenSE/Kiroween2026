@@ -1,4 +1,4 @@
-/* KeyModal: a carved wooden plaque with a brass keyhole plate, candlelit from below. */
+/* KeyModal: a frosted glass panel over the candlelit room. The room, table and box stay visible behind it. */
 
 .key-overlay {
   position: fixed;
@@ -8,67 +8,71 @@
   place-items: center;
   padding: 16px;
   overflow-y: auto;
-  background:
-    radial-gradient(ellipse at 50% 110%, rgba(255, 140, 60, 0.12), transparent 60%),
-    rgba(4, 3, 2, 0.62);
-  -webkit-backdrop-filter: blur(3px) saturate(0.85);
-  backdrop-filter: blur(3px) saturate(0.85);
+}
+/* A very light scrim, just enough for the panel to read. No blur on the page itself. The fade lives on this
+   pseudo-element, not the overlay: an animated opacity on an ancestor would cut the panel off from the room
+   and its backdrop blur would see nothing. */
+.key-overlay::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(6, 4, 2, 0.24), rgba(6, 4, 2, 0.08) 70%, transparent);
   animation: key-fade 420ms ease-out both;
 }
 
 .key-plaque {
+  --glass-fill: rgba(255, 248, 236, 0.13);
   position: relative;
   isolation: isolate;
-  width: min(440px, 100%);
-  padding: 22px 22px 26px;
-  border-radius: 18px 18px 22px 22px;
-  color: #f1dcb4;
+  width: min(420px, 100%);
+  padding: 22px 22px 24px;
+  border-radius: 20px;
+  color: #fff6e8;
   text-align: center;
   font-family: var(--font-letter);
-  /* Carved edge: an outer bevel, a dark groove, an inner bevel. */
+  /* Fallback where backdrop-filter is missing: a more opaque warm-dark fill. */
+  background: rgba(38, 26, 16, 0.86);
+  border: 1px solid rgba(255, 244, 226, 0.22);
+  border-top-color: rgba(255, 248, 236, 0.48);
   box-shadow:
-    0 30px 60px rgba(0, 0, 0, 0.75),
-    0 10px 18px rgba(0, 0, 0, 0.6),
-    inset 0 2px 0 rgba(255, 214, 160, 0.14),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.7),
-    inset 0 0 0 9px rgba(28, 16, 8, 0.32),
-    inset 0 0 0 10px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 11px rgba(255, 200, 140, 0.08);
+    inset 0 1px 0 rgba(255, 252, 244, 0.28),
+    inset 0 0 0 1px rgba(255, 248, 236, 0.04),
+    inset 0 -18px 32px rgba(255, 200, 140, 0.05),
+    0 18px 44px rgba(0, 0, 0, 0.38),
+    0 4px 12px rgba(0, 0, 0, 0.22);
   animation: key-rise 480ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
 }
-
-/* The wood: the table photo graded warm and dark, so it is the same timber as the table. */
-.key-wood {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  border-radius: inherit;
-  /* A crop from the lit middle of the photo, away from its own dark vignette. */
-  background: #1a0f08 url("/photo/spirit/table.webp") 45% 55% / 320% auto;
-  filter: sepia(0.85) saturate(1.5) hue-rotate(-12deg) brightness(0.62) contrast(1.15);
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .key-plaque {
+    /* Translucent warm fill over a faint dark tint, so light text holds 4.5:1 over bright candle spots. */
+    background:
+      linear-gradient(180deg, rgba(255, 248, 236, 0.16), rgba(255, 248, 236, 0.1)),
+      rgba(22, 14, 8, 0.42);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
 }
 
-/* Candle glow from below, a cold top falloff, and a soft vignette. */
-.key-candle {
+/* A soft diagonal highlight across the top of the glass. */
+.key-sheen {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 112%, rgba(255, 168, 72, 0.42), rgba(255, 120, 40, 0.1) 55%, transparent 75%),
-    linear-gradient(180deg, rgba(0, 0, 0, 0.22), transparent 35%),
-    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55));
-  mix-blend-mode: normal;
-  animation: key-flicker 3.4s ease-in-out infinite;
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 32%, transparent 55%),
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 250, 240, 0.08), transparent 70%);
 }
 
 .key-escutcheon {
   display: block;
-  width: 84px;
+  width: 44px;
   height: auto;
-  margin: 2px auto 8px;
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.55));
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
 }
 .key-hole-ember {
   transition: opacity 500ms ease-out;
@@ -79,14 +83,10 @@
   margin: 0 0 16px;
   font-family: var(--font-letter);
   font-weight: 400;
-  font-size: clamp(1.45rem, 5.6vw, 1.85rem);
+  font-size: clamp(1.4rem, 5.4vw, 1.75rem);
   line-height: 1.2;
-  color: #e9c98f;
-  /* Carved into the wood: dark above, a lit lip below from the candle. */
-  text-shadow:
-    0 -1px 0 rgba(0, 0, 0, 0.85),
-    0 1px 0 rgba(255, 196, 120, 0.28),
-    0 0 14px rgba(255, 150, 60, 0.18);
+  color: #fff6e8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.3);
 }
 
 .key-form {
@@ -108,40 +108,34 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   max-width: 100%;
   transition: filter 500ms ease-out, opacity 500ms ease-out;
 }
 
-/* Each slot: a recess chiselled into the wood, lined with dark brass. */
+/* Each slot: a small clear glass tile. */
 .key-slot {
   display: grid;
   place-items: center;
   width: 42px;
   height: 52px;
-  border-radius: 5px 5px 7px 7px;
-  background:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.7), rgba(40, 24, 10, 0.55) 45%, rgba(120, 76, 30, 0.45)),
-    #1a0f06;
-  box-shadow:
-    inset 0 4px 6px rgba(0, 0, 0, 0.9),
-    inset 0 -2px 0 rgba(255, 190, 110, 0.32),
-    0 1px 0 rgba(255, 200, 140, 0.28),
-    0 -1px 0 rgba(0, 0, 0, 0.6);
+  border-radius: 10px;
+  background: rgba(12, 8, 4, 0.32);
+  border: 1px solid rgba(255, 244, 226, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.12), inset 0 2px 6px rgba(0, 0, 0, 0.25);
   font-family: var(--font-letter);
-  font-size: 1.75rem;
+  font-size: 1.7rem;
   line-height: 1;
-  /* Gilded letters, lit from below. */
-  color: #e7b862;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9), 0 0 10px rgba(255, 170, 70, 0.35);
-  transition: box-shadow 300ms ease-out;
+  color: #fff6e8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  transition: box-shadow 300ms ease-out, border-color 300ms ease-out;
 }
 .key-slot.is-active {
+  border-color: rgba(255, 226, 170, 0.85);
   box-shadow:
-    inset 0 4px 6px rgba(0, 0, 0, 0.9),
-    inset 0 -2px 0 rgba(255, 196, 110, 0.75),
-    0 0 0 2px rgba(255, 196, 110, 0.55),
-    0 0 14px rgba(255, 150, 60, 0.35);
+    inset 0 1px 0 rgba(255, 252, 244, 0.18),
+    0 0 0 2px rgba(255, 214, 150, 0.35),
+    0 0 12px rgba(255, 200, 120, 0.25);
 }
 .key-slot.is-filled {
   animation: key-press 260ms ease-out;
@@ -165,16 +159,17 @@
 .key-input:disabled {
   cursor: not-allowed;
 }
-/* Focus: the active slot glows (see .is-active); a thin gilt line under the row marks the field. */
+/* Focus: the active slot glows (see .is-active); a thin light ring around the row marks the field. */
 .key-overlay[data-state="unlocked"] .key-slots-wrap:focus-within .key-slots {
-  outline: 2px solid rgba(255, 206, 130, 0.7);
+  outline: 2px solid rgba(255, 236, 200, 0.75);
   outline-offset: 6px;
-  border-radius: 9px;
+  border-radius: 12px;
 }
 
+/* Locked: the slots are frosted over. */
 .key-overlay[data-state="locked"] .key-slots {
-  filter: blur(2.4px) brightness(0.8);
-  opacity: 0.75;
+  filter: blur(2.4px);
+  opacity: 0.6;
 }
 
 .key-chain {
@@ -183,22 +178,23 @@
   display: grid;
   place-items: center;
   pointer-events: none;
+  opacity: 0.7;
 }
 .key-chain-links {
   position: absolute;
-  left: -4%;
-  width: 108%;
-  height: 40px;
-  top: calc(50% - 20px);
-  transform: rotate(-4deg);
-  filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.8));
+  left: 4%;
+  width: 92%;
+  height: 26px;
+  top: calc(50% - 13px);
+  transform: rotate(-3deg);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5));
 }
 .key-chain-lock {
   position: relative;
-  width: 40px;
+  width: 28px;
   height: auto;
-  transform: translateY(8px) rotate(6deg);
-  filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.85));
+  transform: translateY(6px) rotate(6deg);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55));
   animation: key-swing 3.6s ease-in-out infinite;
   transform-origin: 50% 0;
 }
@@ -209,11 +205,11 @@
   font-family: var(--font-letter);
   font-style: italic;
   font-size: 1.08rem;
-  color: #d6b98a;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
+  color: #f4e6cf;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 .key-overlay[data-state="locked"] .key-hint {
-  color: #c98b7a;
+  color: #fbe4da;
 }
 
 .key-actions {
@@ -225,62 +221,59 @@
   min-height: 48px;
   min-width: 200px;
   padding: 10px 22px;
-  border-radius: 10px;
+  border-radius: 12px;
   font-family: var(--font-ui);
   font-size: 1.05rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition: transform 160ms ease-out, box-shadow 300ms ease-out, filter 200ms ease-out;
+  transition: transform 160ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out, box-shadow 300ms ease-out;
 }
 .key-btn:active {
   transform: translateY(1px);
 }
 .key-btn:focus-visible {
-  outline: 2px solid #ffcf86;
+  outline: 2px solid #fff1d6;
   outline-offset: 4px;
 }
 
-/* A sigil burnt into the wood: dark red ember glow, slow breathing pulse. */
+/* Summon: tinted glass with a deep red cast and a slow, faint glow. */
 .key-btn-sigil {
-  color: #ffd9c4;
-  border: 1px solid rgba(255, 90, 50, 0.5);
-  background:
-    radial-gradient(ellipse at 50% 50%, rgba(150, 20, 10, 0.55), rgba(40, 6, 4, 0.9) 70%),
-    #1a0604;
-  text-shadow: 0 0 8px rgba(255, 80, 40, 0.8), 0 1px 0 #000;
+  color: #fff3ec;
+  border: 1px solid rgba(255, 150, 130, 0.45);
+  background: rgba(120, 18, 12, 0.62);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   box-shadow:
-    inset 0 1px 0 rgba(255, 140, 100, 0.25),
-    inset 0 -2px 6px rgba(0, 0, 0, 0.7),
-    0 0 14px rgba(220, 40, 20, 0.35),
-    0 4px 10px rgba(0, 0, 0, 0.6);
+    inset 0 1px 0 rgba(255, 200, 190, 0.22),
+    0 0 12px rgba(200, 40, 20, 0.22),
+    0 4px 12px rgba(0, 0, 0, 0.3);
   animation: key-sigil 3.2s ease-in-out infinite;
 }
 .key-btn-sigil:hover {
-  filter: brightness(1.15);
+  background: rgba(140, 22, 14, 0.72);
 }
 
-/* Brass push plate. */
+/* Open the box: a warm, nearly opaque cream glass plate with dark text. */
 .key-btn-brass {
   color: #2a1806;
-  border: 1px solid #3a2408;
-  background: linear-gradient(180deg, #e6bd6e, #b0823a 45%, #8a6024 55%, #c69a50);
-  text-shadow: 0 1px 0 rgba(255, 230, 170, 0.6);
+  border: 1px solid rgba(255, 246, 226, 0.7);
+  background: rgba(250, 232, 200, 0.92);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.7),
-    inset 0 -2px 0 rgba(60, 34, 8, 0.6),
-    0 0 18px rgba(255, 170, 70, 0.25),
-    0 5px 10px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 0 14px rgba(255, 210, 140, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .key-btn-brass:hover {
-  filter: brightness(1.08);
+  background: rgba(255, 240, 214, 0.98);
 }
 .key-btn-brass[aria-disabled="true"] {
-  filter: saturate(0.45) brightness(0.7);
+  /* Muted but still readable (dark text on a paler plate). */
+  background: rgba(232, 220, 200, 0.7);
+  color: #3a2a1a;
   cursor: default;
 }
 
-/* Unlock: the blur lifts and the plate warms. */
+/* Unlock: the frost lifts. */
 .key-overlay[data-state="unlocked"] .key-slots {
   animation: key-clear 520ms ease-out both;
 }
@@ -293,30 +286,24 @@
   from { opacity: 0; transform: translateY(18px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
-@keyframes key-flicker {
-  0%, 100% { opacity: 1; }
-  30% { opacity: 0.86; }
-  55% { opacity: 0.96; }
-  72% { opacity: 0.82; }
-}
 @keyframes key-ember {
   0%, 100% { filter: brightness(1); }
   50% { filter: brightness(1.6); }
 }
 @keyframes key-sigil {
-  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 140, 100, 0.25), inset 0 -2px 6px rgba(0, 0, 0, 0.7), 0 0 12px rgba(220, 40, 20, 0.3), 0 4px 10px rgba(0, 0, 0, 0.6); }
-  50% { box-shadow: inset 0 1px 0 rgba(255, 140, 100, 0.35), inset 0 -2px 6px rgba(0, 0, 0, 0.7), 0 0 24px rgba(240, 60, 30, 0.55), 0 4px 10px rgba(0, 0, 0, 0.6); }
+  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 200, 190, 0.22), 0 0 10px rgba(200, 40, 20, 0.18), 0 4px 12px rgba(0, 0, 0, 0.3); }
+  50% { box-shadow: inset 0 1px 0 rgba(255, 200, 190, 0.3), 0 0 20px rgba(220, 50, 30, 0.38), 0 4px 12px rgba(0, 0, 0, 0.3); }
 }
 @keyframes key-swing {
-  0%, 100% { transform: translateY(8px) rotate(6deg); }
-  50% { transform: translateY(8px) rotate(-3deg); }
+  0%, 100% { transform: translateY(6px) rotate(6deg); }
+  50% { transform: translateY(6px) rotate(-3deg); }
 }
 @keyframes key-press {
-  from { transform: translateY(2px); color: #ffe2a6; }
+  from { transform: translateY(2px); }
   to { transform: none; }
 }
 @keyframes key-clear {
-  from { filter: blur(2.4px) brightness(0.8); opacity: 0.75; }
+  from { filter: blur(2.4px); opacity: 0.6; }
   to { filter: none; opacity: 1; }
 }
 
@@ -325,7 +312,8 @@
 .key-reduced * {
   animation: none !important;
 }
-.key-reduced {
+.key-reduced::before,
+.key-reduced .key-plaque {
   animation: key-fade 300ms ease-out both !important;
 }
 .key-reduced .key-slots {
@@ -339,14 +327,15 @@
   .key-overlay * {
     animation: none !important;
   }
-  .key-overlay {
+  .key-overlay::before,
+  .key-overlay .key-plaque {
     animation: key-fade 300ms ease-out both !important;
   }
 }
 
 @media (max-width: 400px) {
   .key-plaque {
-    padding: 18px 14px 22px;
+    padding: 18px 14px 20px;
   }
   .key-slots {
     gap: 6px;

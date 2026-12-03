@@ -22,10 +22,10 @@ import {
 
 // Scenario 1 (Req 27.3): the story scenario, a Christmas Dread card with a secret word and clue.
 // Recipient flow (carton box): box (closed) -> Open the box -> jolt -> keyLocked -> Summon the demon -> board
-// (MOON) -> boxFront -> keyOpen -> a wrong key -> head -> hand -> only Try again -> board -> MOON -> keyOpen
-// -> MOON -> lettered -> letterDrop -> head -> hand (tooEasy) -> only Read the letter -> final.
+// (a wrong word) -> backHead (the far box) -> hand -> only Try again -> board (MOON) -> boxFront -> keyOpen
+// -> a wrong key -> head -> hand -> only Try again -> board -> MOON -> keyOpen -> MOON -> lettered -> letterDrop -> head -> hand (tooEasy) -> only Read the letter -> final.
 test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail and pass the spirit board, reopen fresh", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await fillBasics(page, { recipient: "Jordan", occasion: "christmas", sender: "Riley", spiritWord: "moon", spiritClue: "What rises over the garden at night?" });
   await page.getByTestId("opening-text").fill("Merry Christmas, Jordan! You did it!");
   await page.getByTestId("final-text").fill("You did it, Jordan. Sorry for the scare. I am so proud of you.");
@@ -97,7 +97,12 @@ test("story scenario (27.3): edit, drag, preview, publish, open elsewhere, fail 
   expect(await playingVideos(r)).toBe(0);
   await r.screenshot({ path: `docs/evidence/screens/e2e-${info.project.name}-board.png` });
 
-  // MOON on the board, then a wrong key: the head, the Hand_Scare, "Wrong, Jordan." and only Try again.
+  // A wrong word on the board: the far box opens, the head stares, the Hand_Scare, "Wrong, Jordan." and only
+  // Try again. The key modal never opens on this path.
+  await passDread(r, { word: "MOON", answer: "wrong-board" });
+  await waitScareMessage(r, "wrong", "Jordan");
+  await retryAfterScare(r);
+  // MOON on the board, then a wrong key: the front head, the Hand_Scare, "Wrong, Jordan." and only Try again.
   await passDread(r, { word: "MOON", answer: "wrong-key" });
   await waitScareMessage(r, "wrong", "Jordan");
   await retryAfterScare(r);

@@ -1338,6 +1338,16 @@ body:has(.player-box:not([data-mode="preview"]) .carton-stage) .shell > nav {
 .player-box:not([data-mode="preview"]):has(.carton-stage) > .box-controls.is-over-modal {
   z-index: 960;
 }
+/* During the spirit board Mute moves to the top right corner, so it never covers the entry strip or Clear. */
+.player-box:has(.carton-stage) > .box-controls.is-top {
+  justify-content: flex-end;
+}
+.player-box:not([data-mode="preview"]):has(.carton-stage) > .box-controls.is-top {
+  top: max(12px, env(safe-area-inset-top));
+  bottom: auto;
+  right: max(12px, env(safe-area-inset-right));
+  left: auto;
+}
 .carton-stage.is-backdrop {
   position: absolute;
   z-index: -1;

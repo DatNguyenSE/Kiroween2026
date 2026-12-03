@@ -46,7 +46,9 @@ import type { RitualKind } from "@/lib/rituals";
  * events (STAGE_DONE) come from CartonScene `onStageDone`:
  *   Wish:  box -> BOX_OPEN -> opening (flaps fold open, the surprise) -> STAGE_DONE opening -> final
  *   Dread: box -> BOX_OPEN -> jolt -> STAGE_DONE jolt -> keyLocked -> SUMMON -> board (CartonScene `back`, the
- *          recipient spells N letters, nothing judged) -> BOARD_ENTERED -> boxFront -> STAGE_DONE front -> keyOpen
+ *          recipient spells N letters) -> BOARD_ENTERED {right: true} -> boxFront -> STAGE_DONE front -> keyOpen
+ *          board -> BOARD_ENTERED {right: false} -> backHead (the far box opens, the head stares over the dimmed,
+ *                  locked board) -> STAGE_DONE backHead -> hand (wrong) -> HAND_IMPACT -> aftermath -> RETRY -> board
  *          keyOpen -> KEY_SUBMITTED {right: false} -> head (wrong) -> STAGE_DONE head -> hand (wrong)
  *                  -> HAND_IMPACT -> aftermath -> RETRY -> board (attempts + 1; only RETRY)
  *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered -> STAGE_DONE lettered -> letterDrop
@@ -75,6 +77,7 @@ export type Scene =
   | "jolt"
   | "boxFront"
   | "head"
+  | "backHead"
   | "letterDrop"
   | "hand"
   | "aftermath"
@@ -125,7 +128,7 @@ export interface PlayerOptions {
 }
 
 /** CartonScene stages that report STAGE_DONE. */
-export type CartonDoneStage = "jolt" | "opening" | "front" | "head" | "lettered" | "letterDrop";
+export type CartonDoneStage = "jolt" | "opening" | "front" | "head" | "backHead" | "lettered" | "letterDrop";
 
 export type PlayerEvent =
   | { type: "OPEN" }
@@ -208,6 +211,7 @@ const CARTON_DONE: Partial<Record<Scene, CartonDoneStage>> = {
   opening: "opening",
   boxFront: "front",
   head: "head",
+  backHead: "backHead",
   lettered: "lettered",
   letterDrop: "letterDrop",
 };
@@ -249,6 +253,7 @@ function cartonReducer(state: PlayerState, event: PlayerEvent): PlayerState | nu
         case "letterDrop":
           return { ...state, scene: "head" };
         case "head":
+        case "backHead":
           return { ...state, scene: "hand" };
         default:
           return state;
@@ -257,8 +262,9 @@ function cartonReducer(state: PlayerState, event: PlayerEvent): PlayerState | nu
     case "SUMMON":
       return s === "keyLocked" ? { ...state, scene: "board", scareKind: null } : state;
     case "BOARD_ENTERED":
-      // The board judges nothing: the key decides.
-      return s === "board" ? { ...state, scene: "boxFront" } : state;
+      // A right word brings the box to the front for the key; a wrong one opens the far box right there.
+      if (s !== "board") return state;
+      return event.right ? { ...state, scene: "boxFront" } : { ...state, scene: "backHead", scareKind: "wrong" };
     case "KEY_SUBMITTED":
       if (s !== "keyOpen") return state;
       return event.right ? { ...state, scene: "lettered", scareKind: "tooEasy" } : { ...state, scene: "head", scareKind: "wrong" };

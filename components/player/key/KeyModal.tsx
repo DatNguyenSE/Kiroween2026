@@ -5,9 +5,9 @@
  *
  *   <KeyModal state="locked" | "unlocked" length={n} reduced sfx onSummon onSubmit={(value) => void} />
  *
- * A real modal dialog (portal to `document.body`, z-index 950, under the HandScare at 1000): a carved
- * dark-wood plaque with an aged brass keyhole escutcheon, lit by candlelight from below, over a dimmed
- * and slightly blurred scene. Focus is trapped inside and restored to the element that had it before the
+ * A real modal dialog (portal to `document.body`, z-index 950, under the HandScare at 1000): a frosted
+ * glass panel with a small brass keyhole, through which the room, the table and the box stay visible
+ * (only a very light scrim behind it). Focus is trapped inside and restored to the element that had it before the
  * modal opened. Escape does nothing (the box does not let go).
  *
  *   locked    the row of `length` engraved letter slots is blurred, dimmed and disabled, a chain and a small
@@ -130,7 +130,7 @@ export function KeyModal({ state, length, reduced, sfx, onSummon, onSubmit }: Ke
       className={`key-overlay${reduced ? " key-reduced" : ""}`}
       data-state={state}
       onKeyDown={onKeyDown}
-      // A click on the dimmed scene keeps focus in the dialog.
+      // A click on the scene keeps focus in the dialog.
       onMouseDown={(e) => {
         if (e.target === rootRef.current) e.preventDefault();
       }}
@@ -145,8 +145,7 @@ export function KeyModal({ state, length, reduced, sfx, onSummon, onSubmit }: Ke
         data-testid="key-modal"
         data-state={state}
       >
-        <div className="key-wood" aria-hidden="true" />
-        <div className="key-candle" aria-hidden="true" />
+        <div className="key-sheen" aria-hidden="true" />
         <Escutcheon uid={uid} locked={locked} />
         <h2 id={`${uid}-title`} className="key-title">
           This box needs a key.

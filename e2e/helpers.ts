@@ -193,8 +193,10 @@ export async function apiPublish(page: Page, input: ApiCardInput = {}): Promise<
 // Every card starts at scene `box`: `carton[data-stage=closed]` with the `box-card` and `open-box`.
 //   Wish:  open-box -> scene `opening` (carton stage `opening`) -> scene `final`.
 //   Dread: open-box -> `jolt` -> `keyLocked` (`key-modal[data-state=locked]`, `key-input` disabled)
-//          -> `key-summon` -> `board` (carton stage `back`, `spirit-board` with `entry="spell"`: N letters,
-//          nothing judged) -> `boxFront` (carton stage `front`) -> `keyOpen` (`key-modal[data-state=unlocked]`)
+//          -> `key-summon` -> `board` (carton stage `back`, `spirit-board` with `entry="spell"`: N letters)
+//          a wrong word -> `backHead` (carton stage `backHead`: the far box opens and the head stares over the
+//                     dimmed, inert board; no key modal) -> `hand` (kind `wrong`) -> only `scare-retry` -> `board`
+//          the right word -> `boxFront` (carton stage `front`) -> `keyOpen` (`key-modal[data-state=unlocked]`)
 //          -> the key in `key-input`, `key-submit`:
 //            wrong -> `head` (carton stage `head`) -> `hand` (kind `wrong`) -> overlay with only `scare-retry`
 //                     -> `board` again
@@ -205,7 +207,8 @@ export async function apiPublish(page: Page, input: ApiCardInput = {}): Promise<
 
 export type Occasion = "christmas" | "halloween";
 export const OCCASIONS: Occasion[] = ["christmas", "halloween"];
-export type DreadAnswer = "right" | "wrong-key";
+/** `wrong-board`: a wrong word on the board (the far head). `wrong-key`: the right word, then a wrong key. */
+export type DreadAnswer = "right" | "wrong-key" | "wrong-board";
 
 /**
  * Carton stage lengths, mirrored from `CARTON_MS` in components/player/carton/CartonScene.tsx (that file
@@ -216,6 +219,7 @@ export const CARTON = {
   opening: BOX.wishSurpriseMs,
   front: 900,
   head: 2900,
+  backHead: 2900,
   lettered: 600 + SPIRIT.tooEasyHoldMs,
   letterDrop: 1000,
 } as const;
@@ -232,7 +236,7 @@ export async function waitScene(page: Page, name: string | RegExp, timeout = 45_
   await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", name, { timeout });
 }
 
-/** Wait for a carton stage (`closed`, `jolt`, `opening`, `back`, `front`, `head`, `lettered`, `letterDrop`, `burst`). */
+/** Wait for a carton stage (`closed`, `jolt`, `opening`, `back`, `front`, `head`, `backHead`, `lettered`, `letterDrop`, `burst`). */
 export async function waitStage(page: Page, stage: string | RegExp, timeout = 20_000) {
   await expect(page.getByTestId("carton").first()).toHaveAttribute("data-stage", stage, { timeout });
 }
@@ -355,10 +359,11 @@ async function focusTyping(page: Page, keyboard?: boolean) {
 }
 
 /**
- * Spell `value` on the board (exactly N letters; the board judges nothing). `type` (default) types into the
+ * Spell `value` on the board (exactly N letters). `type` (default) types into the
  * hidden `spirit-type` input in one go (a planchette left resting on a letter would select it again after a
  * while); `tap` activates the letter buttons. With `keyboard`, Tab reaches the input. Waits until the board
- * has all N letters, or has already left (scenes `boxFront` or `keyOpen`).
+ * has all N letters, or has already moved on (the right word: `boxFront`, `keyOpen`; a wrong one: `backHead`,
+ * `hand`, `aftermath`).
  */
 export async function spellOnBoard(page: Page, value: string, opts: { how?: "type" | "tap"; keyboard?: boolean } = {}) {
   const board = page.getByTestId("spirit-board");
@@ -381,7 +386,7 @@ export async function spellOnBoard(page: Page, value: string, opts: { how?: "typ
         ),
       { message: `the board takes ${v}`, timeout: 5_000 },
     )
-    .toMatch(new RegExp(`^(${v}|scene:(boxFront|keyOpen))$`));
+    .toMatch(new RegExp(`^(${v}|scene:(boxFront|keyOpen|backHead|hand|aftermath))$`));
 }
 
 /**
@@ -415,6 +420,8 @@ export async function enterKey(page: Page, value: string, opts: { keyboard?: boo
  *   right      `board` letters (default: the word), the word as the key -> `lettered` -> `letterDrop` ->
  *              `head` -> hand `tooEasy`
  *   wrong-key  `board` letters (default: the word), a wrong key -> `head` -> hand `wrong`
+ *   wrong-board  a wrong word on the board (default: `wrongKey(word)`) -> `backHead` (the far box, the board
+ *              dimmed and inert, no key modal) -> hand `wrong`
  * Asserts there is no Skip control on the way. Returns the hand.
  */
 export async function passDread(
@@ -431,6 +438,11 @@ export async function passDread(
     await waitBoard(page);
   }
   await expect(page.getByTestId("sound-toggle")).toBeVisible();
+  if (opts.answer === "wrong-board") {
+    await spellOnBoard(page, opts.board ?? wrongKey(word), { how: opts.how, keyboard: opts.keyboard });
+    await waitFarHead(page);
+    return { hand: await waitHand(page, "wrong") };
+  }
   await spellOnBoard(page, opts.board ?? word, { how: opts.how, keyboard: opts.keyboard });
   if (opts.answer === "wrong-key") {
     await enterKey(page, opts.key ?? wrongKey(word), { keyboard: opts.keyboard });
@@ -444,6 +456,19 @@ export async function passDread(
   await waitStage(page, /^(letterDrop|head|burst)$/, CARTON.lettered + 10_000);
   await waitStage(page, /^(head|burst)$/, CARTON.letterDrop + 10_000);
   return { hand: await waitHand(page, "tooEasy") };
+}
+
+/**
+ * A wrong word on the board: scene `backHead`, the head rises from the far box (carton stage `backHead`,
+ * `data-far`). The key modal never opens; the board stays in front, dimmed and inert. No Skip.
+ */
+export async function waitFarHead(page: Page) {
+  await waitScene(page, /^(backHead|hand|aftermath)$/, 10_000);
+  await expect(page.getByTestId("key-modal"), "a wrong word never opens the key modal").toHaveCount(0);
+  if ((await scene(page)) === "backHead") {
+    await expect(page.getByTestId("carton").first()).toHaveAttribute("data-far", "true");
+    await expect(page.getByTestId("skip"), "no Skip in Dread (far head)").toHaveCount(0);
+  }
 }
 
 /**

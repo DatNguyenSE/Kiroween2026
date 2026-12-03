@@ -17,6 +17,7 @@ import {
   waitKeyLocked,
   waitScareMessage,
   waitScene,
+  waitStage,
   wrongKey,
 } from "./helpers";
 
@@ -111,7 +112,7 @@ test("Summon the demon brings the spell board with the clue; no demon, no clip, 
   await expect(page.getByTestId("spirit-clear")).toBeDisabled();
 });
 
-test("the board takes N letters unjudged, and Clear and Backspace fix them (51.3)", async ({ page }) => {
+test("the board judges only the N-th letter, and Clear and Backspace fix them (51.3)", async ({ page }) => {
   test.setTimeout(120_000);
   await openSample(page, "halloween", "dread");
   const board = await summonDemon(page);
@@ -126,14 +127,56 @@ test("the board takes N letters unjudged, and Clear and Backspace fix them (51.3
   await page.getByTestId("spirit-type").focus();
   await page.keyboard.press("Backspace");
   await expect(board).toHaveAttribute("data-entered", "");
-  // Still the board: wrong letters are not judged.
+  // Still the board: fewer than N letters are not judged.
   await waitScene(page, "board", 1_000);
   await expect(page.getByTestId("hand-scare")).toHaveCount(0);
-  // N wrong letters still lead to the unlocked key: the board never judges.
+  // N wrong letters: the far box opens; the key modal never unlocks.
   await spellOnBoard(page, wrongKey(SAMPLE.word));
-  await waitScene(page, "keyOpen", 10_000);
-  await expect(page.getByTestId("key-modal")).toHaveAttribute("data-state", "unlocked");
-  await expect(page.getByTestId("hand-scare")).toHaveCount(0);
+  await waitScene(page, "backHead", 10_000);
+  await expect(page.getByTestId("key-modal")).toHaveCount(0);
+});
+
+test("a wrong word on the board: the far box opens, the head stares over the dimmed board, the hand, only Try again", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openSample(page, "christmas", "dread");
+  await summonDemon(page);
+  await spellOnBoard(page, wrongKey(SAMPLE.word));
+  await waitScene(page, "backHead", 10_000);
+  await waitStage(page, "backHead", 5_000);
+  await expect(page.getByTestId("carton")).toHaveAttribute("data-far", "true");
+  // The board stays in front but locked: letters typed now change nothing.
+  await expect(page.getByTestId("spirit-board")).toBeVisible();
+  const entered = await page.getByTestId("spirit-board").getAttribute("data-entered");
+  await page.keyboard.type("AB");
+  await expect(page.getByTestId("spirit-board")).toHaveAttribute("data-entered", entered ?? "");
+  await expect(page.getByTestId("key-modal")).toHaveCount(0);
+  await expect(page.getByTestId("skip")).toHaveCount(0);
+  await waitHand(page, "wrong");
+  await waitScareMessage(page, "wrong", "Mia");
+  const seen = await readSeen(page);
+  expect(isSubsequence(["board", "backHead", "hand"], values(seen.scene)), `scenes: ${values(seen.scene).join(" -> ")}`).toBe(true);
+  for (const s of ["boxFront", "keyOpen", "lettered", "head"]) expect(values(seen.scene)).not.toContain(s);
+  await retryAfterScare(page);
+  await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
+  // The right word then brings the box to the front and the key.
+  await passDread(page, { word: SAMPLE.word, answer: "right" });
+  await readAfterScare(page);
+  await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
+});
+
+test("Mute never covers the board's entry strip or Clear", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openSample(page, "halloween", "dread");
+  await summonDemon(page);
+  await spellOnBoard(page, "Q");
+  const toggle = (await page.getByTestId("sound-toggle").boundingBox())!;
+  for (const id of ["spirit-spelled", "spirit-clear"]) {
+    const el = (await page.getByTestId(id).boundingBox())!;
+    const overlap = toggle.x < el.x + el.width && el.x < toggle.x + toggle.width && toggle.y < el.y + el.height && el.y < toggle.y + toggle.height;
+    expect(overlap, `Mute overlaps ${id}`).toBe(false);
+  }
+  await page.getByTestId("spirit-clear").click();
+  await expect(page.getByTestId("spirit-board")).toHaveAttribute("data-entered", "");
 });
 
 test("a wrong key: the head, the hand, \"Wrong, Mia.\" with only Try again; Try again gives a fresh board", async ({ page }) => {
@@ -191,16 +234,20 @@ test("the judges' letter with the keyboard only: KIRO on the board and as the ke
   await expect(page.getByTestId("final-card")).toContainText("With love, the Wish & Dread team");
 });
 
-test("the judges' letter: a wrong key says \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
+test("the judges' letter: a wrong word and a wrong key say \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
   await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
-  // The old demon's lie (ORIK) is now just a wrong key.
-  await passDread(page, { word: DEMO.word, answer: "wrong-key", key: "ORIK", keyboard: true });
+  // ORIK on the board: the far head, then "Wrong" to the judges.
+  await passDread(page, { word: DEMO.word, answer: "wrong-board", board: "ORIK", keyboard: true });
   await waitScareMessage(page, "wrong", DEMO.name);
   await retryAfterScare(page, { keyboard: true });
   await expect(page.getByTestId("spirit-clue")).toHaveText(DEMO.clue);
+  // KIRO on the board, then ORIK as the key: the front head, then "Wrong" again.
+  await passDread(page, { word: DEMO.word, answer: "wrong-key", key: "ORIK", keyboard: true });
+  await waitScareMessage(page, "wrong", DEMO.name);
+  await retryAfterScare(page, { keyboard: true });
 });
 
 test("Mute works on the board; Mute is hidden during the hand and the impact, the message button leads on (48.2)", async ({ page }) => {
@@ -228,7 +275,7 @@ test.describe("reduced motion", () => {
     await openSample(page, "christmas", "dread");
     const board = await summonDemon(page);
     await expect(board).toHaveClass(/\bspirit-reduced\b/);
-    await passDread(page, { word: SAMPLE.word, answer: "wrong-key" });
+    await passDread(page, { word: SAMPLE.word, answer: "wrong-board" });
     await expect(page.getByTestId("impact-overlay")).toHaveClass(/\bimpact-reduced\b/, { timeout: 25_000 });
     await retryAfterScare(page);
     await passDread(page, { word: SAMPLE.word, answer: "right" });

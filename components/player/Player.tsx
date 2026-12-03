@@ -90,6 +90,7 @@ export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "d
     case "lettered":
       return LETTERED_LIGHT;
     case "head":
+    case "backHead":
       return HEAD_LIGHT;
     case "hand":
     case "aftermath":
@@ -103,12 +104,12 @@ export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "d
 function lightFadeMs(scene: Scene): number {
   if (scene === "jolt" || scene === "keyLocked" || scene === "locked") return GLOOM_FADE_MS;
   if (scene === "opening") return 900;
-  if (scene === "head") return 1200;
+  if (scene === "head" || scene === "backHead") return 1200;
   if (scene === "hand") return HAND_DARK_MS;
   return 600;
 }
 
-const CARTON_DONE_STAGES: readonly CartonStage[] = ["jolt", "opening", "front", "head", "lettered", "letterDrop"];
+const CARTON_DONE_STAGES: readonly CartonStage[] = ["jolt", "opening", "front", "head", "backHead", "lettered", "letterDrop"];
 
 /** Eases a number toward `target` over `ms`, updating at most every 50 ms (the light moves slowly). */
 function useTweenedLight(target: number, ms: number): number {
@@ -479,10 +480,13 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     sfx.current?.unlock();
     silenceFirst.current = true;
   };
-  // The carton board judges nothing: the box comes back to the front and the key decides.
+  // The carton board: a right word brings the box to the front for the key; a wrong one opens the far box at
+  // once (the head, then the hand), with the silence starting inside the recipient's last letter.
   const onBoardEntered = (value: string) => {
-    stopLoops(400);
-    dispatch({ type: "BOARD_ENTERED", right: normalizeSpiritWord(value) === secret });
+    const right = normalizeSpiritWord(value) === secret;
+    if (right) stopLoops(400);
+    else wrongAnswer();
+    dispatch({ type: "BOARD_ENTERED", right });
   };
   const onKeySubmit = (value: string) => {
     const right = normalizeSpiritWord(value) === secret;
@@ -552,7 +556,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
 
   // The carton: warm up the hand before the head rises (the board already did on the usual path).
   useEffect(() => {
-    if (scene === "lettered" || scene === "head") void preloadHand();
+    if (scene === "lettered" || scene === "head" || scene === "backHead") void preloadHand();
   }, [scene]);
 
   // opened: the seal cracks and the letter rises, then the hand anyway.
@@ -591,7 +595,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // Leaving the flow (Skip, Read) never leaves a loop running.
   useEffect(() => {
     // The wooden box: the board's whispers end with the board (keyOpen, the hand).
-    if (scene === "final" || scene === "sealed" || scene === "box" || scene === "boxFront" || scene === "keyOpen" || scene === "lettered" || scene === "head") stopLoops(250);
+    if (scene === "final" || scene === "sealed" || scene === "box" || scene === "boxFront" || scene === "keyOpen" || scene === "lettered" || scene === "head" || scene === "backHead") stopLoops(250);
   }, [scene, stopLoops]);
 
   const onMeta = (v: HTMLVideoElement) => {
@@ -721,6 +725,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // One CartonScene for every box scene, kept mounted into the final card (as its soft backdrop), so the photos
   // never reload. Stage-done events come back through onStageDone.
   const dread = card.mood === "dread";
+  // Which box the head rose from (the front box after a key, the far box after a wrong word on the board), so the
+  // short dark before the hand keeps the box where it was.
+  const [lastHead, setLastHead] = useState<"head" | "backHead">("head");
+  if ((scene === "head" || scene === "backHead") && lastHead !== scene) setLastHead(scene);
   const cartonStage: CartonStage = (() => {
     switch (scene) {
       case "box":
@@ -742,9 +750,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         return "letterDrop";
       case "head":
         return "head";
+      case "backHead":
+        return "backHead";
       case "hand":
         // The head keeps staring through the short dark until the hand mounts.
-        return handMounted ? "burst" : "head";
+        return handMounted ? "burst" : lastHead;
       case "aftermath":
         return "burst";
       case "final":
@@ -753,7 +763,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         return "closed";
     }
   })();
-  const onBoard = scene === "board";
+  // The board stays mounted (dimmed and inert in CartonScene) while the head stares from the far box.
+  const onBoard = scene === "board" || scene === "backHead";
   const keyState = scene === "keyLocked" ? "locked" : scene === "keyOpen" ? "unlocked" : null;
   // Mute: Wish while the box opens; Dread everywhere after the first tap except the Hand_Scare and its overlay.
   // Skip only in the Wish opening: Dread has none.
@@ -813,7 +824,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // does not move when they appear. At the key modal it sits above the modal's dimmed scene, so Mute stays usable.
   const boxControlRow =
     scene !== "final" ? (
-      <div className={`player-controls box-controls${keyState ? " is-over-modal" : ""}`} data-testid="box-controls">
+      <div className={`player-controls box-controls${keyState ? " is-over-modal" : ""}${onBoard ? " is-top" : ""}`} data-testid="box-controls">
         {showMute && (
           <button type="button" className="btn btn-ghost" onClick={toggleSound} aria-pressed={state.soundOn} data-testid="sound-toggle">
             {state.soundOn ? "Mute" : "Sound On"}

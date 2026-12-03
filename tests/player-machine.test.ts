@@ -513,8 +513,9 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
   const wish = playerStateFor(false, "card", "unwrap", { carton: true });
   const dread = playerStateFor(true, "card", "unwrap", { spirit: true, carton: true });
   const go = (events: PlayerEvent[], from: PlayerState) => events.reduce(playerReducer, from);
-  const done = (stage: "jolt" | "opening" | "front" | "head" | "lettered" | "letterDrop"): PlayerEvent => ({ type: "STAGE_DONE", stage });
-  const entered: PlayerEvent = { type: "BOARD_ENTERED", right: false };
+  const done = (stage: "jolt" | "opening" | "front" | "head" | "backHead" | "lettered" | "letterDrop"): PlayerEvent => ({ type: "STAGE_DONE", stage });
+  const entered: PlayerEvent = { type: "BOARD_ENTERED", right: true };
+  const enteredWrong: PlayerEvent = { type: "BOARD_ENTERED", right: false };
   const key = (right: boolean): PlayerEvent => ({ type: "KEY_SUBMITTED", right });
   const keyLocked = go([{ type: "BOX_OPEN" }, done("jolt")], dread);
   const onBoard = go([{ type: "SUMMON" }], keyLocked);
@@ -523,7 +524,7 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
   it("starts at the closed box, silent, in both moods", () => {
     for (const s of [wish, dread]) expect(s).toMatchObject({ scene: "box", box: true, carton: true, soundOn: false, run: 0 });
     expect(initialPlayerState.carton).toBe(false);
-    for (const sc of ["jolt", "boxFront", "head", "letterDrop"] as const) expect(scenePlaysMedia(sc)).toBeNull();
+    for (const sc of ["jolt", "boxFront", "head", "backHead", "letterDrop"] as const) expect(scenePlaysMedia(sc)).toBeNull();
   });
 
   it("Wish: box -> opening (sound on) -> STAGE_DONE opening -> final; Skip works in the opening", () => {
@@ -535,19 +536,35 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
     expect(go([{ type: "OPEN_AT_SCARE" }], wish)).toEqual(wish);
   });
 
-  it("Dread: box -> jolt -> keyLocked -> SUMMON -> board -> BOARD_ENTERED -> boxFront -> keyOpen", () => {
+  it("Dread: box -> jolt -> keyLocked -> SUMMON -> board -> BOARD_ENTERED (right) -> boxFront -> keyOpen", () => {
     const j = go([{ type: "BOX_OPEN" }], dread);
     expect(j).toMatchObject({ scene: "jolt", soundOn: true, run: 1, attempts: 0, scareKind: null });
     expect(go([{ type: "SUMMON" }, done("opening"), done("head")], j)).toEqual(j);
     expect(keyLocked.scene).toBe("keyLocked");
     expect(go([entered, key(true), done("front")], keyLocked)).toEqual(keyLocked);
     expect(onBoard).toMatchObject({ scene: "board", scareKind: null });
-    // The board judges nothing: a right or wrong flag both bring the box back.
-    expect(go([{ type: "BOARD_ENTERED", right: true }], onBoard).scene).toBe("boxFront");
     const front = go([entered], onBoard);
     expect(front.scene).toBe("boxFront");
     expect(go([key(true), done("head")], front)).toEqual(front);
     expect(keyOpen).toMatchObject({ scene: "keyOpen", scareKind: null });
+  });
+
+  it("a wrong word on the board: backHead (the far box) -> hand -> aftermath -> Try again -> a fresh board", () => {
+    let s = go([enteredWrong], onBoard);
+    expect(s).toMatchObject({ scene: "backHead", scareKind: "wrong" });
+    // Only the backHead stage ends it; the key modal never opens on this path.
+    expect(go([done("head"), done("front"), key(true), key(false), { type: "HAND_IMPACT" }, { type: "SKIP" }], s)).toEqual(s);
+    s = go([done("backHead")], s);
+    expect(s).toMatchObject({ scene: "hand", scareKind: "wrong" });
+    s = go([{ type: "HAND_IMPACT" }], s);
+    expect(s).toMatchObject({ scene: "aftermath", scareKind: "wrong" });
+    expect(go([{ type: "READ" }], s)).toEqual(s);
+    const again = go([{ type: "RETRY" }], s);
+    expect(again).toMatchObject({ scene: "board", attempts: 1, scareKind: null });
+    // The next board can still be answered right.
+    expect(go([entered, done("front")], again)).toMatchObject({ scene: "keyOpen", attempts: 1 });
+    // backHead is only reachable from the board.
+    for (const from of [keyLocked, keyOpen]) expect(go([enteredWrong, done("backHead")], from)).toEqual(from);
   });
 
   it("a wrong key: head (wrong) -> hand -> aftermath, where only Try again works", () => {
@@ -582,7 +599,7 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
   });
 
   it("Skip does nothing anywhere in Dread, and old events are ignored", () => {
-    const scenes = [go([{ type: "BOX_OPEN" }], dread), keyLocked, onBoard, go([entered], onBoard), keyOpen, go([key(false)], keyOpen), go([key(true)], keyOpen)];
+    const scenes = [go([{ type: "BOX_OPEN" }], dread), keyLocked, onBoard, go([entered], onBoard), go([enteredWrong], onBoard), keyOpen, go([key(false)], keyOpen), go([key(true)], keyOpen)];
     for (const s of scenes) {
       expect(go([{ type: "SKIP" }], s)).toEqual(s);
       expect(run(["OPEN", "BOX_OPENED", "OPENED_DONE", "SPIRIT_WRONG", "SPIRIT_RIGHT", "SPIRIT_MISS", "REFUSED_DONE", "MEDIA_ERROR", "GREETING_ENDED", "CARD_ENDED", "RITUAL_DONE"], s)).toEqual(s);
