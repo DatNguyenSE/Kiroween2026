@@ -227,7 +227,29 @@ async function table() {
     .toBuffer();
   await save("table.webp", await raw(sharp(tall)), 82);
 
-  // Wide: the tall plate centred on 2000 x 1250, with the side walls blur-extended and falling off to dark.
+  // Wide: the team's widened room (table-wide.png, made in Canva/Gemini from table.jpg) when present.
+  const widePath = path.join(SRC, "table-wide.png");
+  if (fs.existsSync(widePath)) {
+    const ww = 2000;
+    const src2 = sharp(widePath).removeAlpha();
+    const m = await src2.metadata();
+    const wh = Math.round((ww * (m.height ?? 768)) / (m.width ?? 1376));
+    const base = await src2.resize(ww, wh, { kernel: "lanczos3" }).png().toBuffer();
+    // Paint out the generator's sparkle mark near the bottom right corner with a feathered patch from just left of it.
+    const sx = Math.round(ww * 0.885);
+    const sy = Math.round(wh * 0.8);
+    const ps = Math.round(ww * 0.06);
+    const patch = await sharp(base).extract({ left: sx - ps, top: sy, width: ps, height: ps }).blur(2).png().toBuffer();
+    const feather = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${ps}" height="${ps}"><defs><radialGradient id="f"><stop offset="0.55" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#f)"/></svg>`);
+    const soft = await sharp(patch).composite([{ input: feather, blend: "dest-in" }]).png().toBuffer();
+    const out = await sharp(base)
+      .composite([{ input: soft, left: sx, top: sy }, { input: await grain(ww, wh, 14), blend: "overlay" }])
+      .png()
+      .toBuffer();
+    await save("table-wide.webp", await raw(sharp(out)), 80);
+    return;
+  }
+  // Fallback: the tall plate centred on 2000 x 1250, with the side walls blur-extended and falling off to dark.
   const WW = 2000;
   const WH = 1250;
   const plateW = Math.round((tw * WH) / th);

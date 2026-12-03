@@ -35,14 +35,14 @@
 /* The room photo is dark at its edges: at the start light it is lifted and warmed so it reads as a calm dining
    room. The lift goes with the light, so the gloom only starts after the Dread jolt. */
 .cs-lit.cs-rooms {
-  filter: brightness(calc(0.28 + 0.72 * var(--light) + 0.26 * var(--cozy))) saturate(min(1.05, calc(0.65 + 0.35 * var(--light))));
+  filter: brightness(calc(0.28 + 0.72 * var(--light) + 0.1 * var(--cozy))) saturate(min(1.05, calc(0.65 + 0.35 * var(--light))));
 }
 .cs-rooms::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 75% 70% at 50% 42%, rgba(255, 214, 160, 0.05) 0%, rgba(255, 196, 132, 0.24) 60%, rgba(255, 188, 120, 0.36) 100%);
+  background: radial-gradient(ellipse 75% 70% at 50% 42%, rgba(255, 214, 160, 0.05) 0%, rgba(255, 196, 132, 0.1) 60%, rgba(255, 188, 120, 0.16) 100%);
   mix-blend-mode: screen;
   opacity: var(--cozy);
   transition: opacity 1.8s ease;
