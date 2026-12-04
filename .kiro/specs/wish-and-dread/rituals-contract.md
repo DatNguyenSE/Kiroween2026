@@ -426,7 +426,7 @@ Ownership (wave 2):
 ## Decisions (final, from the user)
 
 - Two occasions only: **Christmas** and **Halloween** (Congrats and Something else are dropped from the box flow).
-- One shared background for every card: the team's own photo of a dark room with a pale tablecloth table lit from above (`public/photo/carton/table.webp`, wide screens `table-wide.webp`).
+- One room per theme: the team's dark room with a pale tablecloth table lit from above, dressed for Christmas or Halloween (`public/photo/carton/table-{theme}.webp`, wide screens `table-wide-{theme}.webp`; same table position as the plain `table.webp`, team decision 2026-12-04).
 - On the table: a real **carton box** from the team's own photos (`public/photo/carton/*`, built by `scripts/prepare-carton.ts`). Christmas: a green pine garland wraps the box. Halloween: a plain carton. Before the first tap the scene is identical in both moods.
 - Image policy exception: the head peeking from the box is a photo made by the team for this project (the user confirmed it), recorded in `docs/attributions/carton.md`.
 - **Wish:** tap "Open the box" -> the two side flaps fold open (3D) -> a realistic surprise rises from inside (Christmas snow and a small star; Halloween candies and a small friendly ghost) -> the final card.

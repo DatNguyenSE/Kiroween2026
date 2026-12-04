@@ -722,15 +722,14 @@
 .cs.is-reduced .cs-gift-open {
   animation: cs-gift-in 0.4s ease both;
 }
-.cs.is-reduced[data-stage="head"] .cs-head,
-.cs.is-reduced[data-stage="backHead"] .cs-head {
+/* backHead keeps its cut after the (skipped) shake delay, which is an opacity change already. */
+.cs.is-reduced[data-stage="head"] .cs-head {
   animation: none;
   transform: none;
   opacity: 1;
   transition: opacity 0.8s ease 0.3s;
 }
-.cs.is-reduced[data-stage="head"] .cs-fingers,
-.cs.is-reduced[data-stage="backHead"] .cs-fingers {
+.cs.is-reduced[data-stage="head"] .cs-fingers {
   animation: none;
   opacity: 1;
   transition: opacity 0.4s ease 0.9s;
@@ -764,18 +763,15 @@
 
 
 /* ---------- The right key: the letter, then the head is simply there ---------- */
-/* The head rises behind the letter while it covers the box, so it is up when the letter vanishes. */
-.cs[data-stage="lettered"] .cs-head {
-  opacity: 1;
-  transform: translateY(-0.5%) rotate(-2.6deg);
-  filter: brightness(1.55) contrast(1.12) saturate(0.55);
+/* The open box stays empty behind the letter (team decision 2026-12-04): the head layer shows only when the
+   letter vanishes, already up with no rise, and the cold dark drops at once. */
+/* A wrong key: the head waits for the closed box to finish its 0.16 s crossfade to the open box, so its
+   unrisen top never shows over the closed lid. It then rises from behind the front wall. */
+.cs[data-stage="head"] .cs-head {
+  transition: opacity 0s linear 0.16s;
 }
-.cs[data-stage="lettered"] .cs-fingers {
-  opacity: 1;
-  filter: brightness(1.35) saturate(0.6);
-}
-/* The head after the letter: no rise, and the cold dark drops at once. */
 .cs.is-head-now[data-stage="head"] .cs-head {
+  transition: none;
   animation: none;
   transform: translateY(-0.5%) rotate(-2.6deg);
 }
@@ -796,7 +792,7 @@
   left: 50%;
   bottom: 5%;
   width: 60%;
-  /* Tall enough to hide the head rising behind it. */
+  /* Tall enough to cover the open box. */
   aspect-ratio: 1.02;
   transform: translateX(-50%);
   transform-origin: 50% 85%;
@@ -887,15 +883,31 @@
 .cs.is-reduced[data-stage="backHead"] {
   animation: none;
 }
-/* Everything the far box does waits for the shake. */
+/* Everything the far box does waits for the shake, then the closed box cuts straight to the box with the head
+   up (team decision 2026-12-04): no crossfade and no rise, so no part of the head shows over or through the
+   closed box. Before, the head was visible (unrisen, over the lid) during the shake and through the crossfade. */
 .cs[data-stage="backHead"] .cs-head,
 .cs[data-stage="backHead"] .cs-fingers {
-  animation-delay: 0.5s;
+  animation: none;
+  opacity: 0;
+  transition: opacity 0s linear 0.5s;
+}
+.cs[data-stage="backHead"] .cs-head {
+  transform: translateY(-0.5%) rotate(-2.6deg);
+}
+.cs[data-stage="backHead"][data-open] .cs-head,
+.cs[data-stage="backHead"][data-open] .cs-fingers {
+  opacity: 1;
 }
 .cs[data-stage="backHead"] .cs-closed,
+.cs[data-stage="backHead"] .cs-garland-closed,
+.cs[data-stage="backHead"] .cs-garland-open,
 .cs[data-stage="backHead"] .cs-body,
 .cs[data-stage="backHead"] .cs-front,
-.cs[data-stage="backHead"] .cs-flap,
+.cs[data-stage="backHead"] .cs-flap {
+  transition-duration: 0s;
+  transition-delay: 0.5s;
+}
 .cs[data-stage="backHead"] .cs-dark,
 .cs[data-stage="backHead"] .cs-cold {
   transition-delay: 0.5s;

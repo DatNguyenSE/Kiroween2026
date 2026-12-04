@@ -48,7 +48,7 @@ type FieldName = "recipientName" | "openingText" | "finalMessage" | "senderName"
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /**
- * The Creator runs as five steps, one decision per screen. They open in order: a step unlocks once every
+ * The Creator runs as four steps (Wish) or three (Dread), one decision per screen. They open in order: a step unlocks once every
  * step before it is complete, and Back is always allowed. All state lives in the Creator, so moving between
  * steps never loses text, styling or an upload in progress.
  */
@@ -84,8 +84,14 @@ const FIELD_STEP: Record<FieldName, StepId> = {
 };
 // spirit board (45): Dread spells a secret word instead of picking clips, so its wizard has no "clips" step
 // (the slots keep the occasion's Dread Template, so publishing and the 30 s check are unchanged).
-const STEPS_FOR: Record<Mood, StepId[]> = { wish: STEPS, dread: STEPS.filter((s) => s !== "clips") }; // spirit board (45)
-const STEP_COPY_FOR: Record<Mood, typeof STEP_COPY> = { wish: STEP_COPY, dread: { ...STEP_COPY, dread: STEP_COPY.dread.filter((_, i) => STEPS[i] !== "clips") } }; // spirit board (45)
+// No "style" step in either mood (team decision 2026-12-04): the card on the table and the letter have fixed
+// art, so the text styling had nothing to show. Cards keep Auto Style.
+const SKIP_FOR: Record<Mood, StepId[]> = { wish: ["style"], dread: ["clips", "style"] };
+const STEPS_FOR: Record<Mood, StepId[]> = { wish: STEPS.filter((s) => !SKIP_FOR.wish.includes(s)), dread: STEPS.filter((s) => !SKIP_FOR.dread.includes(s)) }; // spirit board (45)
+const STEP_COPY_FOR: Record<Mood, typeof STEP_COPY> = {
+  wish: { ...STEP_COPY, wish: STEP_COPY.wish.filter((_, i) => !SKIP_FOR.wish.includes(STEPS[i])) },
+  dread: { ...STEP_COPY, dread: STEP_COPY.dread.filter((_, i) => !SKIP_FOR.dread.includes(STEPS[i])) },
+}; // spirit board (45)
 
 const newRequestId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^A-Za-z0-9_-]/g, "");
 
