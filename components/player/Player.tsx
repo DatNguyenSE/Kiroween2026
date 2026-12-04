@@ -116,6 +116,9 @@ function whenIdle(fn: () => void, delayMs: number): () => void {
   };
 }
 
+/** The box board is judged by the Player (onEntered), so its own result is ignored. Stable for memoization. */
+const ignoreResult = () => undefined;
+
 function lightFadeMs(scene: Scene): number {
   if (scene === "jolt" || scene === "keyLocked" || scene === "locked") return GLOOM_FADE_MS;
   if (scene === "opening") return 900;
@@ -517,6 +520,12 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     else wrongAnswer();
     dispatch({ type: "BOARD_ENTERED", right });
   };
+  // A stable handle on the latest onBoardEntered, so the board element below can be memoized.
+  const boardEnteredRef = useRef(onBoardEntered);
+  useEffect(() => {
+    boardEnteredRef.current = onBoardEntered;
+  });
+  const boardEntered = useCallback((value: string) => boardEnteredRef.current(value), []);
   const onKeySubmit = (value: string) => {
     const right = normalizeSpiritWord(value) === secret;
     if (right) silenceFirst.current = false;
@@ -826,20 +835,28 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // Skip only in the Wish opening: Dread has none.
   const showMute = dread ? scene !== "box" && scene !== "hand" && scene !== "aftermath" && scene !== "final" : scene === "opening";
   const showSkip = scene === "opening" && !dread;
-  const boardNode =
-    onBoard && spirit ? (
-      <SpiritBoard
-        key={`board-${state.run}-${state.attempts}`}
-        entry="spell"
-        liar
-        word={secret}
-        clue={spirit.clue}
-        reduced={reduced}
-        sfx={boardSfx}
-        onResult={() => undefined}
-        onEntered={onBoardEntered}
-      />
-    ) : null;
+  // Memoized: the light tween re-renders the Player every 50 ms, and the same element lets React skip the
+  // board (two SVG faces and 26 letter buttons) on each of those renders.
+  const boardKey = `board-${state.run}-${state.attempts}`;
+  const hasSpirit = spirit != null;
+  const boardClue = spirit?.clue ?? "";
+  const boardNode = useMemo(
+    () =>
+      onBoard && hasSpirit ? (
+        <SpiritBoard
+          key={boardKey}
+          entry="spell"
+          liar
+          word={secret}
+          clue={boardClue}
+          reduced={reduced}
+          sfx={boardSfx}
+          onResult={ignoreResult}
+          onEntered={boardEntered}
+        />
+      ) : null,
+    [onBoard, hasSpirit, boardClue, boardKey, secret, reduced, boardSfx, boardEntered],
+  );
   const boxView = (
     <div
       ref={seanceRef}

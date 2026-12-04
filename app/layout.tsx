@@ -27,8 +27,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
+    // Browser translation and extensions (Brave, Google Translate) add attributes to <html> and <body> before
+    // React loads; this silences only that one-level attribute mismatch, not mismatches deeper in the page.
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <a className="skip-link" href="#main">
           Skip to content
         </a>
