@@ -257,6 +257,13 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       <span className="cs-cold" aria-hidden="true" />
 
       {(stage === "back" || stage === "backHead") && board != null && (
+        // The demon's two hints, written on the wall above the far box in the board's letter colour.
+        <div className={`cs-hints${stage === "backHead" ? " is-locked" : ""}`} data-testid="spirit-hints">
+          <p>Don&apos;t trust the demon.</p>
+          <p>The opposite of a lie is the truth.</p>
+        </div>
+      )}
+      {(stage === "back" || stage === "backHead") && board != null && (
         <div className={`cs-board${stage === "backHead" ? " is-locked" : ""}`} inert={stage === "backHead"}>
           {board}
         </div>
