@@ -1135,3 +1135,224 @@ li[data-state="done"] .wz-num {
     transition: none;
   }
 }
+
+/* ================= Wish, restyled (team decision 2026-12-04) =================
+   The Creator takes place in the home page's garden by day. One bold thing: the garden fills the page
+   behind a pale morning veil, and the form is a sheet of heavy card stock laid on top of it, with the same
+   inner hairline as the final card. Type follows the home page: Playfair Display for headings, the
+   readable face for everything you type. Everything else stays quiet. */
+.cr[data-mood="wish"] {
+  --cr-paper: #fffdf8;
+  --cr-line: #e4dccb;
+  --cr-ink-soft: #4b5468;
+  background: #eef5f8;
+  isolation: isolate;
+}
+body:has(.cr[data-mood="wish"]) {
+  background: #eef5f8;
+}
+.cr[data-mood="wish"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(248, 251, 253, 0.82) 0%, rgba(248, 251, 253, 0.55) 34%, rgba(248, 251, 253, 0.12) 70%, rgba(248, 251, 253, 0.05) 100%),
+    url("/mood/scene/garden-wish.webp") 70% 100% / cover no-repeat;
+}
+.cr[data-mood="wish"] .cr-title {
+  font-family: var(--serif, "Playfair Display", Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(40px, 6vw, 64px);
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+}
+.cr[data-mood="wish"] .cr-lede {
+  color: #2f3a52;
+}
+/* The rail: a strip of the same card stock, so the step names never sit on the busy garden. */
+.cr[data-mood="wish"] .wz-rail {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.9);
+  box-shadow: 0 12px 30px -18px rgba(31, 42, 68, 0.5);
+}
+.cr[data-mood="wish"] .wz-rail ol::before {
+  left: 21px;
+}
+.cr[data-mood="wish"] li[data-state="done"] .wz-num {
+  border-color: #5f8a3a;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+      center / 20px no-repeat,
+    #5f8a3a;
+}
+/* The sheet. */
+.cr[data-mood="wish"] .wz-panel {
+  padding: 34px 34px 28px;
+  border: 1px solid #e9e2d2;
+  border-radius: 10px;
+  background:
+    radial-gradient(90% 60% at 20% 0%, rgba(255, 255, 255, 0.9), transparent 70%),
+    var(--cr-paper);
+  box-shadow:
+    inset 0 0 0 12px var(--cr-paper),
+    inset 0 0 0 13px #e2dac8,
+    0 1px 0 rgba(255, 255, 255, 0.8),
+    0 28px 60px -28px rgba(31, 42, 68, 0.55),
+    0 6px 14px -8px rgba(31, 42, 68, 0.25);
+}
+.cr[data-mood="wish"] .wz-panel h2 {
+  font-family: var(--serif, "Playfair Display", Georgia, serif);
+  font-weight: 400;
+  font-size: clamp(28px, 3.4vw, 34px);
+  letter-spacing: -0.01em;
+  margin: 0 0 18px;
+}
+.cr[data-mood="wish"] .wz-count {
+  font-family: var(--script, "Dancing Script", cursive);
+  font-size: 20px;
+  font-weight: 700;
+  color: #7a6a45;
+}
+.cr[data-mood="wish"] .field > label,
+.cr[data-mood="wish"] .field > legend {
+  color: var(--cr-ink);
+}
+.cr[data-mood="wish"] input[type="text"],
+.cr[data-mood="wish"] input[type="email"],
+.cr[data-mood="wish"] textarea {
+  font-size: 18px;
+  background: #ffffff;
+  border: 1.5px solid #d8cfbb;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(31, 42, 68, 0.06);
+}
+.cr[data-mood="wish"] input::placeholder {
+  color: #8a8f9c;
+  opacity: 1;
+}
+.cr[data-mood="wish"] input:focus-visible,
+.cr[data-mood="wish"] textarea:focus-visible {
+  border-color: var(--cr-ink);
+  box-shadow: 0 0 0 4px rgba(169, 207, 221, 0.75);
+}
+.cr[data-mood="wish"] .chip span {
+  border-color: #d8cfbb;
+  background: #ffffff;
+}
+.cr[data-mood="wish"] .wz-nav {
+  border-top: 1px dashed #d8cfbb;
+}
+.cr[data-mood="wish"] .btn-primary {
+  padding-inline: 26px;
+  box-shadow: 0 8px 18px -10px rgba(31, 42, 68, 0.7);
+}
+.cr[data-mood="wish"] .wz-summary div {
+  border-color: #e4dccb;
+  background: #ffffff;
+}
+.cr[data-mood="wish"] .checkbox input {
+  accent-color: var(--cr-ink);
+}
+/* Who it is from: set apart under the words, like the signature space on a card. */
+.wz-from {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--cr-line);
+}
+.cr[data-mood="wish"] .wz-from {
+  border-top-color: #d8cfbb;
+}
+@media (max-width: 640px) {
+  .cr[data-mood="wish"] .wz-panel {
+    padding: 26px 20px 22px;
+    box-shadow:
+      inset 0 0 0 8px var(--cr-paper),
+      inset 0 0 0 9px #e2dac8,
+      0 22px 44px -24px rgba(31, 42, 68, 0.55);
+  }
+  .cr[data-mood="wish"] .wz-rail {
+    padding: 8px 10px;
+  }
+}
+
+/* ================= Dread, refined (team decision 2026-12-04) =================
+   The words step is two blocks: the card (sweet words, the letter, who it is from) and the spirit board
+   (the secret word). The card block carries the same tab heading as the board, on the mourning card. */
+.cr[data-mood="dread"] .wz-group {
+  position: relative;
+  margin: 8px 0 4px;
+  padding: 22px 16px 10px;
+  border: 1px solid rgba(184, 146, 90, 0.3);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(60, 8, 12, 0.28), rgba(0, 0, 0, 0.18));
+}
+.cr[data-mood="dread"] .wz-group-h {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  translate: 0 -50%;
+  margin: 0;
+  padding: 2px 12px;
+  border: 1px solid rgba(184, 146, 90, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3a0d10, #1f0507);
+  font-family: var(--font-letter, serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e6c98f;
+}
+.cr[data-mood="dread"] .wz-group + .sp-fields {
+  margin-top: 30px;
+}
+.cr[data-mood="dread"] .wz-from {
+  border-top: 1px dotted rgba(184, 146, 90, 0.4);
+}
+.cr[data-mood="dread"] .wz-panel h2 {
+  margin-bottom: 26px;
+}
+/* A dark checkbox with a brass edge instead of the bright system square. */
+.cr[data-mood="dread"] .checkbox input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid rgba(184, 146, 90, 0.7);
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.cr[data-mood="dread"] .checkbox input:checked {
+  border-color: #d7343b;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff3e2' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+      center / 16px no-repeat,
+    radial-gradient(circle at 35% 30%, #c8323a, #6e0a10 75%);
+}
+.cr[data-mood="dread"] .checkbox input:focus-visible {
+  outline: 3px solid var(--cr-focus);
+  outline-offset: 3px;
+}
+.cr[data-mood="dread"] input::placeholder {
+  color: rgba(216, 198, 164, 0.55);
+  opacity: 1;
+}
+@media (max-width: 400px) {
+  .cr[data-mood="dread"] .wz-group {
+    padding: 22px 12px 8px;
+  }
+}
+
+/* The page scrollbar shows on every step (team decision 2026-12-04). Step 1 is shorter than the window, so
+   without this it had no scrollbar while steps 2 and 3 did, and the whole page shifted sideways between them. */
+html:has(.cr) {
+  overflow-y: scroll;
+}

@@ -19,7 +19,7 @@ Greeting cards are sweet and forgettable. Pranks are memorable and sometimes mea
 
 ## What it does
 
-**The site wears a costume.** `/` looks like an ordinary white card maker. One spider hangs in the corner, with a small note: "psst… don't pull the spider". Pull it down past the threshold (or click it, or press Enter) and the page unmasks: the friendly card maker turns to night, cobwebs spread, and "Create a card" becomes "Plan the scare".
+**The site wears a costume.** `/` looks like an ordinary white card maker. One spider hangs in the corner, with a small note: "Pull me down, bro.". Pull it down past the threshold (or click it, or press Enter) and the page unmasks: the friendly card maker turns to night, cobwebs spread, and "Create a card" becomes "Plan the scare".
 
 **Two moods, one envelope.** A Wish card is a sincere greeting. A Dread card is the same greeting with a trap inside. The recipient gets the same envelope, the same title and the same link preview either way, and never picks the mood. There are three occasions, Christmas, Halloween and Congrats, plus "Something else", which uses the Congrats look.
 

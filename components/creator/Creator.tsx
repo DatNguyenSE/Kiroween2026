@@ -31,14 +31,16 @@ interface Props {
 }
 
 /** Words that change with the mood. Labels and actions keep the same names in both. */
-const COPY: Record<Mood, { finalLabel: string; clipsHelp: string; greetingTitle: string }> = {
+const COPY: Record<Mood, { openingLabel: string; finalLabel: string; clipsHelp: string; greetingTitle: string }> = {
   wish: {
-    finalLabel: "Final message (shown after the clip)",
+    openingLabel: "On the card (they read it before opening the box)",
+    finalLabel: "Your message (shown once the box is open)",
     clipsHelp: "The clip plays first, with your opening text on top. Your final message follows.",
     greetingTitle: "Greeting clip",
   },
   dread: {
-    finalLabel: "Final message (the sincere part, shown last)",
+    openingLabel: "On the card (keep it sweet, they suspect nothing)",
+    finalLabel: "The letter inside (the sincere part, shown last)",
     clipsHelp: "The greeting plays first. When it ends, the jumpscare starts on its own. Pick each one separately.",
     greetingTitle: "1. Greeting clip",
   },
@@ -48,7 +50,7 @@ type FieldName = "recipientName" | "openingText" | "finalMessage" | "senderName"
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 /**
- * The Creator runs as four steps (Wish) or three (Dread), one decision per screen. They open in order: a step unlocks once every
+ * The Creator runs as three steps in both moods (who, words, seal), one decision per screen. They open in order: a step unlocks once every
  * step before it is complete, and Back is always allowed. All state lives in the Creator, so moving between
  * steps never loses text, styling or an upload in progress.
  */
@@ -86,7 +88,9 @@ const FIELD_STEP: Record<FieldName, StepId> = {
 // (the slots keep the occasion's Dread Template, so publishing and the 30 s check are unchanged).
 // No "style" step in either mood (team decision 2026-12-04): the card on the table and the letter have fixed
 // art, so the text styling had nothing to show. Cards keep Auto Style.
-const SKIP_FOR: Record<Mood, StepId[]> = { wish: ["style"], dread: ["clips", "style"] };
+// The box flow plays no clip, so neither mood has a "clips" step either; the slots keep the occasion's
+// Template, so publishing and the 30 s check are unchanged.
+const SKIP_FOR: Record<Mood, StepId[]> = { wish: ["clips", "style"], dread: ["clips", "style"] };
 const STEPS_FOR: Record<Mood, StepId[]> = { wish: STEPS.filter((s) => !SKIP_FOR.wish.includes(s)), dread: STEPS.filter((s) => !SKIP_FOR.dread.includes(s)) }; // spirit board (45)
 const STEP_COPY_FOR: Record<Mood, typeof STEP_COPY> = {
   wish: { ...STEP_COPY, wish: STEP_COPY.wish.filter((_, i) => !SKIP_FOR.wish.includes(STEPS[i])) },
@@ -474,7 +478,6 @@ export function Creator({ mood, initialOccasion }: Props) {
   );
   const editable = step === "style";
   const occasionLabel = OCCASIONS.find((o) => o.id === occasion)?.label;
-  const clipName = (slot: Slot) => (slots[slot].kind === "template" ? builtIn(slot).label : slots[slot].fileName ?? "Your upload");
 
   return (
     <div ref={rootRef} className="creator wizard" data-mood={mood} data-step={step} data-hydrated={hydrated ? "true" : undefined} data-testid="creator">
@@ -561,42 +564,75 @@ export function Creator({ mood, initialOccasion }: Props) {
 
           {step === "words" && (
             <>
-              <div className="field">
-                <label htmlFor="openingText">Opening text (shown over the greeting clip)</label>
-                <input
-                  id="openingText"
-                  type="text"
-                  value={openingText}
-                  maxLength={TEXT_LIMITS.openingText}
-                  onChange={(e) => {
-                    setOpeningText(e.target.value);
-                    setEdited((x) => ({ ...x, opening: true }));
-                  }}
-                  aria-invalid={!!errors.openingText}
-                  data-testid="opening-text"
-                />
-                {errors.openingText && <span className="error">{errors.openingText}</span>}
-                {/* haunted creator (43): the Ghost_Text under the opening text, Dread only (42.5) */}
-                {mood === "dread" && <GhostTwinLine text={openingText} theme={themeOf(occasion)} recipientName={recipientName} />}
-              </div>
-              <div className="field">
-                <label htmlFor="finalMessage">{copy.finalLabel}</label>
-                <textarea
-                  id="finalMessage"
-                  value={finalMessage}
-                  maxLength={TEXT_LIMITS.finalMessage}
-                  onChange={(e) => {
-                    setFinalMessage(e.target.value);
-                    setEdited((x) => ({ ...x, final: true }));
-                  }}
-                  aria-invalid={!!errors.finalMessage}
-                  data-testid="final-text"
-                />
-                <span className="help">
-                  {finalMessage.length}/{TEXT_LIMITS.finalMessage} characters
-                </span>
-                {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
-              </div>
+              {/* The card and the letter first, then who it is from; Dread then hides the secret word. */}
+              <section className="wz-group" aria-labelledby={mood === "dread" ? "wz-g-card" : undefined}>
+                {mood === "dread" && (
+                  <h3 id="wz-g-card" className="wz-group-h">
+                    The card
+                  </h3>
+                )}
+                <div className="field">
+                  <label htmlFor="openingText">{copy.openingLabel}</label>
+                  <input
+                    id="openingText"
+                    type="text"
+                    value={openingText}
+                    maxLength={TEXT_LIMITS.openingText}
+                    onChange={(e) => {
+                      setOpeningText(e.target.value);
+                      setEdited((x) => ({ ...x, opening: true }));
+                    }}
+                    aria-invalid={!!errors.openingText}
+                    data-testid="opening-text"
+                  />
+                  {errors.openingText && <span className="error">{errors.openingText}</span>}
+                  {/* haunted creator (43): the Ghost_Text under the opening text, Dread only (42.5) */}
+                  {mood === "dread" && <GhostTwinLine text={openingText} theme={themeOf(occasion)} recipientName={recipientName} />}
+                </div>
+                <div className="field">
+                  <label htmlFor="finalMessage">{copy.finalLabel}</label>
+                  <textarea
+                    id="finalMessage"
+                    value={finalMessage}
+                    maxLength={TEXT_LIMITS.finalMessage}
+                    onChange={(e) => {
+                      setFinalMessage(e.target.value);
+                      setEdited((x) => ({ ...x, final: true }));
+                    }}
+                    aria-invalid={!!errors.finalMessage}
+                    data-testid="final-text"
+                  />
+                  <span className="help">
+                    {finalMessage.length}/{TEXT_LIMITS.finalMessage} characters
+                  </span>
+                  {errors.finalMessage && <span className="error">{errors.finalMessage}</span>}
+                </div>
+                {(edited.opening || edited.final) && (
+                  <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
+                    Use the suggested text again
+                  </button>
+                )}
+                <div className="wz-from">
+                  <div className="field">
+                    <label htmlFor="senderName">From (optional)</label>
+                    <input
+                      id="senderName"
+                      type="text"
+                      value={anonymous ? "" : senderName}
+                      disabled={anonymous}
+                      maxLength={TEXT_LIMITS.senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      placeholder="Your name"
+                      data-testid="sender-name"
+                    />
+                    <span className="help">Leave it blank or send anonymously to keep your name out of the email and the card.</span>
+                  </div>
+                  <label className="checkbox">
+                    <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} data-testid="anonymous" />
+                    <span>Send anonymously</span>
+                  </label>
+                </div>
+              </section>
               {/* spirit board (45): the secret word and clue, Dread only */}
               {mood === "dread" && (
                 <SpiritFields
@@ -608,29 +644,6 @@ export function Creator({ mood, initialOccasion }: Props) {
                   errors={{ spiritWord: errors.spiritWord, spiritClue: errors.spiritClue }}
                 />
               )}
-              {(edited.opening || edited.final) && (
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => setEdited({ opening: false, final: false })}>
-                  Use the suggested text again
-                </button>
-              )}
-              <h3>From</h3>
-              <div className="field">
-                <label htmlFor="senderName">Your name (optional)</label>
-                <input
-                  id="senderName"
-                  type="text"
-                  value={anonymous ? "" : senderName}
-                  disabled={anonymous}
-                  maxLength={TEXT_LIMITS.senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  data-testid="sender-name"
-                />
-                <span className="help">Leave it blank or choose anonymous to keep your name out of the email and the card.</span>
-              </div>
-              <label className="checkbox">
-                <input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} data-testid="anonymous" />
-                <span>Send anonymously</span>
-              </label>
             </>
           )}
 
@@ -700,15 +713,9 @@ export function Creator({ mood, initialOccasion }: Props) {
                   <dt>From</dt>
                   <dd>{anonymous || !senderName.trim() ? "Anonymous" : senderName.trim()}</dd>
                 </div>
-                {slotList.map((slot) => (
-                  <div key={slot}>
-                    <dt>{slot === "greeting" ? "Greeting" : "Jumpscare"}</dt>
-                    <dd>{clipName(slot)}</dd>
-                  </div>
-                ))}
+
                 {playable.spirit && <div><dt>Secret word</dt><dd data-testid="summary-spirit-word">{playable.spirit.word}</dd></div> /* spirit board (45) */}
               </dl>
-              {durationMeter}
               <p className="help">Previews are private and never send anything. They use the same player, timing, and sound rules as the real card.</p>
               {processingNotice}
               <div className="cta-row" style={{ marginTop: 8 }}>

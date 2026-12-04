@@ -82,6 +82,7 @@ These were made before the real-photo policy (rituals contract, "Image policy") 
 |---|---|---|---|
 | `public/mood/wish/balloon.webp`, `heart.webp`, `pumpkin.webp`, `public/mood/dread/ghost.webp`, `bat.webp`, `witch-cat.webp` | Wish and Dread icon pairs. Background removed and scaled by `scripts/prepare-mood-assets.ts` from the team's source images | Wish & Dread team source images | Origin to be confirmed by the team before submission |
 | `public/mood/dread/spider-cursor.svg` | The spider cursor of the Dread Creator | Wish & Dread team, hand-written SVG | MIT |
+| `app/favicon.ico`, `app/icon.png`, `app/apple-icon.png` | The site icon: a friendly ghost holding a letter with a heart seal. Trimmed and scaled by `scripts/prepare-favicon.ts` from `.local-shots/user-ref/favicon-src.png` | Made by the Wish & Dread team (AI-assisted image, ChatGPT) | Team asset, used with permission |
 
 ## Sound effects
 

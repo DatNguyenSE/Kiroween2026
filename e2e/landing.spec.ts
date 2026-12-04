@@ -24,7 +24,7 @@ async function pull(page: Page, dy: number) {
 test("home looks like a plain card maker and plays nothing (30.1)", async ({ page }) => {
   await ready(page);
   await expect(page.getByText("Wish", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("psst… don't pull the spider")).toBeVisible();
+  await expect(page.getByText("Pull me down, bro.")).toBeVisible();
   await expect(page.getByTestId("create-wish")).toBeVisible();
   await expect(page.locator("video")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pull the spider" })).toBeVisible();

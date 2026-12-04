@@ -43,7 +43,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
               <h1 className="cr-title">{wish ? "Write your card" : "Plan the scare"}</h1>
               <p className="cr-lede">
                 {wish
-                  ? "Add your words and a clip. You can preview everything before you send it."
+                  ? "Write the card and the message inside the box. Preview it privately, then seal it."
                   : "It starts sweet and ends sincere. The jump in the middle is up to you."}
               </p>
             </div>
