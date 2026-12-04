@@ -42,7 +42,8 @@ export type SfxName =
   | "cardlift"
   | "cardflip"
   | "summon"
-  | "giftopen";
+  | "giftopen"
+  | "wishboom";
 const FILES: Record<SfxName, string> = {
   open: "/sfx/open.m4a",
   whoosh: "/sfx/whoosh.m4a",
@@ -71,6 +72,7 @@ const FILES: Record<SfxName, string> = {
   cardflip: "/sfx/cardflip.m4a",
   summon: "/sfx/summon.m4a",
   giftopen: "/sfx/giftopen.m4a",
+  wishboom: "/sfx/wishboom.m4a",
 };
 
 export function isSfxName(name: string): name is SfxName {

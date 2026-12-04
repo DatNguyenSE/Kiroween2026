@@ -949,11 +949,8 @@
 .cs:is([data-count="2"], [data-count="1"], [data-count="hold"]) .cs-cold {
   opacity: 0.45;
 }
-.cs[data-count="letter"] .cs-plate {
-  filter: none;
-  transition-duration: 0.25s;
-}
-.cs[data-count="letter"] .cs-box {
+/* The Wish letter (final): over the card on the table, in full light. */
+.cs[data-theme][data-stage="open"]:not([data-count]) .cs-box:has(.cs-letter) {
   z-index: 11;
 }
 .cs-count {

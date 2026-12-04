@@ -1399,3 +1399,24 @@ body:has(.player-box:not([data-mode="preview"]) .carton-stage) .shell > nav {
     animation: fade-in 0.3s ease both;
   }
 }
+
+/* Wish in the carton: the letter on the open box is the message, so the ending is only the onward action,
+   floating where Mute and Skip were (team decision 2026-12-04). */
+.final-wrap.is-letter {
+  position: fixed;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 0;
+  pointer-events: none;
+  animation: fade-in 0.6s ease 0.4s both;
+}
+.final-wrap.is-letter > * {
+  pointer-events: auto;
+}
+.player-box[data-mode="preview"] .final-wrap.is-letter {
+  position: relative;
+  bottom: auto;
+  margin-top: 12px;
+}

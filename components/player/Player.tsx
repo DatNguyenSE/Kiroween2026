@@ -843,10 +843,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const boxView = (
     <div
       ref={seanceRef}
-      className={`box-stage carton-stage${scene === "final" ? " is-backdrop" : ""}`}
+      className={`box-stage carton-stage${scene === "final" && dread ? " is-backdrop" : ""}`}
       data-testid="box-stage"
       data-scene={scene}
-      aria-hidden={scene === "final" ? true : undefined}
+      aria-hidden={scene === "final" && dread ? true : undefined}
     >
       <CartonScene
         theme={cartonThemeFor(card.theme)}
@@ -1067,8 +1067,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       {scene === "final" && (
         // Focus lands here at the end so screen readers start at the message. It is not a control, so no ring;
         // the onward action keeps its own focus indicator.
-        <div ref={finalRef} className="final-wrap" data-testid="final" role="region" aria-label="Your message" tabIndex={-1} style={{ outline: "none" }}>
-          <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />
+        <div
+          ref={finalRef}
+          className={`final-wrap${state.carton && !dread ? " is-letter" : ""}`}
+          data-testid="final"
+          role="region"
+          aria-label="Your message"
+          tabIndex={-1}
+          style={{ outline: "none" }}
+        >
+          {/* Wish in the carton: the letter on the open box is the message (team decision 2026-12-04), so only
+              the onward action shows here. */}
+          {!(state.carton && !dread) && <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />}
           {finalAction}
           {mode === "preview" && <p className="hint">In the real card this opens {card.mood === "wish" ? "the home page" : "the creator"} for the recipient.</p>}
         </div>

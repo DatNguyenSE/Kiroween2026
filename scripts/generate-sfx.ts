@@ -366,6 +366,19 @@ const SFX: Sfx[] = [
       `[pop][slide][bells]amix=inputs=3:normalize=0,lowpass=f=7500,afade=t=out:st=0.95:d=0.25,${RITUAL_TAIL}`,
     ].join(";"),
   },
+  {
+    // Wish: the letter jumps out of the dark after 3, 2, 1. One punchy "boom" (a falling kick with a dry
+    // crack on top) that makes you jump, then nothing worse.
+    name: "wishboom",
+    seconds: 1.1,
+    lufs: -17,
+    graph: [
+      "aevalsrc='(0.95*sin(2*PI*(62*t+9*(1-exp(-18*t))))+0.35*sin(2*PI*(124*t+18*(1-exp(-18*t)))))*(1-exp(-900*t))*exp(-3.4*t)':d=1.1:s=48000[kick]",
+      "anoisesrc=d=1.1:c=white:a=0.9:seed=71,highpass=f=1200,lowpass=f=7000,volume='exp(-38*t)':eval=frame[crack]",
+      "anoisesrc=d=1.1:c=brown:a=0.7:seed=73,lowpass=f=320,volume='(1-exp(-60*t))*exp(-4.5*t)':eval=frame[body]",
+      `[kick][crack][body]amix=inputs=3:normalize=0,afade=t=out:st=0.8:d=0.3,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
 ];
 
 /** Knocks for "rattle": about 11 irregular hits on the box walls, low and woody, the middle ones loudest. */

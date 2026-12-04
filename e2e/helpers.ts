@@ -219,7 +219,7 @@ export type DreadAnswer = "right" | "wrong-key" | "wrong-board";
 export const CARTON = {
   jolt: 600,
   /** Wish: open, 3, 2, 1, then the letter. */
-  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs + BOX.wishLetterMs,
+  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs,
   front: 900,
   head: 2900,
   /** The miss shake (500 ms), then the far box cuts to the head, which stares 1.5 s. */

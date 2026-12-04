@@ -56,7 +56,7 @@ export interface CartonSceneProps {
 export const CARTON_MS = {
   jolt: 600,
   /** Wish: the box opens, 3, 2, 1, then the letter (BOX.wishOpenMs, wishCountStepMs, wishLetterMs). */
-  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs + BOX.wishLetterMs,
+  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs,
   front: 900,
   /** Flaps 0 to 450, head rise 200 to 1000, fingers 900 to 1150, stare 1000 to 2900 with a tilt at 1800. */
   head: 2900,
@@ -122,7 +122,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   // The head after the letter is already up when the letter vanishes (no rise), see CARTON_MS.headAfterLetter.
   const [headNow, setHeadNow] = useState(false);
   // Wish opening: the countdown over the open box (3, 2, 1), then the letter.
-  const [count, setCount] = useState<3 | 2 | 1 | "hold" | "letter" | null>(null);
+  const [count, setCount] = useState<3 | 2 | 1 | "hold" | null>(null);
 
   // The card on the table. It drops into the box at letterDrop and is back on the table at the next closed box.
   const [dropped, setDropped] = useState(false);
@@ -236,14 +236,15 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       case "opening": {
         // One cheerful sound, then 3, 2, 1 as if a scare were coming, then the letter (team decision 2026-12-04).
         const step = BOX.wishCountStepMs;
-        const at = (ms: number, v: 3 | 2 | 1 | "hold" | "letter") => window.setTimeout(() => setCount(v), ms);
+        const at = (ms: number, v: 3 | 2 | 1 | "hold") => window.setTimeout(() => setCount(v), ms);
         ids = [
           play("giftopen", 0),
           at(BOX.wishOpenMs, 3),
           at(BOX.wishOpenMs + step, 2),
           at(BOX.wishOpenMs + 2 * step, 1),
           at(BOX.wishOpenMs + 3 * step, "hold"),
-          at(BOX.wishOpenMs + 3 * step + BOX.wishBeforeLetterMs, "letter"),
+          // The letter jumps out of the dark with one boom (team decision 2026-12-04).
+          play("wishboom", BOX.wishOpenMs + 3 * step + BOX.wishBeforeLetterMs - 40),
           done(CARTON_MS.opening),
         ];
         break;
@@ -299,7 +300,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
     >
       {/* The root stays dark over the page; the photos fade in together once ready. Inline, so it holds even
           before carton.css arrives. */}
-      <div className="cs-plate" style={{ opacity: ready ? 1 : 0, transition: reduced ? undefined : `opacity 0.35s ease, filter ${countdown === "letter" ? 0.25 : 0.5}s ease` }}>
+      <div className="cs-plate" style={{ opacity: ready ? 1 : 0, transition: reduced ? undefined : `opacity 0.35s ease, filter ${countdown == null ? 0.25 : 0.5}s ease` }}>
         <div className="cs-lit cs-rooms" aria-hidden="true">
           {/* One decorated room per theme, the same table in the same place (scripts/prepare-carton.ts rooms). */}
           <span className="cs-room cs-room-tall" style={{ backgroundImage: `url(${P}/table-${theme}.webp)` }} />
@@ -319,7 +320,8 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           <span aria-hidden="true" className="cs-l cs-flap cs-flap-l" style={{ backgroundImage: `url(${P}/flap-left.webp)` }} />
           <span aria-hidden="true" className="cs-l cs-flap cs-flap-r" style={{ backgroundImage: `url(${P}/flap-right.webp)` }} />
           </div>
-          {(stage === "lettered" || countdown === "letter") && <FinalLetter theme={theme} name={name} message={finalMessage} senderName={senderName} />}
+          {/* Wish: the letter is the final card (team decision 2026-12-04), shown as the opening ends. */}
+          {(stage === "lettered" || (mood === "wish" && stage === "open")) && <FinalLetter theme={theme} name={name} message={finalMessage} senderName={senderName} />}
         </div>
         {/* The greeting card: on the table beside the box, or held up in the middle of the screen. */}
         <div className="cs-tcard" data-testid="box-card" data-view={card}>
