@@ -551,9 +551,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // The hand's three.js code and shader warm-up block the main thread for about 250 ms, which made the board
   // stutter as it slid in. It now loads while the locked key modal waits for "Summon the demon" (idle time),
   // and on the board only after the demon has spelled (as a fallback for a fast click).
-  // It starts at the jolt (the lid jumps and the room dims, nothing to click), so it is done before the
-  // Recipient can reach "Summon the demon".
-  const warmEarly = card.mood === "dread" && (scene === "jolt" || scene === "keyLocked");
+  // It starts once the locked key modal has risen (the Recipient reads "This box needs a key"), not at the
+  // jolt: the shader warm-up is a ~200 ms long task that froze the card mid-way as it went back down onto
+  // the table after "Open the gift".
+  const warmEarly = card.mood === "dread" && scene === "keyLocked";
   useEffect(() => {
     if (!warmEarly) return;
     return whenIdle(() => {
@@ -564,7 +565,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         void img.decode().catch(() => undefined);
       }
       void preloadHand();
-    }, 0);
+    }, 700);
   }, [warmEarly]);
   useEffect(() => {
     if (scene !== "board") return;

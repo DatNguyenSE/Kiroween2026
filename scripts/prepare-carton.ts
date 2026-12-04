@@ -18,6 +18,7 @@
  * Output (WebP, each under 400 KB):
  *   table.webp            the room upscaled 2x (lanczos + grain), for tall screens
  *   table-wide.webp       2000 x 1250, the room with blur-extended dark walls, for wide screens
+ *   table-{christmas,halloween}.webp, table-wide-{christmas,halloween}.webp   the decorated rooms (rooms())
  *   box-closed.webp       closed carton, graded, contact shadow baked in
  *   box-open.webp         open carton (with side flaps), graded, contact shadow
  *   box-open-body.webp    open carton without the side flaps (for the CSS flap fold)
@@ -411,10 +412,58 @@ async function garland(closedTop: number) {
   await make(FRONT_TOP + Math.round((BASE_Y - FRONT_TOP) * 0.3), "garland-open.webp");
 }
 
+/**
+ * The decorated rooms, one per theme (team decision 2026-12-04): the same room and table, dressed for
+ * Christmas or Halloween. Sources room-{christmas,halloween}.png (1678 x 937, AI-assisted, made by the team
+ * from table-wide.png). A centred crop keeps the table exactly where table.webp and table-wide.webp put it, so
+ * the box and the card positions in carton.css stay valid:
+ *   table-{theme}.webp       1030 x 1074 (the tall plate's ratio), for tall screens
+ *   table-wide-{theme}.webp  2000 x 1250 (1.6), for wide screens
+ */
+async function rooms() {
+  const grain = (w: number, h: number, amount: number) => {
+    const g = Buffer.alloc(w * h * 4);
+    let s = 4242;
+    for (let i = 0; i < w * h; i++) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const v = 128 + (s / 4294967296 - 0.5) * amount;
+      g[i * 4] = g[i * 4 + 1] = g[i * 4 + 2] = clamp(v);
+      g[i * 4 + 3] = 255;
+    }
+    return sharp(g, { raw: { width: w, height: h, channels: 4 } }).blur(0.5).png().toBuffer();
+  };
+  for (const theme of ["christmas", "halloween"]) {
+    const file = path.join(SRC, `room-${theme}.png`);
+    if (!fs.existsSync(file)) {
+      console.log(`room-${theme}.png missing, skipped`);
+      continue;
+    }
+    const { width = 1678, height = 937 } = await sharp(file).metadata();
+    for (const [name, ratio, w, h, q] of [
+      [`table-${theme}.webp`, 1030 / 1074, 1030, 1074, 82],
+      [`table-wide-${theme}.webp`, 1.6, 2000, 1250, 80],
+    ] as const) {
+      const cw = Math.min(width, Math.round(height * ratio));
+      const img = await sharp(file)
+        .removeAlpha()
+        .extract({ left: Math.round((width - cw) / 2), top: 0, width: cw, height })
+        .resize(w, h, { kernel: "lanczos3" })
+        .sharpen({ sigma: 0.5 })
+        .composite([{ input: await grain(w, h, 14), blend: "overlay" }])
+        .png()
+        .toBuffer();
+      await save(name, await raw(sharp(img)), q);
+    }
+  }
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   fs.mkdirSync(path.join(process.cwd(), ".local-shots", "review"), { recursive: true });
+  // `npx tsx scripts/prepare-carton.ts rooms` rebuilds only the themed rooms.
+  if (process.argv[2] === "rooms") return rooms();
   await table();
+  await rooms();
   await boxes();
 }
 

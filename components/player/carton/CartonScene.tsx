@@ -234,7 +234,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   useEffect(() => {
     let live = true;
     let raf = 0;
-    const urls = [`${P}/table.webp`, `${P}/table-wide.webp`, `${P}/box-closed.webp`, `${CARD}/${theme}-front.webp`];
+    const urls = [`${P}/table-${theme}.webp`, `${P}/table-wide-${theme}.webp`, `${P}/box-closed.webp`, `${CARD}/${theme}-front.webp`];
     const images = Promise.all(
       urls.map((src) => {
         const img = new Image();
@@ -366,8 +366,9 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           before carton.css arrives. */}
       <div className="cs-plate" style={{ opacity: ready ? 1 : 0, transition: reduced ? undefined : "opacity 0.35s ease" }}>
         <div className="cs-lit cs-rooms" aria-hidden="true">
-          <span className="cs-room cs-room-tall" style={{ backgroundImage: `url(${P}/table.webp)` }} />
-        <span className="cs-room cs-room-wide" style={{ backgroundImage: `url(${P}/table-wide.webp)` }} />
+          {/* One decorated room per theme, the same table in the same place (scripts/prepare-carton.ts rooms). */}
+          <span className="cs-room cs-room-tall" style={{ backgroundImage: `url(${P}/table-${theme}.webp)` }} />
+          <span className="cs-room cs-room-wide" style={{ backgroundImage: `url(${P}/table-wide-${theme}.webp)` }} />
         </div>
         {/* key={stage} in reduced motion restarts the fade-in, so position changes read as a crossfade. */}
         <div className="cs-box" key={reduced ? stage : "box"}>
