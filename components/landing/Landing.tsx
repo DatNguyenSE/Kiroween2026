@@ -416,7 +416,7 @@ export function Landing({ demo }: { demo: boolean }) {
         </div>
       </div>
       <p className="lp-hint" aria-hidden={phase !== "idle"}>
-        Pull me down, bro.
+        <span className="lp-hint-text">Pull me down, bro.</span>
         {/* A hand-drawn arrow curling toward the spider. */}
         <svg className="lp-hint-arrow" viewBox="0 0 44 30" aria-hidden="true">
           <path d="M2 8c9-6 22-6 30 3 3 4 5 8 6 13" />

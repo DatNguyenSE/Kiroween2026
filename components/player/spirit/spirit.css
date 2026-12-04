@@ -944,3 +944,47 @@
   background: radial-gradient(ellipse 80% 76% at 50% 42%, rgba(0, 0, 0, 0) 46%, rgba(10, 4, 2, 0.6) 100%);
   opacity: calc(0.35 + var(--dread) * 0.3);
 }
+
+/* ---------- the light board (phones, SpiritBoard `lite`, max-width 820px) ----------
+   Same layout and play; the costly paint goes: no filter on the moving planchette (a soft static shadow
+   instead), clear glass in the eye instead of a magnified second board, and no blur on letters. */
+.spirit-lite .spirit-planchette,
+.spirit-lite.spirit-lifted .spirit-planchette {
+  filter: none;
+  transition: none;
+}
+.spirit-lite .spirit-planchette::before {
+  content: "";
+  position: absolute;
+  inset: 10% 2% -4%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.35) 60%, rgba(0, 0, 0, 0));
+  transform: translateY(8px);
+  pointer-events: none;
+}
+.spirit-lite .spirit-lens {
+  background: transparent;
+}
+.spirit-lite .spirit-got {
+  animation-name: spirit-ink-lite;
+}
+.spirit-lite[data-phase="demon"] .spirit-spelled,
+.spirit-lite .spirit-demon-ch {
+  filter: none;
+}
+.spirit-lite.spirit-after-demon .spirit-spelled,
+.spirit-lite .spirit-spelled,
+.spirit-lite .spirit-demon-ch {
+  transition: opacity 0.5s ease-out;
+}
+@keyframes spirit-ink-lite {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(1.25);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

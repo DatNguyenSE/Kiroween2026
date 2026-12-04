@@ -126,6 +126,8 @@ const DEMON_TAIL_MS = 800;
 /** Spell: a released planchette glides back to its start spot in this time. */
 const HOME_MS = 520;
 /** Spell: the board lies on the room's table, its far edge tilted away (degrees), seen from this far (board widths). */
+/** Screens that get the light board (the phone layout of the landing uses the same breakpoint). */
+const LITE_QUERY = "(max-width: 820px)";
 const TABLE_TILT_DEG = 22;
 const TABLE_PERSPECTIVE = 2.4;
 /** Spell: how hard the ghost pulls a held planchette toward a wrong letter (share of the distance). */
@@ -233,6 +235,15 @@ export function SpiritBoard({
   const [wrongAt, setWrongAt] = useState<string | null>(null);
   /** The wrong letter the board is pulling toward: it smolders while the pull lasts. */
   const [pullAt, setPullAt] = useState<string | null>(null);
+  /** Phones: a lighter board (no per-glyph SVG filters, no second board in the glass eye, no blur on text).
+   * The board only mounts after a tap, never during server rendering, so reading the media query here is safe. */
+  const [lite, setLite] = useState(() => typeof window !== "undefined" && window.matchMedia(LITE_QUERY).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(LITE_QUERY);
+    const on = () => setLite(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
 
   /** Room under the board for the demon's line, the blood-ink hints and the Clear control. */
   const extraH = afterDemon ? 128 : spell && isLid ? 52 : 0;
@@ -540,6 +551,8 @@ export function SpiritBoard({
     let raf = 0;
     let last = performance.now();
     const s = sim.current;
+    /** The last values written to the DOM. */
+    const drawn = { pl: "", lens: "", "--dwell": "", lensEl: null as HTMLDivElement | null };
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick);
       const lay = layoutRef.current;
@@ -675,15 +688,32 @@ export function SpiritBoard({
       const py = (s.pos.y + jy) * sc;
       const pwNow = lay.planchetteW * sc;
       const tilt = red ? 0 : Math.max(-9, Math.min(9, s.vel.x * 0.9));
+      // Styles are written only when they change: a planchette at rest costs no style work.
       const pl = planchetteRef.current;
-      if (pl) pl.style.transform = `translate3d(${(px - pwNow * 0.5).toFixed(1)}px, ${(py - pwNow * 0.62).toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+      const plT = `translate3d(${(px - pwNow * 0.5).toFixed(1)}px, ${(py - pwNow * 0.62).toFixed(1)}px, 0) rotate(${tilt.toFixed(2)}deg)`;
+      if (pl && plT !== drawn.pl) {
+        pl.style.transform = plT;
+        drawn.pl = plT;
+      }
       const lens = lensRef.current;
       if (lens) {
         const lr = pwNow * 0.2;
-        lens.style.transform = `translate3d(${(lr - px * LENS_ZOOM).toFixed(1)}px, ${(lr - py * LENS_ZOOM).toFixed(1)}px, 0) scale(${LENS_ZOOM})`;
+        const lensT = `translate3d(${(lr - px * LENS_ZOOM).toFixed(1)}px, ${(lr - py * LENS_ZOOM).toFixed(1)}px, 0) scale(${LENS_ZOOM})`;
+        // A remounted glass eye (the light board switching on or off) starts without a transform.
+        if (lensT !== drawn.lens || lens !== drawn.lensEl) {
+          drawn.lensEl = lens;
+          lens.style.transform = lensT;
+          drawn.lens = lensT;
+        }
       }
       const root = rootRef.current;
-      if (root) {
+      const setVar = (name: "--dwell", v: string) => {
+        if (!root || drawn[name] === v) return;
+        root.style.setProperty(name, v);
+        drawn[name] = v;
+      };
+      // The candles only stand beside the table board; the spell board has none to lean.
+      if (root && !props.current.spell) {
         const lean = (cx: number) => Math.max(-1, Math.min(1, (s.pos.x - cx) / 420));
         const amount = 10 + 16 * (s.progress / Math.max(1, props.current.target.length)) + 18 * tremble + 6 * s.misses;
         root.style.setProperty("--lean-l", `${(lean(lay.candles.left.x) * amount + s.vel.x * 0.8).toFixed(2)}deg`);
@@ -736,8 +766,8 @@ export function SpiritBoard({
           else if (slow) s.dwell.ms += dt;
           if (s.dwell.ms >= dwellMs) select(g.ch, "dwell");
         } else s.dwell = { ch: "", ms: 0 };
-        if (root) root.style.setProperty("--dwell", (s.dwell.ch ? Math.min(1, s.dwell.ms / dwellMs) : 0).toFixed(3));
-      } else if (root) root.style.setProperty("--dwell", "0");
+        setVar("--dwell", (s.dwell.ch ? Math.min(1, s.dwell.ms / dwellMs) : 0).toFixed(3));
+      } else setVar("--dwell", "0");
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -849,21 +879,31 @@ export function SpiritBoard({
   }, [sfxLoop, state]);
 
   // Pointer: the planchette follows the hand under capture.
+  /** The tilted board's untilted center and size, measured once per press (layout reads on every move forced a
+   * synchronous layout between the frame loop's style writes). */
+  const geo = useRef<{ cx: number; cy: number; w: number; h: number } | null>(null);
+  const measureBoard = () => {
+    const el = boardRef.current;
+    const parent = el?.offsetParent;
+    if (!el || !parent) return null;
+    const pr = parent.getBoundingClientRect();
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    return { cx: pr.left + parent.clientLeft + el.offsetLeft + w / 2, cy: pr.top + parent.clientTop + el.offsetTop + h / 2, w, h };
+  };
   const toBoard = (e: ReactPointerEvent) => {
     const el = boardRef.current;
     if (!el) return { x: 0, y: 0 };
     const sc = scaleRef.current;
-    const parent = el.offsetParent;
-    if (props.current.spell && parent) {
+    const g = props.current.spell ? (geo.current ?? measureBoard()) : null;
+    if (g) {
       // The board lies tilted on the table: undo the perspective. Offsets ignore transforms, so the
       // untilted center comes from the (untransformed) parent and the board's offset in it.
-      const pr = parent.getBoundingClientRect();
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
+      const { w, h } = g;
       const p = w * TABLE_PERSPECTIVE;
       const a = (TABLE_TILT_DEG * Math.PI) / 180;
-      const X = e.clientX - (pr.left + parent.clientLeft + el.offsetLeft + w / 2);
-      const Y = e.clientY - (pr.top + parent.clientTop + el.offsetTop + h / 2);
+      const X = e.clientX - g.cx;
+      const Y = e.clientY - g.cy;
       const y = (Y * p) / (Math.cos(a) * p + Y * Math.sin(a));
       const k = p / (p - y * Math.sin(a));
       return { x: (X / k + w / 2) / sc, y: (y + h / 2) / sc };
@@ -902,6 +942,7 @@ export function SpiritBoard({
     } catch {
       // The drag still works while the pointer stays on the planchette.
     }
+    geo.current = props.current.spell ? measureBoard() : null;
     const p = toBoard(e);
     s.pointer = e.pointerId;
     s.down = { x: e.clientX, y: e.clientY, moved: false };
@@ -936,6 +977,8 @@ export function SpiritBoard({
     if (e.pointerId !== s.pointer) return;
     s.pointer = -1;
     setLifted(false);
+    // The next press measures again (the tap test below measures fresh).
+    geo.current = null;
     if (s.mode !== "drag") return;
     s.mode = "rest";
     // Momentum carries it a little, then friction stops it.
@@ -1085,7 +1128,7 @@ export function SpiritBoard({
   return (
     <div
       ref={rootRef}
-      className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted", afterDemon && "spirit-after-demon", spell && "spirit-spell"].filter(Boolean).join(" ")}
+      className={["spirit", `spirit-${layout.name}`, isLid && "spirit-variant-lid", reduced && "spirit-reduced", lifted && "spirit-lifted", afterDemon && "spirit-after-demon", spell && "spirit-spell", lite && "spirit-lite"].filter(Boolean).join(" ")}
       data-testid="spirit-board"
       data-phase={demonFirst ? phase : spell ? "entry" : undefined}
       data-entered={unjudged ? entered : undefined}
@@ -1109,7 +1152,7 @@ export function SpiritBoard({
           }}
         >
           <div className={woodClass} aria-hidden="true">
-            <BoardFace layout={layout} className="spirit-face" variant={variant} />
+            <BoardFace layout={layout} className="spirit-face" variant={variant} lite={lite} />
             <span className="spirit-pool" />
           </div>
           {mark}
@@ -1189,7 +1232,8 @@ export function SpiritBoard({
                 strokeWidth="1.2"
               />
               <path d="M50,12 C60,24 88,48 88,77" fill="none" stroke="rgba(255, 225, 190, 0.18)" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="50" cy="62" r="23.5" fill="#1b0f08" />
+              {/* Light board: clear glass over the real board instead of a magnified second copy. */}
+              <circle cx="50" cy="62" r="23.5" fill={lite ? "rgba(255, 236, 200, 0.06)" : "#1b0f08"} />
               <circle cx="50" cy="62" r="22.4" fill="none" stroke="#a07a45" strokeWidth="2.2" />
               <circle cx="50" cy="62" r="20.8" fill="none" stroke="#3a2512" strokeWidth="1" />
               <g fill="#2a170b" fillOpacity="0.85">
@@ -1198,13 +1242,15 @@ export function SpiritBoard({
               </g>
             </svg>
             <div className="spirit-lens" style={{ width: lensR * 2, height: lensR * 2, left: pw * 0.5 - lensR, top: pw * 0.62 - lensR }}>
-              <div ref={lensRef} className="spirit-lens-view" style={{ width: boardW, height: boardH }}>
-                <div className={woodClass}>
-                  <BoardFace layout={layout} className="spirit-face" variant={variant} />
+              {!lite && (
+                <div ref={lensRef} className="spirit-lens-view" style={{ width: boardW, height: boardH }}>
+                  <div className={woodClass}>
+                    <BoardFace layout={layout} className="spirit-face" variant={variant} />
+                  </div>
+                  {mark}
+                  {rejectMark}
                 </div>
-                {mark}
-                {rejectMark}
-              </div>
+              )}
               <span className="spirit-lens-dwell" />
               {reject && <span key={reject.n} className="spirit-lens-reject" />}
               <span className="spirit-lens-glint" />

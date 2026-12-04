@@ -251,14 +251,23 @@ export function Scene({ mood, active, demo, primaryRef, heroExtra, chipsExtra }:
             </>
           )}
         </nav>
+        {/* Phones and tablets hide the nav, so the judge shortcut sits alone on the right (landing.css). */}
+        {dread && demo && (
+          <Link href="/demo" className="lp-judges-m" data-testid={active ? "nav-demo-mobile" : undefined}>
+            for judges <span aria-hidden="true">👻</span>
+          </Link>
+        )}
         {/* No create button in the header (team decision 2026-12-04): the hero has the one call to action. */}
       </header>
 
       <section className="lp-band" aria-labelledby={id("lp-title")}>
         {/* The garden by day, or the same place as a graveyard by night. */}
         <div className="lp-stage" data-key="stage" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="lp-stage-img" src={`/mood/scene/garden-${mood}.webp`} alt="" />
+          {/* Phones get a crop of the fence, gate and tree only (scripts/crop-garden-mobile.ts). */}
+          <picture>
+            <source media="(max-width: 820px)" srcSet={`/mood/scene/garden-${mood}-mobile.webp`} />
+            <img className="lp-stage-img" src={`/mood/scene/garden-${mood}.webp`} alt="" />
+          </picture>
           <span className="lp-fog" />
         </div>
         {heroExtra}

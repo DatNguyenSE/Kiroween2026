@@ -4,7 +4,7 @@
  * The engraved face of the spirit board, drawn in SVG over the wood photograph: the burned edge, a carved
  * double border, scratches, the sun over YES, the blood moon over NO, two arcs of letters, the numbers and
  * GOODBYE. Pure picture, hidden from assistive technology; the letter buttons sit on top of it.
- * Rendered twice: once as the board, once inside the planchette's glass eye (magnified).
+ * Rendered twice: once as the board, once inside the planchette's glass eye (magnified). Phones render it once.
  */
 import { useId, type CSSProperties } from "react";
 import type { BoardLayout } from "./layout";
@@ -47,16 +47,21 @@ export function BoardFace({
   className,
   style,
   variant = "table",
+  lite = false,
 }: {
   layout: BoardLayout;
   className?: string;
   style?: CSSProperties;
   /** "lid": carved deeper and burned into the dark wood of a gift box lid (no candle light of its own). */
   variant?: "table" | "lid";
+  /** Phones: no per-glyph roughening or inset shadow (dozens of SVG filters), so the board stays smooth. */
+  lite?: boolean;
 }) {
   const uid = useId().replace(/:/g, "");
   const { h } = layout;
   const id = (n: string) => `${n}-${uid}`;
+  const roughF = lite ? undefined : `url(#${id("rough")})`;
+  const insetF = lite ? undefined : `url(#${id("inset")})`;
   const lid = variant === "lid";
   const ink = lid ? "#0d0502" : "#170a05";
   const lift = lid ? "rgba(255, 206, 150, 0.16)" : "rgba(255, 214, 168, 0.2)";
@@ -83,7 +88,7 @@ export function BoardFace({
   // A burned-gold inlay sunk into the wood: a dark cut around it, a pale lip under it, and a dark inner
   // shadow along its top edge. At least 3:1 against the wood for the large glyphs.
   const carved = (x: number, y: number, size: number, text: string, rot = 0, spacing = 0, key?: string, dim = false) => (
-    <g key={key} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)})`} filter={`url(#${id("rough")})`}>
+    <g key={key} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(2)})`} filter={roughF}>
       <text y={size * 0.36 + 1.8} textAnchor="middle" fontSize={size} fontFamily={font} letterSpacing={spacing} fill={lift}>
         {text}
       </text>
@@ -99,7 +104,7 @@ export function BoardFace({
         strokeWidth={Math.max(1.6, size * 0.045)}
         strokeOpacity="0.9"
         paintOrder="stroke"
-        filter={`url(#${id("inset")})`}
+        filter={insetF}
       >
         {text}
       </text>
@@ -217,7 +222,7 @@ export function BoardFace({
       )}
 
       {/* Carved double border. */}
-      <g fill="none" filter={`url(#${id("rough")})`}>
+      <g fill="none" filter={roughF}>
         <rect x="44" y="40" width="912" height={h - 80} rx="22" stroke={ink} strokeOpacity="0.75" strokeWidth="3.2" />
         <rect x="56" y="52" width="888" height={h - 104} rx="16" stroke={ink} strokeOpacity="0.5" strokeWidth="1.4" />
       </g>
@@ -239,7 +244,7 @@ export function BoardFace({
 
       {/* The sun over YES. */}
       {/* On the dark lid the sun is gold inlay like the letters; on the table board it is burned in ink. */}
-      <g fill={lid ? `url(#${id("inlay")})` : ink} fillOpacity={lid ? 0.8 : 0.82} filter={`url(#${id("rough")})`}>
+      <g fill={lid ? `url(#${id("inlay")})` : ink} fillOpacity={lid ? 0.8 : 0.82} filter={roughF}>
         <path d={sunRays(sun.x, sun.y, sun.r)} stroke={lid ? ink : undefined} strokeWidth={lid ? 2 : undefined} />
         <circle cx={sun.x} cy={sun.y} r={sun.r * 0.5} fill={lid ? "#1a0a04" : "none"} stroke={ink} strokeWidth="3" />
         {/* An open eye inside the sun: the board is watching. */}
@@ -253,7 +258,7 @@ export function BoardFace({
       </g>
 
       {/* The blood moon over NO: the one red on the board. */}
-      <g filter={`url(#${id("rough")})`}>
+      <g filter={roughF}>
         <circle cx={moon.x} cy={moon.y} r={moon.r} fill="#4a0808" fillOpacity="0.78" mask={`url(#${id("crescent")})`} />
         <circle cx={moon.x} cy={moon.y} r={moon.r} fill="none" stroke={ink} strokeWidth="3" mask={`url(#${id("crescent")})`} />
         <circle cx={moon.x - moon.r * 0.55} cy={moon.y - moon.r * 0.05} r={moon.r * 0.07} fill={ink} />
@@ -265,7 +270,7 @@ export function BoardFace({
       {layout.digits.map((g) => carved(g.x, g.y, layout.digitSize, g.ch, 0, 0, `d${g.ch}`, true))}
 
       {/* GOODBYE between two carved rules. */}
-      <g stroke={ink} strokeOpacity="0.7" strokeWidth="2" filter={`url(#${id("rough")})`}>
+      <g stroke={ink} strokeOpacity="0.7" strokeWidth="2" filter={roughF}>
         <line x1={layout.goodbye.x - layout.wordSize * 6.2} y1={layout.goodbye.y} x2={layout.goodbye.x - layout.wordSize * 3.6} y2={layout.goodbye.y} />
         <line x1={layout.goodbye.x + layout.wordSize * 3.6} y1={layout.goodbye.y} x2={layout.goodbye.x + layout.wordSize * 6.2} y2={layout.goodbye.y} />
       </g>
