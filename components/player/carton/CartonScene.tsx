@@ -25,7 +25,7 @@ import "./carton.css";
  * table. `closed` renders the same markup in both moods. Reduced motion: no travel or turn, opacity only.
  */
 export type CartonTheme = "christmas" | "halloween";
-export type CartonStage = "closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "backHead" | "lettered" | "letterDrop" | "burst";
+export type CartonStage = "closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "backHead" | "backCalm" | "lettered" | "letterDrop" | "burst";
 
 export interface CartonSceneProps {
   theme: CartonTheme;
@@ -46,7 +46,7 @@ export interface CartonSceneProps {
   cardSfx: (name: string) => void;
   /** The "Open the box" button. */
   onOpenRequest: () => void;
-  /** Called once per timed stage: jolt, opening, front, head, backHead, lettered, letterDrop. */
+  /** Called once per timed stage: jolt, opening, front, head, backHead, backCalm, lettered, letterDrop. */
   onStageDone: (stage: CartonStage) => void;
   /** Rendered at the front of the table during `back` (the spirit board), and dimmed and inert during `backHead`. */
   board?: ReactNode;
@@ -55,18 +55,22 @@ export interface CartonSceneProps {
 /** Stage lengths in ms (onStageDone fires after these). */
 export const CARTON_MS = {
   jolt: 600,
-  opening: BOX.wishSurpriseMs,
+  /** Wish: the box opens, 3, 2, 1, then the letter (BOX.wishOpenMs, wishCountStepMs, wishLetterMs). */
+  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs + BOX.wishLetterMs,
   front: 900,
   /** Flaps 0 to 450, head rise 200 to 1000, fingers 900 to 1150, stare 1000 to 2900 with a tilt at 1800. */
   head: 2900,
-  /** The same head rise and stare, from the far box behind the board. */
-  backHead: 2900,
+  /** A wrong word: after the shake the far box cuts to the head, which stares this long. */
+  backHead: 1500,
+  /** Then a false calm: the box shuts, the board and the room light come back, and after this the hand. */
+  backCalm: 1000,
   /** The right key: the box opens, the letter jumps out (letterPop) and covers the box for SPIRIT.tooEasyHoldMs,
    *  then vanishes at once. The head has risen behind it. */
   letterPop: 500,
   lettered: 500 + SPIRIT.tooEasyHoldMs,
-  /** The head after the letter: already up, it stares for 2 s, then the hand. */
-  headAfterLetter: 2000,
+  /** The head after the letter: already up, it stares 0.5 s, then the 0.5 s dark (Player HAND_DARK_MS) and
+   *  the hand, so the hand comes 1 s after the head (team decision 2026-12-04). */
+  headAfterLetter: 500,
   /** A wrong word on the board: the screen shakes this long before the far box opens. */
   missShake: 500,
   letterDrop: 1000,
@@ -78,7 +82,7 @@ const HAS_GARLAND = false;
 const P = "/photo/carton";
 const OPEN_STAGES: CartonStage[] = ["opening", "open", "head", "backHead", "lettered", "burst"];
 /** Stages that put the box at the far end of the table. `burst` keeps the place the head rose from. */
-const FAR_STAGES: CartonStage[] = ["back", "backHead"];
+const FAR_STAGES: CartonStage[] = ["back", "backHead", "backCalm"];
 
 /**
  * Where the greeting card is: lying on the table beside the box (`table`), held up in the middle of the
@@ -89,26 +93,6 @@ type CardPos = "table" | "front" | "back" | "raised" | "gone";
 
 /** The team's card faces (scripts/prepare-cards.ts), the same for both moods. */
 const CARD = "/photo/card";
-
-const SNOW = (() => {
-  let s = 1224;
-  const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296), s / 4294967296);
-  return Array.from({ length: 34 }, () => ({ x: r() * 100, s: 2 + r() * 4, t: 3.4 + r() * 3, d: -r() * 3, w: 6 + r() * 16, o: 0.45 + r() * 0.5 }));
-})();
-
-const CANDY = (() => {
-  let s = 1031;
-  const r = () => ((s = (s * 1664525 + 1013904223) % 4294967296), s / 4294967296);
-  const colors = ["#c8642a", "#6c3f9a", "#d9ad2e", "#4f8a45", "#b93a36", "#e9e2d2"];
-  return Array.from({ length: 12 }, (_, i) => ({
-    c: colors[i % colors.length],
-    tx: (r() * 2 - 1) * 46,
-    rise: -(14 + r() * 16),
-    fall: 18 + r() * 8,
-    rot: (r() * 2 - 1) * 540,
-    d: r() * 0.3,
-  }));
-})();
 
 /**
  * The letter that jumps out of the box after the right key: a heavy cream card with a dark border (deep green
@@ -130,74 +114,6 @@ function FinalLetter({ theme, name, message, senderName }: { theme: CartonTheme;
   );
 }
 
-function Surprise({ theme }: { theme: CartonTheme }) {
-  if (theme === "christmas") {
-    return (
-      <div className="cs-surprise" aria-hidden="true">
-        <div className="cs-snow">
-          {SNOW.map((f, i) => (
-            <span key={i} style={{ "--x": `${f.x}%`, "--s": `${f.s}px`, "--t": `${f.t}s`, "--d": `${f.d}s`, "--w": `${f.w}px`, "--o": f.o } as CSSProperties} />
-          ))}
-        </div>
-        <svg className="cs-star" viewBox="-30 -30 60 60">
-          <defs>
-            <radialGradient id="cs-star-glow">
-              <stop offset="0" stopColor="#fff6d6" stopOpacity="0.9" />
-              <stop offset="0.4" stopColor="#ffd77a" stopOpacity="0.4" />
-              <stop offset="1" stopColor="#ffd77a" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id="cs-star-fill" x1="0" y1="0" x2="0.4" y2="1">
-              <stop offset="0" stopColor="#fffbea" />
-              <stop offset="0.5" stopColor="#f0c95a" />
-              <stop offset="1" stopColor="#b98a3c" />
-            </linearGradient>
-          </defs>
-          <circle r="28" fill="url(#cs-star-glow)" />
-          <path
-            d="M0 -13L3.4 -4.6L12.4 -4L5.5 1.8L7.6 10.5L0 5.8L-7.6 10.5L-5.5 1.8L-12.4 -4L-3.4 -4.6Z"
-            fill="url(#cs-star-fill)"
-            stroke="#fff6d6"
-            strokeWidth="0.6"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-    );
-  }
-  return (
-    <div className="cs-surprise" aria-hidden="true">
-      {CANDY.map((c, i) => (
-        <span
-          key={i}
-          className="cs-candy"
-          style={{ "--c": c.c, "--tx": `${c.tx}cqw`, "--rise": `${c.rise}cqw`, "--fall": `${c.fall}cqw`, "--rot": `${c.rot}deg`, "--d": `${c.d}s` } as CSSProperties}
-        >
-          <i />
-        </span>
-      ))}
-      <svg className="cs-ghost" viewBox="0 0 60 70">
-        <defs>
-          <linearGradient id="cs-ghost-body" x1="0" y1="0" x2="0.3" y2="1">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset="1" stopColor="#d9dde8" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M30 4C16 4 8 15 8 29V60C8 63 11 64 13 62L18 57L23 62C25 64 27 64 29 62L32 58L36 62C38 64 40 64 42 62L46 57L49 61C51 63 52 62 52 59V29C52 15 44 4 30 4Z"
-          fill="url(#cs-ghost-body)"
-        />
-        <ellipse cx="22.5" cy="28" rx="3.2" ry="4.4" fill="#2a2433" />
-        <ellipse cx="37.5" cy="28" rx="3.2" ry="4.4" fill="#2a2433" />
-        <circle cx="23.6" cy="26.4" r="1.1" fill="#fff" />
-        <circle cx="38.6" cy="26.4" r="1.1" fill="#fff" />
-        <ellipse cx="17" cy="36" rx="3.4" ry="2" fill="#f4a9b8" opacity="0.6" />
-        <ellipse cx="43" cy="36" rx="3.4" ry="2" fill="#f4a9b8" opacity="0.6" />
-        <path d="M26 37Q30 41 34 37" stroke="#2a2433" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      </svg>
-    </div>
-  );
-}
-
 export function CartonScene({ theme, mood, stage, light, recipientName, senderName, cardText, finalMessage, reduced, sfx, cardSfx, onOpenRequest, onStageDone, board }: CartonSceneProps) {
   const cb = useRef({ sfx, onStageDone });
   useEffect(() => {
@@ -205,6 +121,8 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   });
   // The head after the letter is already up when the letter vanishes (no rise), see CARTON_MS.headAfterLetter.
   const [headNow, setHeadNow] = useState(false);
+  // Wish opening: the countdown over the open box (3, 2, 1), then the letter.
+  const [count, setCount] = useState<3 | 2 | 1 | "hold" | "letter" | null>(null);
 
   // The card on the table. It drops into the box at letterDrop and is back on the table at the next closed box.
   const [dropped, setDropped] = useState(false);
@@ -216,6 +134,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   const [prevStage, setPrevStage] = useState(stage);
   if (prevStage !== stage) {
     setHeadNow(stage === "head" && prevStage === "lettered");
+    setCount(null);
     setPrevStage(stage);
     if (stage === "letterDrop") setDropped(true);
     if (stage === "closed") setDropped(false);
@@ -294,8 +213,8 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
     }
   };
   const openGift = () => {
-    // The card goes back down onto the table as the box opens.
-    cardSfx("cardlift");
+    // The card goes back down onto the table as the box opens. Wish has one sound only: the gift opening.
+    if (mood !== "wish") cardSfx("cardlift");
     onOpenRequest();
   };
 
@@ -314,9 +233,21 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       case "jolt":
         ids = [play("thud", 40), done(CARTON_MS.jolt)];
         break;
-      case "opening":
-        ids = [play("creak", 60), play("lidlift", 260), ...(mood === "wish" ? [play("chime", 800)] : []), done(CARTON_MS.opening)];
+      case "opening": {
+        // One cheerful sound, then 3, 2, 1 as if a scare were coming, then the letter (team decision 2026-12-04).
+        const step = BOX.wishCountStepMs;
+        const at = (ms: number, v: 3 | 2 | 1 | "hold" | "letter") => window.setTimeout(() => setCount(v), ms);
+        ids = [
+          play("giftopen", 0),
+          at(BOX.wishOpenMs, 3),
+          at(BOX.wishOpenMs + step, 2),
+          at(BOX.wishOpenMs + 2 * step, 1),
+          at(BOX.wishOpenMs + 3 * step, "hold"),
+          at(BOX.wishOpenMs + 3 * step + BOX.wishBeforeLetterMs, "letter"),
+          done(CARTON_MS.opening),
+        ];
         break;
+      }
       case "front":
         ids = [done(CARTON_MS.front)];
         break;
@@ -330,6 +261,9 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
         break;
       case "lettered":
         ids = [play("lidlift", 60), play("paperpeel", CARTON_MS.letterPop - 120), done(CARTON_MS.lettered)];
+        break;
+      case "backCalm":
+        ids = [done(CARTON_MS.backCalm)];
         break;
       case "letterDrop":
         ids = [play("thud", 780), done(CARTON_MS.letterDrop)];
@@ -347,7 +281,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   const from = senderName ? `From ${senderName}` : "From someone who knows you";
   // 1 shows the photos as taken; up to 1.2 brightens them (the Wish opening).
   const l = Math.max(0, Math.min(1.2, Number.isFinite(light) ? light : 1));
-  const showSurprise = mood === "wish" && (stage === "opening" || stage === "open");
+  const countdown = mood === "wish" && stage === "opening" ? count : null;
 
   return (
     <div
@@ -358,13 +292,14 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       data-open={open || undefined}
       data-far={far || undefined}
       data-card={card}
+      data-count={countdown ?? undefined}
       data-ready={ready || undefined}
       ref={rootRef}
       style={{ "--light": l, background: "#070504" } as CSSProperties}
     >
       {/* The root stays dark over the page; the photos fade in together once ready. Inline, so it holds even
           before carton.css arrives. */}
-      <div className="cs-plate" style={{ opacity: ready ? 1 : 0, transition: reduced ? undefined : "opacity 0.35s ease" }}>
+      <div className="cs-plate" style={{ opacity: ready ? 1 : 0, transition: reduced ? undefined : `opacity 0.35s ease, filter ${countdown === "letter" ? 0.25 : 0.5}s ease` }}>
         <div className="cs-lit cs-rooms" aria-hidden="true">
           {/* One decorated room per theme, the same table in the same place (scripts/prepare-carton.ts rooms). */}
           <span className="cs-room cs-room-tall" style={{ backgroundImage: `url(${P}/table-${theme}.webp)` }} />
@@ -384,8 +319,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           <span aria-hidden="true" className="cs-l cs-flap cs-flap-l" style={{ backgroundImage: `url(${P}/flap-left.webp)` }} />
           <span aria-hidden="true" className="cs-l cs-flap cs-flap-r" style={{ backgroundImage: `url(${P}/flap-right.webp)` }} />
           </div>
-          {showSurprise && <Surprise theme={theme} />}
-          {stage === "lettered" && <FinalLetter theme={theme} name={name} message={finalMessage} senderName={senderName} />}
+          {(stage === "lettered" || countdown === "letter") && <FinalLetter theme={theme} name={name} message={finalMessage} senderName={senderName} />}
         </div>
         {/* The greeting card: on the table beside the box, or held up in the middle of the screen. */}
         <div className="cs-tcard" data-testid="box-card" data-view={card}>
@@ -420,17 +354,25 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
             Open the gift
           </button>
         )}
-      </div>      <span className="cs-cold" aria-hidden="true" />
+      </div>
+      {typeof countdown === "number" && (
+        // Over the dimmed room, so the number keeps its glow. key restarts the pop for each number.
+        <span key={countdown} className="cs-count" aria-hidden="true" data-testid="box-count">
+          {countdown}
+        </span>
+      )}
+      <span className="cs-cold" aria-hidden="true" />
 
-      {(stage === "back" || stage === "backHead") && board != null && (
+      {(stage === "back" || stage === "backHead" || stage === "backCalm") && board != null && (
         // The demon's two hints, written on the wall above the far box in the board's letter colour.
         <div className={`cs-hints${stage === "backHead" ? " is-locked" : ""}`} data-testid="spirit-hints">
           <p>Hint: Do not trust the devil.</p>
           <p>The opposite of a lie is the truth.</p>
         </div>
       )}
-      {(stage === "back" || stage === "backHead") && board != null && (
-        <div className={`cs-board${stage === "backHead" ? " is-locked" : ""}`} inert={stage === "backHead"}>
+      {(stage === "back" || stage === "backHead" || stage === "backCalm") && board != null && (
+        // backCalm: the board looks normal again but takes no input; the hand is a second away.
+        <div className={`cs-board${stage === "backHead" ? " is-locked" : ""}`} inert={stage === "backHead" || stage === "backCalm"}>
           {board}
         </div>
       )}

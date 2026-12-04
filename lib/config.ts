@@ -143,6 +143,14 @@ export const BOX = {
   lockedMs: 1200,
   /** Wish: the occasion surprise shows this long before the final card (50.4). */
   wishSurpriseMs: 2500,
+  /** Carton Wish (team decision 2026-12-04): the box opens, then 3, 2, 1 over the open box, the room a
+   *  little darker at each number, then the letter with the light back, held before the final card. */
+  /** From "Open the gift" to the 3 (team decision 2026-12-04: 2 s). */
+  wishOpenMs: 2000,
+  wishCountStepMs: 900,
+  /** After the 1, the dark holds this long before the letter. */
+  wishBeforeLetterMs: 2000,
+  wishLetterMs: 4500,
 } as const;
 
 /** The haunted Dread Creator (Requirement 43). Safe for client bundles. */

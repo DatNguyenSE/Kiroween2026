@@ -513,7 +513,7 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
   const wish = playerStateFor(false, "card", "unwrap", { carton: true });
   const dread = playerStateFor(true, "card", "unwrap", { spirit: true, carton: true });
   const go = (events: PlayerEvent[], from: PlayerState) => events.reduce(playerReducer, from);
-  const done = (stage: "jolt" | "opening" | "front" | "head" | "backHead" | "lettered" | "letterDrop"): PlayerEvent => ({ type: "STAGE_DONE", stage });
+  const done = (stage: "jolt" | "opening" | "front" | "head" | "backHead" | "backCalm" | "lettered" | "letterDrop"): PlayerEvent => ({ type: "STAGE_DONE", stage });
   const entered: PlayerEvent = { type: "BOARD_ENTERED", right: true };
   const enteredWrong: PlayerEvent = { type: "BOARD_ENTERED", right: false };
   const key = (right: boolean): PlayerEvent => ({ type: "KEY_SUBMITTED", right });
@@ -549,12 +549,16 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
     expect(keyOpen).toMatchObject({ scene: "keyOpen", scareKind: null });
   });
 
-  it("a wrong word on the board: backHead (the far box) -> hand -> aftermath -> Try again -> a fresh board", () => {
+  it("a wrong word on the board: backHead (the far box) -> boardCalm -> hand -> aftermath -> Try again -> a fresh board", () => {
     let s = go([enteredWrong], onBoard);
     expect(s).toMatchObject({ scene: "backHead", scareKind: "wrong" });
     // Only the backHead stage ends it; the key modal never opens on this path.
     expect(go([done("head"), done("front"), key(true), key(false), { type: "HAND_IMPACT" }, { type: "SKIP" }], s)).toEqual(s);
     s = go([done("backHead")], s);
+    // A false calm: the board and the light come back, then the hand.
+    expect(s).toMatchObject({ scene: "boardCalm", scareKind: "wrong" });
+    expect(go([done("backHead"), done("head"), entered, { type: "SKIP" }], s)).toEqual(s);
+    s = go([done("backCalm")], s);
     expect(s).toMatchObject({ scene: "hand", scareKind: "wrong" });
     s = go([{ type: "HAND_IMPACT" }], s);
     expect(s).toMatchObject({ scene: "aftermath", scareKind: "wrong" });

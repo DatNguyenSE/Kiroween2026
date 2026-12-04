@@ -353,6 +353,19 @@ const SFX: Sfx[] = [
       `[boom][rumble]amix=inputs=2:normalize=0,lowpass=f=900,afade=t=out:st=1.1:d=0.3,${RITUAL_TAIL}`,
     ].join(";"),
   },
+  {
+    // Wish "Open the gift": the one sound of the Wish opening (team decision 2026-12-04). A soft cardboard
+    // pop, a quick rising slide whistle, and three bright bells tumbling up (G5, C6, E6).
+    name: "giftopen",
+    seconds: 1.2,
+    lufs: -22,
+    graph: [
+      "aevalsrc='(0.8*(2*random(0)-1)*exp(-70*t)+0.5*sin(2*PI*(150*t+1.6*(1-exp(-40*t))))*exp(-22*t))*(1-exp(-2500*t))':d=1.2:s=48000,highpass=f=90,lowpass=f=5000[pop]",
+      "aevalsrc='0.3*gte(t,0.05)*lt(t,0.36)*sin(2*PI*(620*(t-0.05)+1250*pow(t-0.05,2)))*sin(PI*min(1,(t-0.05)/0.31))':d=1.2:s=48000[slide]",
+      `aevalsrc='${bell(783.99, 0.3, 0.32)}+${bell(1046.5, 0.39, 0.3)}+${bell(1318.5, 0.48, 0.3)}':d=1.2:s=48000,aecho=0.8:0.7:45|80:0.2|0.12[bells]`,
+      `[pop][slide][bells]amix=inputs=3:normalize=0,lowpass=f=7500,afade=t=out:st=0.95:d=0.25,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
 ];
 
 /** Knocks for "rattle": about 11 irregular hits on the box walls, low and woody, the middle ones loudest. */

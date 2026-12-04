@@ -860,25 +860,101 @@
   color: var(--d-red);
   clip-path: inset(-20% -6% 120% -6%);
 }
-.lp-drips i {
+/* ---------- The logo drips (team decision 2026-12-04: liquid, not rigid bars) ----------
+   Each drip hangs from the bottom of a letter. A small goo filter melts the stem and the bead together, so the
+   bead swells at the tip, stretches a thin neck, lets go and falls, and the stem pulls back up. Every drip has
+   its own length and rhythm (Scene.tsx DRIPS), so they never move in step. */
+.lp-drips {
   position: absolute;
-  top: 78%;
-  width: 3px;
-  height: 20px;
-  border-radius: 0 0 3px 3px;
-  background: var(--d-red);
-  transform: scaleY(0);
-  transform-origin: top;
+  inset: 0;
+  pointer-events: none;
+  filter: url(#lp-goo-drip);
+  opacity: 0;
+  transition: opacity 0.4s ease;
 }
-.lp-drips i::after {
+.lp-drip {
+  position: absolute;
+  top: 72%;
+  width: var(--w);
+  height: calc(var(--len) + 34px);
+  translate: -50% 0;
+}
+/* The stem: wide where it leaves the letter, thinning toward the tip. */
+.lp-drip-stem {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--len);
+  border-radius: 40% 40% 50% 50% / 20% 20% 80% 80%;
+  background: linear-gradient(180deg, #a3141b, #c41e25 60%, #8e1119);
+  transform-origin: 50% 0;
+  transform: scaleY(0.25);
+}
+.lp-drip-stem::before {
+  /* the little pool on the letter's edge */
   content: "";
   position: absolute;
-  left: -1.5px;
-  bottom: -3px;
-  width: 6px;
-  height: 6px;
+  left: 50%;
+  top: -2px;
+  width: calc(var(--w) * 2.4);
+  height: 5px;
+  translate: -50% 0;
   border-radius: 50%;
-  background: inherit;
+  background: #b3161f;
+}
+/* The bead: rides the tip, swells, then drops. */
+.lp-drip-bead {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--w) * 1.9);
+  height: calc(var(--w) * 2.2);
+  margin-left: calc(var(--w) * -0.95);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #e04a52, #b3161f 45%, #7a0c12);
+  transform: translateY(calc(var(--len) * 0.25)) scale(0.5);
+  opacity: 1;
+}
+.lp:is([data-wash], [data-phase="dread"]) .lp-drips {
+  opacity: 1;
+  transition-delay: calc(var(--t, 0ms) + 500ms);
+}
+.lp:is([data-wash], [data-phase="dread"]) .lp-drip-stem {
+  animation: lp-drip-stem var(--dur) cubic-bezier(0.45, 0, 0.55, 1) var(--wait) infinite;
+}
+.lp:is([data-wash], [data-phase="dread"]) .lp-drip-bead {
+  animation: lp-drip-bead var(--dur) linear var(--wait) infinite;
+}
+@keyframes lp-drip-stem {
+  0% { transform: scaleY(0.25); }
+  /* slowly creeps down */
+  58% { transform: scaleY(1); }
+  /* the weight of the bead stretches it */
+  66% { transform: scaleY(1.18); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+  /* it lets go, and the stem springs back */
+  74% { transform: scaleY(0.62); }
+  100% { transform: scaleY(0.25); }
+}
+@keyframes lp-drip-bead {
+  0% { transform: translateY(calc(var(--len) * 0.25)) scale(0.5); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  58% { transform: translateY(calc(var(--len) - 1px)) scale(0.95); opacity: 1; }
+  66% { transform: translateY(calc(var(--len) * 1.18)) scale(1.08, 1.15); opacity: 1; animation-timing-function: cubic-bezier(0.55, 0, 1, 0.6); }
+  /* free fall, a little longer as it goes, then gone */
+  80% { transform: translateY(calc(var(--len) + 30px)) scale(0.85, 1.25); opacity: 0; }
+  81%, 100% { transform: translateY(calc(var(--len) * 0.25)) scale(0.3); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp .lp-drip-stem,
+  .lp .lp-drip-bead {
+    animation: none !important;
+  }
+  .lp .lp-drip-stem {
+    transform: scaleY(1);
+  }
+  .lp .lp-drip-bead {
+    transform: translateY(calc(var(--len) - 1px)) scale(0.95);
+  }
 }
 .lp-dread .lp-pill:hover {
   background: rgba(233, 226, 208, 0.08);
@@ -1589,23 +1665,7 @@
     clip-path: inset(-20% -6% -40% -6%);
   }
 }
-.lp[data-wash] .lp-drips i {
-  animation: lp-drop 1.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
-  animation-delay: calc(var(--t, 0ms) + 560ms);
-}
-.lp[data-wash] .lp-drips i:nth-child(2) {
-  animation-duration: 1.9s;
-  animation-delay: calc(var(--t, 0ms) + 680ms);
-}
-.lp[data-wash] .lp-drips i:nth-child(3) {
-  animation-duration: 1.2s;
-  animation-delay: calc(var(--t, 0ms) + 620ms);
-}
-@keyframes lp-drop {
-  to {
-    transform: scaleY(1);
-  }
-}
+
 
 /* ================= Reduced motion: no sway, no fall, one crossfade (30.9) ================= */
 
@@ -1623,8 +1683,8 @@
 .lp[data-phase="dread"] .lp-logo-d {
   clip-path: none;
 }
-.lp[data-phase="fade"] .lp-drips i {
-  transform: scaleY(1);
+.lp[data-phase="fade"] .lp-drips {
+  opacity: 1;
 }
 @keyframes lp-fade {
   from {
@@ -1832,5 +1892,61 @@
   .lp-foot > .lp-sweb {
     max-width: 96px;
     max-height: 96px;
+  }
+}
+
+/* ================= Phones: the whole hero inside the scene (team decision 2026-12-04) =================
+   The garden (or graveyard) fills the band again, as on laptops; the hanging card and the words are smaller so
+   they fit in its sky, card first. A pale (or dark) wash at the top keeps the words readable over the leaves.
+   Laptops are unchanged. */
+@media (max-width: 820px) {
+  .lp-band {
+    display: block;
+    min-height: 0;
+  }
+  .lp-stage {
+    position: absolute;
+    inset: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    translate: none;
+    margin-top: 0;
+    order: 0;
+    aspect-ratio: auto;
+  }
+  .lp-stage-img {
+    object-position: 78% 100%;
+  }
+  .lp-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(157, 204, 231, 0.55) 0%, rgba(157, 204, 231, 0.35) 55%, rgba(157, 204, 231, 0) 78%);
+  }
+  .lp-dread .lp-stage::after {
+    background: linear-gradient(180deg, rgba(8, 10, 14, 0.72) 0%, rgba(8, 10, 14, 0.5) 55%, rgba(8, 10, 14, 0.1) 80%);
+  }
+  .lp-band-inner {
+    gap: 18px;
+    padding: 72px 18px 150px;
+  }
+  .lp-hero-card {
+    --cord: 56px;
+    width: min(150px, 40vw);
+    margin-top: 40px;
+  }
+  .lp-copy {
+    gap: 14px;
+  }
+  .lp-title {
+    font-size: 30px;
+  }
+  .lp-dread .lp-title {
+    font-size: 32px;
+  }
+  .lp-sub {
+    max-width: 34ch;
+    font-size: 16px;
   }
 }
