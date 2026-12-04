@@ -223,9 +223,7 @@ export function Scene({ mood, active, demo, primaryRef, heroExtra, chipsExtra }:
           <a href="#how">How it works</a>
           <a href="#examples">Examples</a>
         </nav>
-        <Link className="lp-pill" href={createHref(mood)} data-key="head-cta">
-          {c.primary}
-        </Link>
+        {/* No create button in the header (team decision 2026-12-04): the hero has the one call to action. */}
       </header>
 
       <section className="lp-band" aria-labelledby={id("lp-title")}>

@@ -27,7 +27,9 @@ const ORDER: Step[] = ["who", "words", "clips", "style", "seal"];
 /** The steps of the Creator in its current mood. Dread skips the clips step (spirit board sprint, wave B). */
 async function stepOrder(page: Page): Promise<Step[]> {
   const mood = await page.getByTestId("creator").getAttribute("data-mood");
-  return mood === "dread" ? ORDER.filter((s) => s !== "clips") : ORDER;
+  // No "clips" or "style" step in either mood (team decision 2026-12-04).
+  void mood;
+  return ORDER.filter((s) => s !== "style" && s !== "clips");
 }
 
 /** Move the Creator to a step. Steps open in order, so walk forward with Next and back with the rail. */

@@ -18,7 +18,7 @@ One story: **Riley sends Jordan a Christmas card with a trap inside.** Record at
 
 | Time | Screen | Voice-over (English) |
 |---|---|---|
-| 0:00–0:12 | `/`: a plain white card maker, the spider swaying in the corner, "psst… don't pull the spider". Drag the spider down and let go: the page unmasks into night and "Create a card" becomes "Plan the scare" | "This looks like an ordinary card maker. Except for the spider." |
+| 0:00–0:12 | `/`: a plain white card maker, the spider swaying in the corner, "Pull me down, bro.". Drag the spider down and let go: the page unmasks into night and "Create a card" becomes "Plan the scare" | "This looks like an ordinary card maker. Except for the spider." |
 | 0:12–0:20 | Hold on the Dread landing, then select **Plan the scare** | "Wish & Dread: a little wish, a little terror. Every card hides a costume." |
 | 0:20–0:45 | Dread Creator: the spider cursor, ink bleeding under the focused field. Type Jordan, pick Christmas, keep the default opening text. The Ghost_Text line appears under it | "Riley writes Jordan a Christmas card. Underneath, the card writes its own version." |
 | 0:45–0:55 | **Seal & publish**: press and hold, the ring fills from wax to blood red, the share panel appears. **Copy Link** | "You don't click publish. You hold to seal." |

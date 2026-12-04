@@ -506,7 +506,7 @@ The App now has two moods. The site first looks like an ordinary, friendly card 
 
 #### Acceptance Criteria
 
-1. WHEN a visitor loads `/`, THE App SHALL show the Wish_Look with a "Create a card" button, the Spider_Lure, a small hint reading "psst… don't pull the spider", and no media playback or sound.
+1. WHEN a visitor loads `/`, THE App SHALL show the Wish_Look with a "Create a card" button, the Spider_Lure, a small hint reading "Pull me down, bro." (changed 2026-12-04, was "psst… don't pull the spider"; the header has no create button), and no media playback or sound.
 2. WHILE no pull is in progress, THE Spider_Lure SHALL sway gently with no flashing.
 3. WHILE the visitor drags the Spider_Lure down by mouse or touch, THE App SHALL stretch the thread to follow the pointer and darken the page in proportion to the pull distance, without scrolling the page.
 4. IF the visitor releases the Spider_Lure before the Pull_Threshold, THEN THE App SHALL spring the spider back and restore the Wish_Look.
