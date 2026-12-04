@@ -13,7 +13,7 @@
  * opened. Escape does nothing (the box does not let go).
  *
  *   locked    the row of `length` chalk blanks is smudged, dimmed and disabled, with "Only the dead know the
- *             key." The only action is "Summon the demon" (`key-summon`), which whispers and calls `onSummon`.
+ *             key." The only action is "Summon the demon" (`key-summon`), which plays a low boom ("summon") and calls `onSummon`.
  *   unlocked  the lock clicks, the smudge clears and the input takes focus. Letters
  *             A to Z only, uppercased, at most `length`. Enter or "Open the box" (`key-submit`) calls
  *             `onSubmit(value)` once per submit, when all `length` letters are in.
@@ -104,7 +104,8 @@ export function KeyModal({ state, length, theme, reduced, sfx, onSummon, onSubmi
   };
   const summon = () => {
     if (!locked) return;
-    sfxRef.current?.("whisper");
+    // One low boom, as if something woke under the table (team decision 2026-12-04: no breathy whisper).
+    sfxRef.current?.("summon");
     onSummon();
   };
   const onKeyDown = (e: React.KeyboardEvent) => {

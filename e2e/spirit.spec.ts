@@ -108,7 +108,7 @@ test("Summon the demon: the demon spells the word reversed while the board is lo
   await expect(board.getByRole("status")).toContainText("The spirit spelled X E L A.");
   await expect(page.getByTestId("spirit-clue")).toHaveText(SAMPLE.clue);
   // The two blood-ink hints under the clue; no demon line.
-  await expect(page.getByTestId("spirit-hints")).toContainText("Don't trust the demon.");
+  await expect(page.getByTestId("spirit-hints")).toContainText("Hint: Do not trust the devil.");
   await expect(page.getByTestId("spirit-hints")).toContainText("The opposite of a lie is the truth.");
   await expect(page.getByTestId("spirit-demon")).toHaveCount(0);
   // Every letter is a real button.

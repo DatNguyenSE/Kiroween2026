@@ -51,9 +51,9 @@ import type { RitualKind } from "@/lib/rituals";
  *                  locked board) -> STAGE_DONE backHead -> hand (wrong) -> HAND_IMPACT -> aftermath -> RETRY -> board
  *          keyOpen -> KEY_SUBMITTED {right: false} -> head (wrong) -> STAGE_DONE head -> hand (wrong)
  *                  -> HAND_IMPACT -> aftermath -> RETRY -> board (attempts + 1; only RETRY)
- *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered -> STAGE_DONE lettered -> letterDrop
- *                  -> STAGE_DONE letterDrop -> head (tooEasy) -> STAGE_DONE head -> hand (tooEasy)
- *                  -> HAND_IMPACT -> aftermath -> READ -> final (only READ)
+ *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered (the box opens, the letter with the final message
+ *                  covers it) -> STAGE_DONE lettered -> head (tooEasy, already up) -> STAGE_DONE head
+ *                  -> hand (tooEasy) -> HAND_IMPACT -> aftermath (the only action links to the Dread creator)
  * No Skip in Dread; Wish keeps Skip in the opening. The wrong-answer preview (OPEN_AT_SCARE) goes from the box
  * straight to head, kind wrong, then the hand.
  *
@@ -248,8 +248,8 @@ function cartonReducer(state: PlayerState, event: PlayerEvent): PlayerState | nu
           return { ...state, scene: "keyLocked" };
         case "boxFront":
           return { ...state, scene: "keyOpen" };
+        // The letter vanishes and the head is there (team decision 2026-12-04: no letter drop).
         case "lettered":
-          return { ...state, scene: "letterDrop" };
         case "letterDrop":
           return { ...state, scene: "head" };
         case "head":

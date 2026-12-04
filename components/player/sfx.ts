@@ -7,7 +7,8 @@
  * popper fizzling. The spirit board and Hand_Scare sounds: whispers and a heartbeat (both loopable), the
  * planchette scraping, a candle snuffed, the hand crawling, the palm slamming the glass and a shriek. The
  * gift box sounds: nails scratching and a thud inside the box, the box rattling, the lock clicking, the
- * lid lifting and the wrapping paper peeling away.
+ * lid lifting and the wrapping paper peeling away. The carton greeting card lifted and turned over, and the
+ * low boom of "Summon the demon".
  * Files come from `npm run sfx:generate` and are measured there against the Peak_Cap and the
  * Short_Term_Limit.
  *
@@ -37,7 +38,10 @@ export type SfxName =
   | "rattle"
   | "lockclick"
   | "lidlift"
-  | "paperpeel";
+  | "paperpeel"
+  | "cardlift"
+  | "cardflip"
+  | "summon";
 const FILES: Record<SfxName, string> = {
   open: "/sfx/open.m4a",
   whoosh: "/sfx/whoosh.m4a",
@@ -62,6 +66,9 @@ const FILES: Record<SfxName, string> = {
   lockclick: "/sfx/lockclick.m4a",
   lidlift: "/sfx/lidlift.m4a",
   paperpeel: "/sfx/paperpeel.m4a",
+  cardlift: "/sfx/cardlift.m4a",
+  cardflip: "/sfx/cardflip.m4a",
+  summon: "/sfx/summon.m4a",
 };
 
 export function isSfxName(name: string): name is SfxName {

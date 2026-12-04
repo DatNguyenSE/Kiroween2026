@@ -219,8 +219,12 @@ export const CARTON = {
   opening: BOX.wishSurpriseMs,
   front: 900,
   head: 2900,
-  backHead: 2900,
-  lettered: 600 + SPIRIT.tooEasyHoldMs,
+  /** The miss shake (500 ms), then the head rises from the far box. */
+  backHead: 500 + 2900,
+  /** The box opens and the letter covers it, then vanishes. */
+  lettered: 500 + SPIRIT.tooEasyHoldMs,
+  /** The head after the letter: already up, a 2 s stare. */
+  headAfterLetter: 2000,
   letterDrop: 1000,
 } as const;
 
@@ -489,8 +493,8 @@ export async function passDread(
   await enterKey(page, opts.key ?? word, { keyboard: opts.keyboard });
   await waitScene(page, "lettered", 10_000);
   await waitStage(page, "lettered", 5_000);
-  await waitStage(page, /^(letterDrop|head|burst)$/, CARTON.lettered + 10_000);
-  await waitStage(page, /^(head|burst)$/, CARTON.letterDrop + 10_000);
+  await expect(page.getByTestId("box-letter"), "the letter with the final message covers the box").toBeVisible();
+  await waitStage(page, /^(head|burst)$/, CARTON.lettered + 10_000);
   return { hand: await waitHand(page, "tooEasy") };
 }
 
@@ -545,7 +549,7 @@ export function impactLineFor(kind: "wrong" | "tooEasy", name: string) {
 /**
  * Wait for the ImpactOverlay message (after impact 1500 ms and black 450 ms). The 3D hand can take up to 3 s
  * to load before the 2D fallback, then 2.15 s to the slam, so the overlay gets a generous timeout.
- * Dread: `wrong` offers ONLY "Try again", `tooEasy` ONLY "Read the letter". Never a Skip.
+ * Dread: `wrong` offers ONLY "Try again", `tooEasy` ONLY the "Prank someone else" link. Never a Skip.
  */
 export async function waitScareMessage(page: Page, kind: "wrong" | "tooEasy", recipientName?: string) {
   const overlay = page.getByTestId("impact-overlay");
@@ -558,26 +562,25 @@ export async function waitScareMessage(page: Page, kind: "wrong" | "tooEasy", re
     await expect(page.getByTestId("scare-retry")).toHaveText("Try again");
     await expect(page.getByTestId("scare-read")).toHaveCount(0);
   } else {
-    await expect(page.getByTestId("scare-read")).toBeVisible();
-    await expect(page.getByTestId("scare-read")).toHaveText("Read the letter");
+    await expect(page.getByTestId("scare-onward")).toBeVisible();
+    await expect(page.getByTestId("scare-onward")).toHaveText("Prank someone else");
+    await expect(page.getByTestId("scare-onward")).toHaveAttribute("href", "/create?mood=dread");
+    await expect(page.getByTestId("scare-read")).toHaveCount(0);
     await expect(page.getByTestId("scare-retry")).toHaveCount(0);
   }
   await expect(page.getByTestId("skip"), "no Skip on the scare message").toHaveCount(0);
   return overlay;
 }
 
-/** After the right key's scare (`tooEasy`): "Read the letter" goes to the final card. With `keyboard`, Enter on the focused button. */
+/**
+ * After the right key's scare (`tooEasy`) the Dread card ends on the scare message with one link,
+ * "Prank someone else" (team decision 2026-12-04: the final message was on the letter; no final card).
+ * Checks the link (focused for keyboard users) without leaving the page.
+ */
 export async function readAfterScare(page: Page, opts: { keyboard?: boolean } = {}) {
   await waitScareMessage(page, "tooEasy");
-  const read = page.getByTestId("scare-read");
-  if (opts.keyboard) {
-    await expect(read).toBeFocused();
-    await page.keyboard.press("Enter");
-  } else {
-    await read.click();
-  }
-  await waitScene(page, "final", 10_000);
-  await expect(page.getByTestId("impact-overlay")).toHaveCount(0);
+  const onward = page.getByTestId("scare-onward");
+  if (opts.keyboard) await expect(onward).toBeFocused();
 }
 
 /** After a wrong key's scare: "Try again" returns to a fresh, empty board (the box slides back again). */

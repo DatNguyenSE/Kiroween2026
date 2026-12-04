@@ -15,7 +15,8 @@
  *   black   (IMPACT_MS to +BLACK_MS): a cut to black.
  *   message (then, untimed): blood text "Wrong, {name}." or "Did you really think it would be that
  *           easy, {name}?", the Ghost_Text below, then "Try again" (`scare-retry`, wrong only) and
- *           "Read the letter" (`scare-read`). The first button takes focus.
+ *           "Read the letter" (`scare-read`), or, when `onward` is given for tooEasy, one link in its place
+ *           (`scare-onward`). The first button takes focus.
  * One light pop at the impact, no other flashes (at most 3 per second). Reduced motion: no shake, no
  * smear or drips, every change is an opacity fade. The overlay plays no sound; the Player plays "slam"
  * and "scream" at impact.
@@ -38,6 +39,8 @@ export interface ImpactOverlayProps {
   onRead: () => void;
   /** Creator preview only: closes the preview from inside the overlay. */
   onClosePreview?: () => void;
+  /** tooEasy in the carton flow: one link (for example "Prank someone else") in place of "Read the letter". */
+  onward?: { label: string; href: string };
 }
 
 /** How long the cracked glass and the smearing print hold before the cut to black. */
@@ -229,12 +232,12 @@ function HandShape({ creases }: { creases: boolean }) {
   );
 }
 
-export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRead = false, onTryAgain, onRead, onClosePreview }: ImpactOverlayProps) {
+export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRead = false, onTryAgain, onRead, onClosePreview, onward }: ImpactOverlayProps) {
   // True only in the browser, so the portal never renders on the server.
   const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const [phase, setPhase] = useState<ImpactPhase>("impact");
   const rootRef = useRef<HTMLDivElement>(null);
-  const firstBtn = useRef<HTMLButtonElement>(null);
+  const firstBtn = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const uid = `imp${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   // Phase timers.
@@ -453,7 +456,11 @@ export function ImpactOverlay({ kind, recipientName, ghostText, reduced, hideRea
                 Try again
               </button>
             ) : null}
-            {showRetry && hideRead ? null : (
+            {!showRetry && onward ? (
+              <a ref={firstBtn} className="btn impact-btn" data-testid="scare-onward" href={onward.href}>
+                {onward.label}
+              </a>
+            ) : showRetry && hideRead ? null : (
               <button ref={showRetry ? undefined : firstBtn} type="button" className="btn impact-btn" data-testid="scare-read" onClick={onRead}>
                 Read the letter
               </button>

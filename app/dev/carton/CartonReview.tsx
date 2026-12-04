@@ -96,8 +96,10 @@ export function CartonReview(props: Props) {
           recipientName="Mia"
           senderName="Alex"
           cardText={SAMPLE_TEXT[theme]}
+          finalMessage="Thank you for being such a great friend. Here is to many more scary nights together."
           reduced={props.reduced}
           sfx={play}
+          cardSfx={play}
           onOpenRequest={() => go(mood === "wish" ? "opening" : "jolt")}
           onStageDone={(s) => {
             const n = props.auto ? next(s, mood) : null;

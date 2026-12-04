@@ -7,8 +7,9 @@ export const DEMO_LETTER = {
   recipientName: "the Kiroween judges",
   /** The envelope reads "Sealed by the Wish & Dread team"; the final card "With love, the Wish & Dread team". */
   senderName: "the Wish & Dread team",
-  openingText: "Merry Kiroween, judges!",
-  finalMessage: "Thank you for opening this letter, and for every hour you spend playing our projects.\nWe hope the scare was worth it.",
+  openingText: "Happy Kiroween, judges!",
+  /** Short enough to read in the 3.5 s the letter covers the box (SPIRIT.tooEasyHoldMs). */
+  finalMessage: "Thank you for braving our little box of terror.\nMay your Halloween be all treats, candlelight and friendly ghosts.",
 } as const;
 
 /** The judges spell the spirit who helped build the project (45). */
@@ -18,12 +19,13 @@ export const DEMO_SPIRIT = {
 } as const;
 
 /**
- * Judge demo: the Christmas Dread Animated_Card addressed to the judges, with the unwrap Ritual.
+ * Judge demo: the Halloween Dread Animated_Card addressed to the judges (team decision 2026-12-04: the demo is a
+ * Halloween letter, with the Halloween card on the table).
  * Built in memory from the Template_Manifest on every request; no card row, no upload, no expiry
  * (Requirements 18.2 to 18.4, 44.1 to 44.5). The overlay and final styles are the Christmas Dread defaults.
  */
 export function demoCard(): PlayableCard {
-  const card = sampleCard("christmas", "dread", { ...DEMO_LETTER });
-  if (card.kind !== "card" || card.cardTheme !== "christmas") throw new Error("The Christmas Dread template must be an animated card.");
+  const card = sampleCard("halloween", "dread", { ...DEMO_LETTER });
+  if (card.kind !== "card" || card.cardTheme !== "halloween") throw new Error("The Halloween Dread template must be an animated card.");
   return { ...card, spirit: { ...DEMO_SPIRIT } };
 }

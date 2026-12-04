@@ -5,6 +5,8 @@ import { BOX, SPIRIT } from "@/lib/config";
 import "@fontsource/patrick-hand/latin-400.css";
 import "@fontsource/patrick-hand/latin-ext-400.css";
 import "@fontsource/patrick-hand/vietnamese-400.css";
+import "@fontsource/caveat/latin-400.css";
+import "@fontsource/caveat/latin-ext-400.css";
 import "./carton.css";
 
 /**
@@ -35,8 +37,13 @@ export interface CartonSceneProps {
   /** null: anonymous. */
   senderName: string | null;
   cardText: string;
+  /** The sincere final message, written on the letter that jumps out of the box after the right key. */
+  finalMessage: string;
   reduced: boolean;
   sfx: (name: string) => void;
+  /** Sounds of the card itself (lifted, turned over). The card tap is the first gesture, so this one also
+   *  turns sound on. */
+  cardSfx: (name: string) => void;
   /** The "Open the box" button. */
   onOpenRequest: () => void;
   /** Called once per timed stage: jolt, opening, front, head, backHead, lettered, letterDrop. */
@@ -54,8 +61,14 @@ export const CARTON_MS = {
   head: 2900,
   /** The same head rise and stare, from the far box behind the board. */
   backHead: 2900,
-  /** The card lifts for 600 ms, then holds for SPIRIT.tooEasyHoldMs. */
-  lettered: 600 + SPIRIT.tooEasyHoldMs,
+  /** The right key: the box opens, the letter jumps out (letterPop) and covers the box for SPIRIT.tooEasyHoldMs,
+   *  then vanishes at once. The head has risen behind it. */
+  letterPop: 500,
+  lettered: 500 + SPIRIT.tooEasyHoldMs,
+  /** The head after the letter: already up, it stares for 2 s, then the hand. */
+  headAfterLetter: 2000,
+  /** A wrong word on the board: the screen shakes this long before the far box opens. */
+  missShake: 500,
   letterDrop: 1000,
 } as const;
 
@@ -96,6 +109,26 @@ const CANDY = (() => {
     d: r() * 0.3,
   }));
 })();
+
+/**
+ * The letter that jumps out of the box after the right key: a heavy cream card with a dark border (deep green
+ * for Christmas, plum for Halloween), the occasion printed small at the foot, and the sender's final message
+ * handwritten (Caveat). It covers the box and the head rising behind it, and vanishes at once when the stage
+ * moves on.
+ */
+function FinalLetter({ theme, name, message, senderName }: { theme: CartonTheme; name: string; message: string; senderName: string | null }) {
+  return (
+    <div className="cs-letter" data-testid="box-letter">
+      <div className="cs-letter-sheet">
+        <p className="cs-letter-head">{theme === "halloween" ? "Happy Halloween" : "Merry Christmas"}</p>
+        {/* "Dear Kiroween judges," rather than "Dear the Kiroween judges,". */}
+        <p className="cs-letter-dear">Dear {name.replace(/^the\s+/i, "")},</p>
+        <p className="cs-letter-body">{message}</p>
+        <p className="cs-letter-sign">{senderName ? `With love, ${senderName}` : "With love, someone who knows you"}</p>
+      </div>
+    </div>
+  );
+}
 
 function Surprise({ theme }: { theme: CartonTheme }) {
   if (theme === "christmas") {
@@ -165,11 +198,13 @@ function Surprise({ theme }: { theme: CartonTheme }) {
   );
 }
 
-export function CartonScene({ theme, mood, stage, light, recipientName, senderName, cardText, reduced, sfx, onOpenRequest, onStageDone, board }: CartonSceneProps) {
+export function CartonScene({ theme, mood, stage, light, recipientName, senderName, cardText, finalMessage, reduced, sfx, cardSfx, onOpenRequest, onStageDone, board }: CartonSceneProps) {
   const cb = useRef({ sfx, onStageDone });
   useEffect(() => {
     cb.current = { sfx, onStageDone };
   });
+  // The head after the letter is already up when the letter vanishes (no rise), see CARTON_MS.headAfterLetter.
+  const [headNow, setHeadNow] = useState(false);
 
   // The card on the table. It drops into the box at letterDrop and is back on the table at the next closed box.
   const [dropped, setDropped] = useState(false);
@@ -180,6 +215,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   const [far, setFar] = useState(FAR_STAGES.includes(stage));
   const [prevStage, setPrevStage] = useState(stage);
   if (prevStage !== stage) {
+    setHeadNow(stage === "head" && prevStage === "lettered");
     setPrevStage(stage);
     if (stage === "letterDrop") setDropped(true);
     if (stage === "closed") setDropped(false);
@@ -245,11 +281,22 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
   }, []);
   const tapCard = () => {
     if (stage !== "closed") return;
-    if (view === "table") setView("front");
-    else if (view === "front") {
+    if (view === "table") {
+      cardSfx("cardlift");
+      setView("front");
+    } else if (view === "front") {
+      cardSfx("cardflip");
       setView("back");
       setSeenBack(true);
-    } else setView("front");
+    } else {
+      cardSfx("cardflip");
+      setView("front");
+    }
+  };
+  const openGift = () => {
+    // The card goes back down onto the table as the box opens.
+    cardSfx("cardlift");
+    onOpenRequest();
   };
 
   useEffect(() => {
@@ -274,24 +321,26 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
         ids = [done(CARTON_MS.front)];
         break;
       case "head":
-        ids = [play("creak", 40), done(CARTON_MS.head)];
+        // After the letter the head is simply there when the letter vanishes: a sting, no creak, no rise.
+        ids = headNow ? [play("sting", 0), done(CARTON_MS.headAfterLetter)] : [play("creak", 40), done(CARTON_MS.head)];
         break;
       case "backHead":
-        ids = [play("creak", 40), done(CARTON_MS.backHead)];
+        // A wrong word on the board: the screen shakes first, then the far box creaks open.
+        ids = [play("thud", 0), play("creak", CARTON_MS.missShake + 40), done(CARTON_MS.missShake + CARTON_MS.backHead)];
         break;
       case "lettered":
-        ids = [play("lidlift", 200), done(CARTON_MS.lettered)];
+        ids = [play("lidlift", 60), play("paperpeel", CARTON_MS.letterPop - 120), done(CARTON_MS.lettered)];
         break;
       case "letterDrop":
         ids = [play("thud", 780), done(CARTON_MS.letterDrop)];
         break;
     }
     return () => ids.forEach((id) => window.clearTimeout(id));
-  }, [stage, mood]);
+  }, [stage, mood, headNow]);
 
   const open = OPEN_STAGES.includes(stage);
   const card: CardPos =
-    stage === "lettered" ? "raised" : stage === "letterDrop" || dropped ? "gone" : stage === "closed" ? view : "table";
+    stage === "letterDrop" || dropped ? "gone" : stage === "closed" ? view : "table";
   const held = card === "front" || card === "back";
   const turnLabel = card === "table" ? "Pick up the card" : "Turn the card over";
   const name = recipientName.trim() || "you";
@@ -302,7 +351,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
 
   return (
     <div
-      className={`cs cs-${theme}${reduced ? " is-reduced" : ""}${kbd ? " is-kbd" : ""}`}
+      className={`cs cs-${theme}${reduced ? " is-reduced" : ""}${kbd ? " is-kbd" : ""}${headNow ? " is-head-now" : ""}`}
       data-testid="carton"
       data-stage={stage}
       data-theme={theme}
@@ -335,6 +384,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           <span aria-hidden="true" className="cs-l cs-flap cs-flap-r" style={{ backgroundImage: `url(${P}/flap-right.webp)` }} />
           </div>
           {showSurprise && <Surprise theme={theme} />}
+          {stage === "lettered" && <FinalLetter theme={theme} name={name} message={finalMessage} senderName={senderName} />}
         </div>
         {/* The greeting card: on the table beside the box, or held up in the middle of the screen. */}
         <div className="cs-tcard" data-testid="box-card" data-view={card}>
@@ -365,7 +415,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           />
         </div>
         {stage === "closed" && held && seenBack && (
-          <button type="button" className="cs-gift-open" onClick={onOpenRequest} data-testid="open-box">
+          <button type="button" className="cs-gift-open" onClick={openGift} data-testid="open-box">
             Open the gift
           </button>
         )}
@@ -374,7 +424,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       {(stage === "back" || stage === "backHead") && board != null && (
         // The demon's two hints, written on the wall above the far box in the board's letter colour.
         <div className={`cs-hints${stage === "backHead" ? " is-locked" : ""}`} data-testid="spirit-hints">
-          <p>Don&apos;t trust the demon.</p>
+          <p>Hint: Do not trust the devil.</p>
           <p>The opposite of a lie is the truth.</p>
         </div>
       )}
