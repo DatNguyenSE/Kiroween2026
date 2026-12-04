@@ -16,6 +16,8 @@
 }
 
 .cs-plate {
+  /* The scale of the lifted card (turned); smaller on tall screens. */
+  --tsc: 1.75;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -297,61 +299,108 @@
   transform: perspective(calc(var(--bw) * 0.2142)) translate(var(--tx), var(--ty)) rotateX(var(--ax)) scale(var(--sc));
   transition: transform 0.7s cubic-bezier(0.25, 0.75, 0.25, 1);
 }
+/* The greeting card: an illustrated front (a button) and a plain paper back with "Open the box". Theme
+   colours only; identical markup and look in both moods. */
+.cs-halloween {
+  --card-bg: #e2661f;
+  --card-bg2: #c4501a;
+  --card-ink: #24132b;
+  --card-ink-soft: #4a2a3f;
+}
+.cs-christmas {
+  --card-bg: #1f4d3a;
+  --card-bg2: #153a2b;
+  --card-ink: #f6ebd2;
+  --card-ink-soft: #d8c79f;
+}
 .cs-card {
   position: absolute;
-  left: 11.5%;
-  right: 11.5%;
-  bottom: 8%;
-  min-height: 86%;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0.4em 1.1em;
-  border-radius: calc(var(--bw) * 0.028); /* about 7% of the card width */
-  color: #2b2118;
-  background-color: #f1e6cf;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse at 35% 25%, rgba(255, 253, 245, 0.7), transparent 65%),
-    linear-gradient(178deg, #f5ecd9 0%, #ece0c6 75%, #e2d3b3 100%);
-  background-size: 120px 120px, auto, auto;
-  /* A thin contact shadow on the cardboard: the card lies flat, so the shadow hugs its edge. */
-  box-shadow:
-    0 0 0 0.5px rgba(70, 48, 24, 0.35),
-    0 1px 1.5px rgba(30, 18, 6, 0.6),
-    0 2px 5px -1px rgba(30, 18, 6, 0.35);
+  left: 8%;
+  right: 8%;
+  bottom: 1%;
+  height: 100%;
   transform: rotate(var(--rz));
   filter: brightness(min(1.05, calc(0.5 + 0.5 * var(--light))));
   font-size: calc(var(--bw) * 0.0235);
-  line-height: 1.18;
+  line-height: 1.1;
   text-align: center;
   transition:
     transform 0.7s cubic-bezier(0.25, 0.75, 0.25, 1),
     opacity 0.45s ease,
-    filter 0.7s ease,
+    filter 0.7s ease;
+}
+.cs-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: calc(var(--bw) * 0.022);
+  font: inherit;
+  /* A thin contact shadow on the cardboard: the card lies flat, so the shadow hugs its edge. */
+  box-shadow:
+    0 0 0 0.5px rgba(40, 24, 10, 0.4),
+    0 1px 1.5px rgba(30, 18, 6, 0.6),
+    0 2px 5px -1px rgba(30, 18, 6, 0.35);
+  transition:
+    visibility 0s linear 0.28s,
     box-shadow 0.6s ease;
 }
-/* The thin inner border of a playing card. */
-.cs-card::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--bw) * 0.0065);
-  border: 1px solid rgba(132, 96, 52, 0.55);
-  border-radius: calc(var(--bw) * 0.022);
-  pointer-events: none;
+/* Paper grain over the card colour. */
+.cs-face-front {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.25em 0.9em 0.25em 0.45em;
+  color: var(--card-ink);
+  background-color: var(--card-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.16), transparent 60%),
+    linear-gradient(176deg, var(--card-bg) 30%, var(--card-bg2) 100%);
+  background-size: 120px 120px, auto, auto;
+  cursor: pointer;
+  visibility: visible;
 }
-.cs-card p {
-  margin: 0;
+.cs-face-front:disabled {
+  cursor: default;
+}
+.cs-face-front:focus-visible {
+  outline: 2px solid #f6ebd2;
+  outline-offset: 3px;
+}
+.cs[data-card="lid"] .cs-face-front:hover {
+  filter: brightness(1.07);
+}
+.cs-card-art {
+  height: 92%;
+  aspect-ratio: 1;
+  align-self: center;
+}
+.cs-card-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-family: "Amatic SC", var(--font-letter);
+}
+.cs-card-words > span {
+  display: block;
+  max-width: 100%;
 }
 .cs-card-to {
-  font-family: "Dancing Script", var(--font-letter);
-  font-size: 1.22em;
-  font-weight: 600;
-  line-height: 1.05;
-  margin-bottom: 0.12em !important;
+  font-size: 0.82em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--card-ink-soft);
 }
 .cs-card-text {
+  font-size: 1.55em;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -360,11 +409,126 @@
   overflow: hidden;
 }
 .cs-card-from {
-  margin-top: 0.18em !important;
-  font-family: var(--font-letter);
-  font-size: 0.84em;
+  margin-top: 0.04em;
+  font-size: 0.95em;
+  font-weight: 700;
+  line-height: 1;
+}
+.cs-card-foot {
+  margin-top: 0.3em;
+  font-family: var(--font-ui);
+  font-size: 0.46em;
+  line-height: 1;
   font-style: italic;
-  color: #4a3b2c;
+  letter-spacing: 0.02em;
+  color: var(--card-ink-soft);
+}
+/* The back: plain warm paper with a border in the card colour. */
+/* One row, because the card is a long strip: the words on the left, the button on the right. */
+.cs-face-back {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0.7em;
+  row-gap: 0.12em;
+  padding: 0.3em 1.1em;
+  text-align: left;
+  color: #2b2118;
+  background-color: #f7efe0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.27 0 0 0 0 0.16 0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 120px 120px;
+  box-shadow:
+    inset 0 0 0 0.16em #f7efe0,
+    inset 0 0 0 0.3em var(--card-bg),
+    0 0 0 0.5px rgba(40, 24, 10, 0.4),
+    0 1px 1.5px rgba(30, 18, 6, 0.6);
+  visibility: hidden;
+}
+.cs-face-back p {
+  margin: 0;
+}
+.cs-back-to {
+  grid-column: 1;
+  align-self: end;
+  font-family: "Amatic SC", var(--font-letter);
+  font-size: 1.3em;
+  font-weight: 700;
+  line-height: 1;
+}
+.cs-back-line {
+  grid-column: 1;
+  align-self: start;
+  font-family: var(--font-letter);
+  font-size: 0.6em;
+  font-style: italic;
+  line-height: 1.2;
+  color: #5a4632;
+}
+.cs-face-back .cs-open {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+/* Turned: lifted off the lid to face the viewer, then flipped (a scaleX turn; the faces swap at the edge). */
+.cs[data-card="turned"] .cs-cardwrap {
+  --ax: 0deg;
+  --ty: -175%;
+  --sc: var(--tsc);
+  --rz: 0deg;
+  z-index: 12;
+  transition-duration: 0.55s;
+}
+.cs[data-card="turned"] .cs-card {
+  filter: none;
+}
+.cs[data-card="turned"] .cs-face {
+  box-shadow:
+    0 0 0 0.5px rgba(40, 24, 10, 0.35),
+    0 24px 40px -12px rgba(0, 0, 0, 0.75);
+}
+.cs[data-card="turned"] .cs-face-back {
+  box-shadow:
+    inset 0 0 0 0.16em #f7efe0,
+    inset 0 0 0 0.3em var(--card-bg),
+    0 0 0 0.5px rgba(40, 24, 10, 0.35),
+    0 24px 40px -12px rgba(0, 0, 0, 0.75);
+}
+.cs[data-card="turned"] .cs-face-front {
+  visibility: hidden;
+}
+.cs[data-card="turned"] .cs-face-back {
+  visibility: visible;
+}
+.cs[data-turn="back"] .cs-card {
+  animation: cs-turn-a 0.56s ease-in-out;
+}
+.cs[data-turn="front"] .cs-card {
+  animation: cs-turn-b 0.56s ease-in-out;
+}
+@keyframes cs-turn-a {
+  0% { transform: rotate(var(--rz)) scaleX(1); }
+  50% { transform: rotate(var(--rz)) scaleX(0.02); }
+  100% { transform: rotate(var(--rz)) scaleX(1); }
+}
+@keyframes cs-turn-b {
+  0% { transform: rotate(var(--rz)) scaleX(1); }
+  50% { transform: rotate(var(--rz)) scaleX(0.02); }
+  100% { transform: rotate(var(--rz)) scaleX(1); }
+}
+@container (max-aspect-ratio: 1/1) {
+  .cs[data-card="turned"] .cs-cardwrap {
+    --ty: -150%;
+  }
+  .cs-plate {
+    --tsc: 1.38;
+  }
+  /* Tall screens: the card overhangs the front edge of the lid a little, so it stays a 44 px target. */
+  .cs-card {
+    bottom: -14%;
+    height: 128%;
+  }
 }
 /* Open: the card is set down on the table beside the box, in the table's perspective. */
 .cs[data-card="aside"] .cs-cardwrap {
@@ -486,58 +650,45 @@
 }
 
 /* ---------- Controls ---------- */
-.cs-actions {
-  position: absolute;
-  z-index: 8;
-  left: 0;
-  right: 0;
-  bottom: max(20px, 6%);
-  display: flex;
-  justify-content: center;
-}
-/* A calm, ordinary button: cream paper, dark brown text, a soft shadow. The same in both moods. */
+/* "Open the box" sits on the back of the card: a calm pill in the card's own colours, the same in both moods.
+   Sizes are in em of the card, so it scales with the lifted card (at least 44 px on screen). */
 .cs-open {
-  height: 48px;
-  min-height: 48px;
-  min-width: 190px;
-  padding: 0 28px;
+  /* At least 46 px on screen once the card is lifted and scaled by --tsc. */
+  min-height: max(2.2em, calc(46px / var(--tsc, 1)));
+  padding: 0 1.1em;
+  white-space: nowrap;
   border-radius: 999px;
-  border: 1px solid rgba(92, 64, 36, 0.28);
-  background: #f3e8d4;
-  color: #3a2716;
-  font-size: 17px;
-  font-weight: 600;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  background: var(--card-bg);
+  color: var(--card-ink);
+  font-family: var(--font-ui);
+  font-size: 0.86em;
+  font-weight: 700;
   letter-spacing: 0.01em;
+  cursor: pointer;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.55) inset,
-    0 4px 14px rgba(20, 12, 6, 0.28);
+    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 0.18em 0.6em rgba(20, 12, 6, 0.3);
   transition:
-    background-color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
 }
 .cs-open:hover {
-  background: #faf2e3;
+  filter: brightness(1.08);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.6) inset,
-    0 6px 18px rgba(20, 12, 6, 0.32);
-  transform: translateY(-1px);
+    0 1px 0 rgba(255, 255, 255, 0.3) inset,
+    0 0.26em 0.8em rgba(20, 12, 6, 0.36);
 }
 .cs-open:active {
-  transform: none;
-  background: #ece0c9;
+  filter: brightness(0.95);
 }
 .cs-open:focus-visible {
-  outline: 2px solid rgba(250, 242, 227, 0.9);
+  outline: 2px solid var(--card-bg);
   outline-offset: 3px;
 }
 .cs.is-reduced .cs-open {
   transition: none;
 }
-.cs.is-reduced .cs-open:hover {
-  transform: none;
-}
-
 /* ---------- Wish surprises ---------- */
 .cs-surprise {
   position: absolute;
@@ -675,6 +826,27 @@
 }
 .cs.is-reduced .cs-cardwrap {
   transition: none;
+}
+/* Reduced motion: no lift travel and no turn; the faces crossfade. */
+.cs.is-reduced[data-turn] .cs-card {
+  animation: none;
+}
+.cs.is-reduced .cs-face {
+  transition:
+    opacity 0.3s ease,
+    visibility 0s linear 0.3s;
+}
+.cs.is-reduced .cs-face-back {
+  opacity: 0;
+}
+.cs.is-reduced[data-card="turned"] .cs-face-front {
+  opacity: 0;
+}
+.cs.is-reduced[data-card="turned"] .cs-face-back {
+  opacity: 1;
+  transition:
+    opacity 0.3s ease,
+    visibility 0s linear 0s;
 }
 .cs.is-reduced[data-stage="head"] .cs-head,
 .cs.is-reduced[data-stage="backHead"] .cs-head {

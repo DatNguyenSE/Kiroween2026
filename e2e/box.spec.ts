@@ -8,6 +8,8 @@ import {
   gotoSample,
   OCCASIONS,
   openCard,
+  openCardByKeyboard,
+  turnCard,
   openSample,
   passDread,
   playingVideos,
@@ -318,14 +320,12 @@ test("Dread offers no Skip at any step (54.18)", async ({ page }) => {
 test("keyboard only: the Wish box opens with Enter, and the Dread key, board, retry and key work by keyboard (22.2)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/dev/cards?occasion=christmas&mood=wish");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   await waitScene(page, "final", BOX.wishSurpriseMs + 15_000);
   await expect(page.getByTestId("prank-cta")).toHaveText("Make your own card");
 
   await page.goto("/dev/cards?occasion=halloween&mood=dread");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   // The focus is trapped in the locked modal: Tab stays on the summon button.
   await waitKeyLocked(page);
   await expect(page.getByTestId("key-summon")).toBeFocused();
@@ -367,6 +367,12 @@ test("no horizontal scroll at 360 px on the closed box, the Wish opening, the ke
     await gotoSample(page, occasion, "wish");
     await page.waitForTimeout(300);
     await noHorizontalScroll(page, `${occasion} closed box`);
+    const turn = (await page.getByTestId("box-card-turn").boundingBox())!;
+    expect(turn.height, "the card on the lid is at least 44 px tall").toBeGreaterThanOrEqual(44);
+    // Turned, the card stays on screen and its "Open the box" is at least 44 px tall.
+    await turnCard(page);
+    await page.waitForTimeout(700);
+    await noHorizontalScroll(page, `${occasion} turned card`);
     const open = (await page.getByTestId("open-box").boundingBox())!;
     expect(open.height, "Open the box is at least 44 px tall").toBeGreaterThanOrEqual(44);
     const card = (await page.getByTestId("box-card").boundingBox())!;

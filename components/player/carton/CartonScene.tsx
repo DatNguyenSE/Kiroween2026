@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BOX, SPIRIT } from "@/lib/config";
+import { CardArt } from "./CardArt";
+import "@fontsource/amatic-sc/latin-400.css";
+import "@fontsource/amatic-sc/latin-700.css";
+import "@fontsource/amatic-sc/latin-ext-700.css";
+import "@fontsource/amatic-sc/vietnamese-400.css";
+import "@fontsource/amatic-sc/vietnamese-700.css";
 import "./carton.css";
 
 /**
@@ -12,8 +18,11 @@ import "./carton.css";
  *   <CartonScene theme mood stage light recipientName senderName cardText reduced sfx
  *                onOpenRequest onStageDone board />
  *
- * Root `data-testid="carton"` with data-stage and data-theme. The card on the lid is real DOM (`box-card`).
- * `closed` renders the same markup in both moods. Reduced motion: opacity only, same timings.
+ * Root `data-testid="carton"` with data-stage and data-theme. The card on the lid is real DOM (`box-card`):
+ * an illustrated greeting card (CardArt) whose front is a button (`box-card-turn`) showing the opening text,
+ * "For", "From" and a small footer. Tapping it lifts the card and flips it to its back, which holds the only
+ * open control (`open-box`, "Open the box"); Escape or a tap on the back turns it over again. `closed`
+ * renders the same markup in both moods. Reduced motion: opacity only, same timings.
  */
 export type CartonTheme = "christmas" | "halloween";
 export type CartonStage = "closed" | "jolt" | "opening" | "open" | "back" | "front" | "head" | "backHead" | "lettered" | "letterDrop" | "burst";
@@ -60,7 +69,13 @@ const OPEN_STAGES: CartonStage[] = ["opening", "open", "head", "backHead", "lett
 /** Stages that put the box at the far end of the table. `burst` keeps the place the head rose from. */
 const FAR_STAGES: CartonStage[] = ["back", "backHead"];
 
-type CardPos = "lid" | "aside" | "raised" | "gone";
+/** turned: lifted off the lid toward the viewer and flipped to its back, which holds "Open the box". */
+type CardPos = "lid" | "turned" | "aside" | "raised" | "gone";
+
+/** The small line at the foot of every card front, the same for every template and both moods. */
+const CARD_FOOTER = "This gift is just for you.";
+/** The back of every card, above "Open the box". */
+const CARD_BACK_LINE = "Something is waiting inside.";
 
 const SNOW = (() => {
   let s = 1224;
@@ -158,12 +173,37 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
 
   // The card leaves the lid at the first open and never comes back after it dropped into the box.
   const [dropped, setDropped] = useState(false);
+  // The card lifted and turned to its back (closed stage only).
+  const [turned, setTurned] = useState(false);
+  // Once turned, turning back plays the flip too (never on the first load).
+  const [everTurned, setEverTurned] = useState(false);
+  const turnRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasTurned = useRef(false);
+  useEffect(() => {
+    // Focus follows the card: the back's button once turned, the front again once turned back.
+    // The back turns visible half-way through the flip; slow frames can delay that, so try until it takes.
+    const ids: number[] = [];
+    const focusWhenShown = (el: HTMLElement | null, tries: number) => {
+      if (!el || tries <= 0) return;
+      el.focus({ preventScroll: true });
+      if (document.activeElement !== el) ids.push(window.setTimeout(() => focusWhenShown(el, tries - 1), 100));
+    };
+    if (turned) ids.push(window.setTimeout(() => focusWhenShown(openRef.current, 20), reduced ? 0 : 300));
+    else if (wasTurned.current) ids.push(window.setTimeout(() => focusWhenShown(turnRef.current, 20), reduced ? 0 : 300));
+    wasTurned.current = turned;
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [turned, reduced]);
   const [far, setFar] = useState(FAR_STAGES.includes(stage));
   const [prevStage, setPrevStage] = useState(stage);
   if (prevStage !== stage) {
     setPrevStage(stage);
     if (stage === "letterDrop") setDropped(true);
     if (stage === "closed") setDropped(false);
+    if (stage !== "closed") {
+      setTurned(false);
+      setEverTurned(false);
+    }
     if (FAR_STAGES.includes(stage)) setFar(true);
     else if (stage !== "burst") setFar(false);
   }
@@ -207,7 +247,16 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
 
   const open = OPEN_STAGES.includes(stage);
   const card: CardPos =
-    stage === "lettered" ? "raised" : stage === "letterDrop" || dropped ? "gone" : open ? "aside" : "lid";
+    stage === "lettered"
+      ? "raised"
+      : stage === "letterDrop" || dropped
+        ? "gone"
+        : open
+          ? "aside"
+          : stage === "closed" && turned
+            ? "turned"
+            : "lid";
+  const isTurned = card === "turned";
   const name = recipientName.trim() || "you";
   const from = senderName ? `From ${senderName}` : "From someone who knows you";
   // 1 shows the photos as taken; up to 1.2 brightens them (the Wish opening).
@@ -223,6 +272,7 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
       data-open={open || undefined}
       data-far={far || undefined}
       data-card={card}
+      data-turn={isTurned ? "back" : everTurned && stage === "closed" ? "front" : undefined}
       style={{ "--light": l } as CSSProperties}
     >
       <div className="cs-plate">
@@ -247,9 +297,47 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
           {showSurprise && <Surprise theme={theme} />}
           <div className="cs-cardwrap">
             <div className="cs-card" data-testid="box-card">
-              <p className="cs-card-to">For {name}</p>
-              <p className="cs-card-text">{cardText}</p>
-              <p className="cs-card-from">{from}</p>
+              <button
+                ref={turnRef}
+                type="button"
+                className="cs-face cs-face-front"
+                data-testid="box-card-turn"
+                disabled={stage !== "closed"}
+                inert={isTurned}
+                autoFocus={stage === "closed"}
+                onClick={() => {
+                  setTurned(true);
+                  setEverTurned(true);
+                }}
+              >
+                <CardArt theme={theme} />
+                <span className="cs-card-words">
+                  <span className="cs-card-to">For {name}</span>
+                  <span className="cs-card-text">{cardText}</span>
+                  <span className="cs-card-from">{from}</span>
+                  <span className="cs-card-foot">{CARD_FOOTER}</span>
+                </span>
+                <span className="visually-hidden"> Turn the card over.</span>
+              </button>
+              {stage === "closed" && (
+                // A tap on the paper (not the button) or Escape turns the card back to its front.
+                <div
+                  className="cs-face cs-face-back"
+                  inert={!isTurned}
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setTurned(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setTurned(false);
+                  }}
+                >
+                  <p className="cs-back-to">For {name}</p>
+                  <p className="cs-back-line">{CARD_BACK_LINE}</p>
+                  <button ref={openRef} type="button" className="btn cs-open" onClick={onOpenRequest} data-testid="open-box">
+                    Open the box
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -271,13 +359,6 @@ export function CartonScene({ theme, mood, stage, light, recipientName, senderNa
 
       <span className="cs-dark" aria-hidden="true" />
 
-      {stage === "closed" && (
-        <div className="cs-actions">
-          <button type="button" className="btn cs-open" onClick={onOpenRequest} autoFocus data-testid="open-box">
-            Open the box
-          </button>
-        </div>
-      )}
     </div>
   );
 }

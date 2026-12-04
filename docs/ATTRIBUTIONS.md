@@ -120,6 +120,9 @@ The Christmas and Halloween Templates have no video file: the letters are drawn 
 | `@fontsource/im-fell-english` | IM Fell English | Igino Marini | SIL Open Font License 1.1 |
 | `@fontsource/playfair-display` | Playfair Display (Wish display) | The Playfair Display Project Authors (Claus Eggers Sørensen) | SIL Open Font License 1.1 |
 | `@fontsource/dancing-script` | Dancing Script (Wish script) | The Dancing Script Project Authors (Impallari Type) | SIL Open Font License 1.1 |
+| `@fontsource/amatic-sc` | Amatic SC (hand-lettered greeting card on the box lid) | The Amatic SC Project Authors (Vernon Adams) | SIL Open Font License 1.1 |
+
+The illustrations on the greeting card (`components/player/carton/CardArt.tsx`: the witch hat with its spider, the pine sprig with berries and a star) are original vector drawings made by the Wish & Dread team in SVG code. No photos and no generated images.
 | `@fontsource/atkinson-hyperlegible` | Atkinson Hyperlegible (UI, editor, errors) | Braille Institute of America | SIL Open Font License 1.1 |
 
 ## Tools installed at build time (not committed)

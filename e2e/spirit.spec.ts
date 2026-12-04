@@ -5,6 +5,7 @@ import {
   enterKey,
   impactLineFor,
   openCard,
+  openCardByKeyboard,
   openSample,
   passDread,
   playingVideos,
@@ -245,8 +246,7 @@ test("the right key ALEX opens the box, then the hand comes anyway with only Rea
 test("the judges' letter with the keyboard only: KIRO on the board and as the key, the scare, Read the letter (44, 22.2)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   await summonDemon(page, { keyboard: true });
   await expect(page.getByTestId("spirit-clue")).toHaveText(DEMO.clue);
   await passDread(page, { word: DEMO.word, answer: "right", keyboard: true });
@@ -258,8 +258,7 @@ test("the judges' letter with the keyboard only: KIRO on the board and as the ke
 test("the judges' letter: a wrong word and a wrong key say \"Wrong\" to the judges, and Try again returns to the board by keyboard", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/demo");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   // ORIK on the board: the far head, then "Wrong" to the judges.
   await passDread(page, { word: DEMO.word, answer: "wrong-board", board: "ORIK", keyboard: true });
   await waitScareMessage(page, "wrong", DEMO.name);

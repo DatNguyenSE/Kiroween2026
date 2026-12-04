@@ -263,16 +263,43 @@ export function wrongLetters(word: string, n: number = normWord(word).length): s
 export const wrongKey = (word: string) => wrongLetters(word).join("");
 
 /**
- * Wait for the closed carton (both moods look the same here) and press "Open the box". A click before
- * hydration does nothing, so press again while the Player is still at scene `box`.
+ * The card on the lid is the only control on the closed box: tap it (`box-card-turn`) and it lifts and turns
+ * to its back, which holds "Open the box" (`open-box`). A click before hydration does nothing, so tap again
+ * until the button shows. With `keyboard`, Enter on the focused card.
  */
-export async function openCard(page: Page) {
+export async function turnCard(page: Page, opts: { keyboard?: boolean } = {}) {
   const carton = page.getByTestId("carton").first();
   await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
-  await expect(page.getByTestId("box-card").first()).toBeVisible();
+  const open = page.getByTestId("open-box").first();
+  if (opts.keyboard) {
+    await expect(page.getByTestId("box-card-turn").first()).toBeFocused({ timeout: 60_000 });
+    await page.keyboard.press("Enter");
+  }
+  await expect(async () => {
+    if ((await carton.getAttribute("data-card", { timeout: 1_000 })) !== "turned") await page.getByTestId("box-card-turn").first().click({ timeout: 2_000 });
+    await expect(open).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+  return open;
+}
+/** Keyboard only: Enter on the focused card turns it, then Enter on the focused "Open the box". */
+export async function openCardByKeyboard(page: Page) {
+  await expect(page.getByTestId("box-card-turn")).toBeFocused({ timeout: 60_000 });
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 5_000 });
+  await page.keyboard.press("Enter");
+}
+/**
+ * Wait for the closed carton (both moods look the same here), turn the card and press "Open the box". A
+ * click before hydration does nothing, so press again while the Player is still at scene `box`.
+ */
+export async function openCard(page: Page) {
+  await expect(page.getByTestId("box-card").first()).toBeVisible({ timeout: 60_000 });
   const player = page.getByTestId("player").first();
   await expect(async () => {
-    if ((await player.getAttribute("data-scene", { timeout: 1_000 })) === "box") await page.getByTestId("open-box").click({ timeout: 2_000 });
+    if ((await player.getAttribute("data-scene", { timeout: 1_000 })) === "box") {
+      const open = await turnCard(page);
+      await open.click({ timeout: 2_000 });
+    }
     await expect(player).not.toHaveAttribute("data-scene", "box", { timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -491,10 +518,12 @@ export async function waitHand(page: Page, kind: "wrong" | "tooEasy") {
 export async function startJumpscarePreview(page: Page) {
   await page.getByTestId("preview-jumpscare").click();
   const gate = page.getByTestId("open-box").first();
+  const turn = page.getByTestId("box-card-turn").first();
   await expect(async () => {
     const now = await scene(page);
     if (now === "hand" || now === "aftermath") return;
     if (await gate.isVisible()) await gate.click({ timeout: 2_000 });
+    else if (await turn.isVisible()) await turn.click({ timeout: 2_000 });
     await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", /^(head|hand|aftermath)$/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -587,7 +616,7 @@ export async function showsLivesIndicator(page: Page): Promise<string | null> {
 export async function closedBoxSnapshot(page: Page) {
   const carton = page.getByTestId("carton");
   await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
-  await expect(page.getByTestId("open-box")).toBeVisible();
+  await expect(page.getByTestId("box-card-turn")).toBeVisible();
   // Let the card fit its text.
   await page.waitForTimeout(400);
   return carton.evaluate((el) => ({
