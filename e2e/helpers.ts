@@ -263,33 +263,41 @@ export function wrongLetters(word: string, n: number = normWord(word).length): s
 export const wrongKey = (word: string) => wrongLetters(word).join("");
 
 /**
- * The card on the lid is the only control on the closed box: tap it (`box-card-turn`) and it lifts and turns
- * to its back, which holds "Open the box" (`open-box`). A click before hydration does nothing, so tap again
- * until the button shows. With `keyboard`, Enter on the focused card.
+ * The greeting card on the table is the only control on the closed box (`box-card-turn`): the first tap holds
+ * it up in the middle of the screen (carton `data-card=front`), the next turns it over (`back`), and then
+ * "Open the gift" (`open-box`) shows under it. A click before hydration does nothing, so tap again until the
+ * button shows. Returns the button.
  */
-export async function turnCard(page: Page, opts: { keyboard?: boolean } = {}) {
+export async function turnCard(page: Page) {
   const carton = page.getByTestId("carton").first();
   await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
   const open = page.getByTestId("open-box").first();
-  if (opts.keyboard) {
-    await expect(page.getByTestId("box-card-turn").first()).toBeFocused({ timeout: 60_000 });
-    await page.keyboard.press("Enter");
-  }
   await expect(async () => {
-    if ((await carton.getAttribute("data-card", { timeout: 1_000 })) !== "turned") await page.getByTestId("box-card-turn").first().click({ timeout: 2_000 });
-    await expect(open).toBeVisible({ timeout: 1_500 });
+    const at = await carton.getAttribute("data-card", { timeout: 1_000 });
+    if (at === "table" || at === "front") await page.getByTestId("box-card-turn").first().click({ timeout: 2_000 });
+    await expect(carton).toHaveAttribute("data-card", "back", { timeout: 1_500 });
+    await expect(open).toBeVisible({ timeout: 2_500 });
   }).toPass({ timeout: 30_000 });
   return open;
 }
-/** Keyboard only: Enter on the focused card turns it, then Enter on the focused "Open the box". */
+/**
+ * Keyboard only: Enter on the focused card holds it up, Enter again turns it over, Tab reaches "Open the
+ * gift", and Enter opens the box.
+ */
 export async function openCardByKeyboard(page: Page) {
+  const carton = page.getByTestId("carton").first();
   await expect(page.getByTestId("box-card-turn")).toBeFocused({ timeout: 60_000 });
   await page.keyboard.press("Enter");
+  await expect(carton).toHaveAttribute("data-card", "front", { timeout: 5_000 });
+  await page.keyboard.press("Enter");
+  await expect(carton).toHaveAttribute("data-card", "back", { timeout: 5_000 });
+  await expect(page.getByTestId("open-box")).toBeVisible({ timeout: 5_000 });
+  await page.keyboard.press("Tab");
   await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 5_000 });
   await page.keyboard.press("Enter");
 }
 /**
- * Wait for the closed carton (both moods look the same here), turn the card and press "Open the box". A
+ * Wait for the closed carton (both moods look the same here), turn the card and press "Open the gift". A
  * click before hydration does nothing, so press again while the Player is still at scene `box`.
  */
 export async function openCard(page: Page) {

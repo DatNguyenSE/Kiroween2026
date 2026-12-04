@@ -6,12 +6,12 @@ export const metadata = { title: "Key review | Wish & Dread", robots: { index: f
 
 /**
  * Local review page for the KeyModal. Off in production.
- *   /dev/key?state=locked|unlocked&length=4   optional &reduced=1
+ *   /dev/key?state=locked|unlocked&length=4   optional &reduced=1 &theme=halloween
  */
 export default async function KeyReviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ state?: string; length?: string; reduced?: string }>;
+  searchParams: Promise<{ state?: string; length?: string; reduced?: string; theme?: string }>;
 }) {
   if (isProduction()) {
     return (
@@ -24,5 +24,5 @@ export default async function KeyReviewPage({
   const state = q.state === "unlocked" ? "unlocked" : "locked";
   const n = Number.parseInt(q.length ?? "", 10);
   const length = Number.isFinite(n) ? Math.min(12, Math.max(3, n)) : 4;
-  return <KeyReview initialState={state} length={length} reduced={q.reduced === "1"} />;
+  return <KeyReview initialState={state} length={length} reduced={q.reduced === "1"} theme={q.theme === "halloween" ? "halloween" : "christmas"} />;
 }

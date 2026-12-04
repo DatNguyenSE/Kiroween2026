@@ -442,6 +442,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const spiritSfx = useCallback((n: string) => {
     if (isSfxName(n)) sfx.current?.play(n);
   }, []);
+  // The carton-flow board keeps only the wood-on-wood scrape of the planchette (team decision 2026-12-03:
+  // no whispers, hisses or heartbeat while the Recipient plays the board).
+  const boardSfx = useCallback((n: string) => {
+    if (n === "scrape") sfx.current?.play("scrape");
+  }, []);
   // Stable, so the board does not restart its loops on every render.
   const spiritLoop = useCallback((n: string) => {
     if (!isSfxName(n)) return null;
@@ -779,8 +784,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         word={secret}
         clue={spirit.clue}
         reduced={reduced}
-        sfx={spiritSfx}
-        sfxLoop={spiritLoop}
+        sfx={boardSfx}
         onResult={() => undefined}
         onEntered={onBoardEntered}
       />
@@ -815,6 +819,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         key={`key-${keyState}-${state.run}-${state.attempts}`}
         state={keyState}
         length={secret.length}
+        theme={card.theme === "halloween" ? "halloween" : "christmas"}
         reduced={reduced}
         sfx={boxSfx}
         onSummon={() => dispatch({ type: "SUMMON" })}

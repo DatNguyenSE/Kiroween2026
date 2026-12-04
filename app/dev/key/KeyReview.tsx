@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyModal, type KeyState } from "@/components/player/key/KeyModal";
 import { createSfx, isSfxName, type Sfx } from "@/components/player/sfx";
 
-export function KeyReview({ initialState, length, reduced }: { initialState: KeyState; length: number; reduced: boolean }) {
+export function KeyReview({ initialState, length, reduced, theme }: { initialState: KeyState; length: number; reduced: boolean; theme: "christmas" | "halloween" }) {
   const sfx = useRef<Sfx | null>(null);
   const [state, setState] = useState<KeyState>(initialState);
   const [open, setOpen] = useState(true);
@@ -73,6 +73,7 @@ export function KeyReview({ initialState, length, reduced }: { initialState: Key
         <KeyModal
           state={state}
           length={length}
+          theme={theme}
           reduced={reduced}
           sfx={play}
           onSummon={() => {

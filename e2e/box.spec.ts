@@ -144,7 +144,7 @@ for (const occasion of OCCASIONS) {
     await expect(card).toContainText(OPENING[occasion]);
     await expect(card).toContainText("From Alex");
     await expect(carton).not.toContainText(/scare|horror|warning|jumpscare|spirit board|secret word|demon|key/i);
-    await expect(page.getByTestId("open-box")).toHaveText("Open the box");
+    await expect(page.getByTestId("box-card-turn")).toHaveAccessibleName("Pick up the card");
     expect(await playingVideos(page)).toBe(0);
     expect(values((await readSeen(page)).scene)[0]).toBe("box");
 
@@ -369,12 +369,12 @@ test("no horizontal scroll at 360 px on the closed box, the Wish opening, the ke
     await noHorizontalScroll(page, `${occasion} closed box`);
     const turn = (await page.getByTestId("box-card-turn").boundingBox())!;
     expect(turn.height, "the card on the lid is at least 44 px tall").toBeGreaterThanOrEqual(44);
-    // Turned, the card stays on screen and its "Open the box" is at least 44 px tall.
+    // Held up and turned, the card stays on screen and "Open the gift" is at least 44 px tall.
     await turnCard(page);
     await page.waitForTimeout(700);
     await noHorizontalScroll(page, `${occasion} turned card`);
     const open = (await page.getByTestId("open-box").boundingBox())!;
-    expect(open.height, "Open the box is at least 44 px tall").toBeGreaterThanOrEqual(44);
+    expect(open.height, "Open the gift is at least 44 px tall").toBeGreaterThanOrEqual(44);
     const card = (await page.getByTestId("box-card").boundingBox())!;
     expect(card.x, "the card stays on screen").toBeGreaterThanOrEqual(-1);
     expect(card.x + card.width).toBeLessThanOrEqual(361);
