@@ -426,13 +426,18 @@ body:has(.cr[data-mood="dread"]) {
   }
 }
 @media (min-width: 1100px) {
+  /* Only the Style step shows the card editor beside the form; the other steps keep the form alone. */
   .creator.wizard {
-    grid-template-columns: 200px minmax(0, 1fr) 320px;
-    grid-template-areas: "rail panel preview";
+    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-areas: "rail panel";
+  }
+  .creator.wizard:not([data-step="style"]) .wz-panel {
+    max-width: 760px;
   }
   /* On the Style step the preview is the editor, so it gets half the room. */
   .creator.wizard[data-step="style"] {
     grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "rail panel preview";
   }
   .wz-preview {
     position: sticky;

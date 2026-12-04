@@ -742,8 +742,9 @@ export function Creator({ mood, initialOccasion }: Props) {
         </div>
       </section>
 
-      {/* The card as it stands, on every step. On the Style step it becomes the editor. */}
-      <aside className="wz-preview" aria-labelledby="wz-preview-h" data-editable={editable || undefined}>
+      {/* The card editor, only on the Style step, where the sender drags the words into place. */}
+      {editable && (
+      <aside className="wz-preview" aria-labelledby="wz-preview-h" data-editable>
         <h2 id="wz-preview-h" className="wz-preview-h">
           {editable ? "Drag your words into place" : "Your card so far"}
         </h2>
@@ -799,6 +800,7 @@ export function Creator({ mood, initialOccasion }: Props) {
           </div>
         </div>
       </aside>
+      )}
 
       {preview && (
         <div className="modal" role="dialog" aria-modal="true" aria-label={preview === "full" ? "Full preview" : "Jumpscare preview"} data-testid="preview-modal">

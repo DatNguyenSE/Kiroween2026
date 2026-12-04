@@ -580,12 +580,10 @@ describe("carton box flow (rituals contract, Carton box sprint)", () => {
     expect(again).toMatchObject({ scene: "board", attempts: 1, scareKind: null, run: s.run });
   });
 
-  it("the right key: lettered -> letterDrop -> head (tooEasy) -> hand -> aftermath, where only Read works", () => {
+  it("the right key: lettered (the letter) -> head (tooEasy) -> hand -> aftermath, with no letter drop", () => {
     let s = go([key(true)], keyOpen);
     expect(s).toMatchObject({ scene: "lettered", scareKind: "tooEasy" });
     s = go([done("lettered")], s);
-    expect(s.scene).toBe("letterDrop");
-    s = go([done("letterDrop")], s);
     expect(s).toMatchObject({ scene: "head", scareKind: "tooEasy" });
     s = go([done("head"), { type: "HAND_IMPACT" }], s);
     expect(s).toMatchObject({ scene: "aftermath", scareKind: "tooEasy" });

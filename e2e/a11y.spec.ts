@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { fillBasics, openCard, passDread, publish, readAfterScare, retryAfterScare, summonDemon } from "./helpers";
+import { fillBasics, openCard, openCardByKeyboard, passDread, publish, readAfterScare, retryAfterScare, summonDemon } from "./helpers";
 
 // Req 22, 8.6, 8.10: narrow screens, keyboard only, reduced motion, axe scan.
 test("no horizontal scroll at 360 px and no serious axe violations", async ({ page }) => {
@@ -21,8 +21,7 @@ test("a Dread card works with the keyboard only: Open the box, sound, the spirit
   await fillBasics(page, { recipient: "Kai", occasion: "halloween", spiritWord: "owl" });
   const link = await publish(page);
   await page.goto(link);
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   // The locked key modal: Enter on the focused "Summon the demon".
   await summonDemon(page, { keyboard: true });
   // Mute is keyboard reachable on the board; Dread has no Skip.
@@ -46,8 +45,7 @@ test("the judges' letter works with the keyboard only: Open the box, spell KIRO,
   test.setTimeout(120_000);
   await page.goto("/demo");
   await expect(page.getByTestId("box-card")).toContainText("For the Kiroween judges", { timeout: 60_000 });
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   await passDread(page, { word: "KIRO", answer: "right", keyboard: true });
   await readAfterScare(page, { keyboard: true });
   await expect(page.getByTestId("final-card")).toContainText("Thank you for opening this letter");

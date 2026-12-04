@@ -56,9 +56,10 @@
  *
  * entry="spell" with `liar` (the carton Dread board, "the lying demon"): as spell, plus the demon. Phase `demon`
  * first (data-phase="demon"): the planchette spells the word REVERSED by itself, exactly as in after-demon,
- * while nothing can be entered. Two blood-ink hints sit under the clue ("Don't trust the demon." and "The
- * opposite of a lie is the truth."); there is no demon line. Then phase `entry`: a held planchette is pulled
- * toward the demon's letter for the current position (not a random letter), and after a random gap
+ * while nothing can be entered. There is no demon line; the two hints ("Don't trust the demon." and "The
+ * opposite of a lie is the truth.") are written on the wall above the box by CartonScene. Then phase
+ * `entry`: a held planchette is tugged toward the demon's letter for the current position (capped at
+ * HELD_PULL_MAX of a letter, and never while the hand rests on a letter), and after a random gap
  * (LURE_EVERY_MS) a planchette nobody holds slides by itself to that letter, rests on it trembling, and slides
  * back to its start. The lure never selects a letter; grabbing, tapping or typing cancels it.
  *
@@ -129,6 +130,14 @@ const TABLE_TILT_DEG = 22;
 const TABLE_PERSPECTIVE = 2.4;
 /** Spell: how hard the ghost pulls a held planchette toward a wrong letter (share of the distance). */
 const HELD_PULL = 0.2;
+/** Spell: the held pull moves the planchette at most this share of a letter's select radius. */
+const HELD_PULL_MAX = 0.8;
+/** Spell, held: resting this long selects; the eye catches letters within REACH x selectR and keeps the
+ * letter it is resting on until HOLD x selectR, and a slow hand (under SLOW board units a frame) still rests. */
+const SPELL_DWELL_MS = 550;
+const SPELL_REACH = 1.3;
+const SPELL_HOLD = 1.7;
+const SPELL_SLOW = 2.4;
 /** Liar: a planchette nobody holds is lured to the demon's letter after a random gap in this range (ms). */
 const LURE_EVERY_MS = [4000, 6000] as const;
 /** Liar: the lure's glide to the letter and its rest there, before it slides home. */
@@ -567,8 +576,19 @@ export function SpiritBoard({
           setState((st) => (st === "drifting" ? "asking" : st));
         } else {
           const pull = smooth(k / 0.35) * (1 - smooth((k - 0.82) / 0.18)) * d.strength;
-          tx += (d.toward.x - tx) * pull;
-          ty += (d.toward.y - ty) * pull;
+          let ox = (d.toward.x - tx) * pull;
+          let oy = (d.toward.y - ty) * pull;
+          if (props.current.spell) {
+            // Spell: a tug the hand feels, never strong enough to drag the eye off the letter it rests on.
+            const ol = Math.hypot(ox, oy);
+            const cap = lay.selectR * HELD_PULL_MAX;
+            if (ol > cap) {
+              ox *= cap / ol;
+              oy *= cap / ol;
+            }
+          }
+          tx += ox;
+          ty += oy;
           tremble = pull;
         }
       }
@@ -682,7 +702,25 @@ export function SpiritBoard({
       // board crept by itself, nothing is chosen until they take hold again.
       // Spell: only a held planchette selects by resting.
       if (!s.done && (s.mode === "drag" || (!props.current.spell && s.mode === "rest" && !s.crept && !s.drift))) {
-        const g = speed < 1.2 ? letterAt(lay, s.pos.x, s.pos.y) : null;
+        const sp = props.current.spell;
+        const slow = speed < (sp ? SPELL_SLOW : 1.2);
+        let g: ReturnType<typeof letterAt> = null;
+        if (sp) {
+          // Spell: keep the letter already being rested on while the eye stays near it, else the nearest
+          // letter within a wider reach (the tilted board shrinks the letters on screen).
+          const cur = s.dwell.ch ? glyphOf(lay, s.dwell.ch) : undefined;
+          if (cur && Math.hypot(cur.x - s.pos.x, cur.y - s.pos.y) <= lay.selectR * SPELL_HOLD) g = cur;
+          else {
+            let best = lay.selectR * SPELL_REACH;
+            for (const c of lay.letters) {
+              const dd = Math.hypot(c.x - s.pos.x, c.y - s.pos.y);
+              if (dd <= best) {
+                best = dd;
+                g = c;
+              }
+            }
+          }
+        } else if (slow) g = letterAt(lay, s.pos.x, s.pos.y);
         if (s.lock) {
           const lg = glyphOf(lay, s.lock.ch);
           if (!lg || Math.hypot(lg.x - s.pos.x, lg.y - s.pos.y) > lay.selectR * 1.3) s.lock = null;
@@ -690,12 +728,15 @@ export function SpiritBoard({
         }
         // Spell: the spirit's pull never chooses for the recipient.
         const pulled = props.current.spell && s.drift && g?.ch === s.drift.ch;
-        const blocked = pulled || (s.lock && g?.ch === s.lock.ch && s.lock.ms < SPIRIT.dwellMs * 1.5);
+        const dwellMs = sp ? SPELL_DWELL_MS : SPIRIT.dwellMs;
+        const blocked = pulled || (s.lock && g?.ch === s.lock.ch && s.lock.ms < dwellMs * 1.5);
         if (g && !blocked) {
-          s.dwell = s.dwell.ch === g.ch ? { ch: g.ch, ms: s.dwell.ms + dt } : { ch: g.ch, ms: 0 };
-          if (s.dwell.ms >= SPIRIT.dwellMs) select(g.ch, "dwell");
+          if (s.dwell.ch !== g.ch) s.dwell = { ch: g.ch, ms: 0 };
+          // Spell: a hand moving fast only pauses the count; it does not start over.
+          else if (slow) s.dwell.ms += dt;
+          if (s.dwell.ms >= dwellMs) select(g.ch, "dwell");
         } else s.dwell = { ch: "", ms: 0 };
-        if (root) root.style.setProperty("--dwell", (s.dwell.ch ? Math.min(1, s.dwell.ms / SPIRIT.dwellMs) : 0).toFixed(3));
+        if (root) root.style.setProperty("--dwell", (s.dwell.ch ? Math.min(1, s.dwell.ms / dwellMs) : 0).toFixed(3));
       } else if (root) root.style.setProperty("--dwell", "0");
     };
     raf = requestAnimationFrame(tick);
@@ -732,6 +773,8 @@ export function SpiritBoard({
       }
       // Spell: only while the recipient holds it, as a resistance; never by itself.
       if (soft && s.mode !== "drag") return;
+      // Spell: no tug while the hand rests on a letter; it would only stop the choice.
+      if (soft && s.dwell.ms > 0) return;
       if (s.done || (!s.awake && !soft) || s.drift || s.mode === "shove" || now - s.lastDriftAt < every) return;
       const lay = layoutRef.current;
       let toward: { ch: string; x: number; y: number } | undefined;
@@ -1079,22 +1122,7 @@ export function SpiritBoard({
               {clue}
             </p>
             {/* On the smallest boards the rule would run into YES and NO: screen readers still get it. */}
-            {liar && (
-              // The demon's board: the two hints scrawled in blood under the clue, in place of the rule.
-              <div className="spirit-hints spirit-hints-clue" data-testid="spirit-hints">
-                <p className="spirit-hint spirit-hint-a">
-                  Don&apos;t trust the demon.
-                  <i className="spirit-drip" style={{ left: "22%", ["--drip" as string]: "9px" } as CSSProperties} aria-hidden="true" />
-                  <i className="spirit-drip" style={{ left: "70%", ["--drip" as string]: "6px", animationDelay: "0.7s" } as CSSProperties} aria-hidden="true" />
-                </p>
-                <p className="spirit-hint spirit-hint-b">
-                  The opposite of a lie is the truth.
-                  <i className="spirit-drip" style={{ left: "34%", ["--drip" as string]: "7px", animationDelay: "0.3s" } as CSSProperties} aria-hidden="true" />
-                  <i className="spirit-drip" style={{ left: "86%", ["--drip" as string]: "10px", animationDelay: "1.1s" } as CSSProperties} aria-hidden="true" />
-                </p>
-              </div>
-            )}
-            <p className={liar || boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
+            <p className={boardW < (isLid ? 480 : 320) ? "visually-hidden" : "spirit-rule"}>
               {unjudged
                 ? "The box opens only for the true word."
                 : isLid

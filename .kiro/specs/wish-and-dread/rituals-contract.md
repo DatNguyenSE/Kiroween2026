@@ -373,7 +373,7 @@ Tap "Open the box" -> the lid swings open on its hinges with a real wood creak, 
 ```tsx
 <KeyModal state="locked" | "unlocked" length={number} reduced sfx onSummon onSubmit={(value: string) => void} />
 ```
-- A real modal (`role="dialog"`, `aria-modal`, focus trapped, returns focus). Looks like an old brass padlock plate or a carved wooden plaque with a keyhole, not a web form. Testids `key-modal` with `data-state`, `key-input` (disabled and blurred when locked), `key-summon` ("Summon the demon", only when locked), `key-submit` ("Open the box", only when unlocked). The input accepts letters only, uppercases, max `length`; submit on Enter.
+- A real modal (`role="dialog"`, `aria-modal`, focus trapped, returns focus). Looks like a small chalkboard card cut from the top of the greeting card's back for the occasion (holly and a bauble for Christmas, webs, the moon and bats for Halloween), with chalk lettering and chalk blanks for the letters, not a web form. No chain, padlock or keyhole (team decision 2026-12-03). Testids `key-modal` with `data-state`, `key-input` (disabled and blurred when locked), `key-summon` ("Summon the demon", only when locked), `key-submit` ("Open the box", only when unlocked). The input accepts letters only, uppercases, max `length`; submit on Enter.
 
 `components/player/spirit/SpiritBoard.tsx` changes (Board agent):
 - New props `demonWord` (the word to spell reversed), `entry="free" | "after-demon"` (default free = current behavior), `onEntered={(value: string) => void}` (fires once when N letters are in; with `entry="after-demon"` the board no longer judges letters one by one).

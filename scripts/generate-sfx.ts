@@ -318,6 +318,41 @@ const SFX: Sfx[] = [
       `[rip][crack]amix=inputs=2:normalize=0,afade=t=out:st=1.3:d=0.3,${RITUAL_TAIL}`,
     ].join(";"),
   },
+  {
+    // The greeting card lifted off the tablecloth (and laid back down): a soft dry slide of card stock on
+    // cloth, then a faint papery tick as it leaves the table.
+    name: "cardlift",
+    seconds: 0.35,
+    lufs: -27,
+    graph: [
+      "anoisesrc=d=0.35:c=pink:a=0.8:seed=61,highpass=f=900,lowpass=f=6000,volume='min(1,t/0.05)*if(lt(t,0.16),1,exp(-(t-0.16)*28))':eval=frame[slide]",
+      "aevalsrc='0.35*gte(t,0.15)*(2*random(0)-1)*exp(-420*(t-0.15))':d=0.35:s=48000,highpass=f=1800[tick]",
+      `[slide][tick]amix=inputs=2:normalize=0,afade=t=out:st=0.28:d=0.07,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // The card turned over in the air: a quick swish of air with a light flick of the stiff card at the end.
+    name: "cardflip",
+    seconds: 0.4,
+    lufs: -26,
+    graph: [
+      "anoisesrc=d=0.4:c=white:a=0.7:seed=63,bandpass=f=2400:w=2600,volume='pow(sin(PI*min(1,t/0.26)),2)*if(lt(t,0.26),1,0)':eval=frame[swish]",
+      "aevalsrc='0.5*gte(t,0.24)*((2*random(1)-1)*exp(-600*(t-0.24))+0.6*sin(2*PI*1350*(t-0.24))*exp(-90*(t-0.24)))':d=0.4:s=48000,highpass=f=700[flick]",
+      `[swish][flick]amix=inputs=2:normalize=0,afade=t=out:st=0.34:d=0.06,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
+  {
+    // "Summon the demon": one deep boom from under the table, as if something woke, with a slow low tail.
+    // No hiss and no breath.
+    name: "summon",
+    seconds: 1.4,
+    lufs: -20,
+    graph: [
+      "aevalsrc='(0.9*sin(2*PI*(46*t+5*(1-exp(-6*t))))+0.45*sin(2*PI*(69*t+5*(1-exp(-6*t)))))*(1-exp(-120*t))*exp(-2.6*t)':d=1.4:s=48000[boom]",
+      "anoisesrc=d=1.4:c=brown:a=0.6:seed=65,lowpass=f=260,volume='(1-exp(-40*t))*exp(-3.2*t)':eval=frame[rumble]",
+      `[boom][rumble]amix=inputs=2:normalize=0,lowpass=f=900,afade=t=out:st=1.1:d=0.3,${RITUAL_TAIL}`,
+    ].join(";"),
+  },
 ];
 
 /** Knocks for "rattle": about 11 irregular hits on the box walls, low and woody, the middle ones loudest. */
@@ -379,7 +414,9 @@ async function fileSeconds(file: string): Promise<number | null> {
 async function main() {
   fs.mkdirSync(OUT, { recursive: true });
   const fails: string[] = [];
-  for (const s of SFX) {
+  // `npm run sfx:generate -- cardlift cardflip` rebuilds only the named sounds.
+  const only = new Set(process.argv.slice(2));
+  for (const s of SFX.filter((x) => only.size === 0 || only.has(x.name))) {
     const file = path.join(OUT, `${s.name}.m4a`);
     const peak = AUDIO.peakCapDbtp - 1;
     const res = await ffmpeg([

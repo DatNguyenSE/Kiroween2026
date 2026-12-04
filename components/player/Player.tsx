@@ -101,6 +101,20 @@ export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "d
 }
 
 /** How long the light takes to reach a scene's value. */
+/** Runs `fn` once, `delayMs` from now, in the next idle period (or right away where idle callbacks are missing,
+ *  as in Safari). Returns a cancel function. */
+function whenIdle(fn: () => void, delayMs: number): () => void {
+  let idle = 0;
+  const t = window.setTimeout(() => {
+    if ("requestIdleCallback" in window) idle = window.requestIdleCallback(fn, { timeout: 1500 });
+    else fn();
+  }, delayMs);
+  return () => {
+    window.clearTimeout(t);
+    if (idle && "cancelIdleCallback" in window) window.cancelIdleCallback(idle);
+  };
+}
+
 function lightFadeMs(scene: Scene): number {
   if (scene === "jolt" || scene === "keyLocked" || scene === "locked") return GLOOM_FADE_MS;
   if (scene === "opening") return 900;
@@ -442,6 +456,11 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const spiritSfx = useCallback((n: string) => {
     if (isSfxName(n)) sfx.current?.play(n);
   }, []);
+  // The carton-flow board keeps only the wood-on-wood scrape of the planchette (team decision 2026-12-03:
+  // no whispers, hisses or heartbeat while the Recipient plays the board).
+  const boardSfx = useCallback((n: string) => {
+    if (n === "scrape") sfx.current?.play("scrape");
+  }, []);
   // Stable, so the board does not restart its loops on every render.
   const spiritLoop = useCallback((n: string) => {
     if (!isSfxName(n)) return null;
@@ -468,6 +487,15 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   };
   const boxSfx = useCallback((n: string) => {
     if (isSfxName(n)) sfx.current?.play(n);
+  }, []);
+  // The card on the table is the first thing the Recipient touches, so its tap turns sound on (it used to be
+  // "Open the box"; team decision 2026-12-04: the card is heard when it is picked up and turned over).
+  const cardSfx = useCallback((n: string) => {
+    if (!isSfxName(n)) return;
+    const fx = (sfx.current ??= createSfx());
+    fx.unlock();
+    fx.setMuted(false);
+    fx.play(n);
   }, []);
   const onStageDone = useCallback((stage: CartonStage) => {
     if (CARTON_DONE_STAGES.includes(stage)) dispatch({ type: "STAGE_DONE", stage: stage as CartonDoneStage });
@@ -520,9 +548,27 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // board: warm up the hand while the recipient spells. Put focus on the board when nothing holds it (the
   // board itself focuses its hidden input on devices with a fine pointer).
   // The wooden box board first lets the demon spell (data-phase "demon"), so focus waits for the entry phase.
+  // The hand's three.js code and shader warm-up block the main thread for about 250 ms, which made the board
+  // stutter as it slid in. It now loads while the locked key modal waits for "Summon the demon" (idle time),
+  // and on the board only after the demon has spelled (as a fallback for a fast click).
+  // It starts at the jolt (the lid jumps and the room dims, nothing to click), so it is done before the
+  // Recipient can reach "Summon the demon".
+  const warmEarly = card.mood === "dread" && (scene === "jolt" || scene === "keyLocked");
+  useEffect(() => {
+    if (!warmEarly) return;
+    return whenIdle(() => {
+      // The board photos too, decoded off the main thread before the board slides in.
+      for (const src of ["/photo/spirit/board.webp", "/photo/spirit/board-tall.webp"]) {
+        const img = new Image();
+        img.src = src;
+        void img.decode().catch(() => undefined);
+      }
+      void preloadHand();
+    }, 0);
+  }, [warmEarly]);
   useEffect(() => {
     if (scene !== "board") return;
-    void preloadHand();
+    const cancelWarm = whenIdle(() => void preloadHand(), 6000);
     const focusBoard = () => {
       const a = document.activeElement;
       if (a && a !== document.body && a.isConnected && !(a as HTMLInputElement).disabled) return;
@@ -549,6 +595,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       mo.observe(el, { attributes: true, attributeFilter: ["data-phase"] });
     });
     return () => {
+      cancelWarm();
       cancelAnimationFrame(raf);
       mo?.disconnect();
     };
@@ -660,8 +707,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
           recipientName={card.recipientName}
           ghostText={ghost ?? ""}
           reduced={reduced}
-          // The wooden box: a wrong answer offers only Try again; "too easy" only Read the letter.
+          // The wooden box: a wrong answer offers only Try again. "Too easy" ends here with one link to the Dread
+          // creator (team decision 2026-12-04: the final message was on the letter, so no final card follows).
           hideRead={state.box && state.scareKind === "wrong"}
+          onward={state.box && mode !== "preview" ? { label: "Prank someone else", href: "/create?mood=dread" } : undefined}
           onTryAgain={() => dispatch({ type: "RETRY" })}
           onRead={() => dispatch({ type: "READ" })}
           // The Creator preview covers its own Close button with this overlay, so the Sender gets one here.
@@ -779,8 +828,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         word={secret}
         clue={spirit.clue}
         reduced={reduced}
-        sfx={spiritSfx}
-        sfxLoop={spiritLoop}
+        sfx={boardSfx}
         onResult={() => undefined}
         onEntered={onBoardEntered}
       />
@@ -801,8 +849,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         recipientName={card.recipientName}
         senderName={card.senderName}
         cardText={card.openingText}
+        finalMessage={card.finalMessage}
         reduced={reduced}
         sfx={boxSfx}
+        cardSfx={cardSfx}
         onOpenRequest={openBox}
         onStageDone={onStageDone}
         board={boardNode}
@@ -815,6 +865,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         key={`key-${keyState}-${state.run}-${state.attempts}`}
         state={keyState}
         length={secret.length}
+        theme={card.theme === "halloween" ? "halloween" : "christmas"}
         reduced={reduced}
         sfx={boxSfx}
         onSummon={() => dispatch({ type: "SUMMON" })}

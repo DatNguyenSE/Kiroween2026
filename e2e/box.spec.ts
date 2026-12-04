@@ -8,6 +8,8 @@ import {
   gotoSample,
   OCCASIONS,
   openCard,
+  openCardByKeyboard,
+  turnCard,
   openSample,
   passDread,
   playingVideos,
@@ -142,7 +144,7 @@ for (const occasion of OCCASIONS) {
     await expect(card).toContainText(OPENING[occasion]);
     await expect(card).toContainText("From Alex");
     await expect(carton).not.toContainText(/scare|horror|warning|jumpscare|spirit board|secret word|demon|key/i);
-    await expect(page.getByTestId("open-box")).toHaveText("Open the box");
+    await expect(page.getByTestId("box-card-turn")).toHaveAccessibleName("Pick up the card");
     expect(await playingVideos(page)).toBe(0);
     expect(values((await readSeen(page)).scene)[0]).toBe("box");
 
@@ -245,40 +247,40 @@ test("Dread: the right key raises the card, drops it, then the head and the hand
   await summonDemon(page);
   await spellOnBoard(page, WORD);
   await enterKey(page, WORD);
-  // The flaps open and the card rises in front of the viewer with the opening text.
+  // The box opens and the letter with the final message jumps out over it; the card stays on the table.
   await waitScene(page, "lettered", 10_000);
   await waitStage(page, "lettered", 5_000);
-  await expect(page.getByTestId("carton")).toHaveAttribute("data-card", "raised");
-  await expect(page.getByTestId("box-card")).toContainText(openingText);
+  await expect(page.getByTestId("box-letter")).toBeVisible();
+  await expect(page.getByTestId("box-letter")).toContainText("Dear Mia,");
+  await expect(page.getByTestId("carton")).toHaveAttribute("data-card", "table");
   await expect(page.getByTestId("hand-scare")).toHaveCount(0);
-  // It drops, the box shuts, then the head and the hand anyway.
-  await waitStage(page, "letterDrop", CARTON.lettered + 10_000);
-  await waitStage(page, /^(head|burst)$/, CARTON.letterDrop + 10_000);
+  // The letter vanishes at once, the head is already there, then the hand anyway.
+  await waitStage(page, /^(head|burst)$/, CARTON.lettered + 10_000);
+  await expect(page.getByTestId("box-letter")).toHaveCount(0);
   await waitHand(page, "tooEasy");
   await waitScareMessage(page, "tooEasy", "Mia");
   const seen = await readSeen(page);
   expect(values(seen.key)).toEqual(["locked", "unlocked"]);
   expect(
-    isSubsequence(["box", "keyLocked", "board", "boxFront", "keyOpen", "lettered", "letterDrop", "head", "hand", "aftermath"], values(seen.scene)),
+    isSubsequence(["box", "keyLocked", "board", "boxFront", "keyOpen", "lettered", "head", "hand", "aftermath"], values(seen.scene)),
     `scenes: ${values(seen.scene).join(" -> ")}`,
   ).toBe(true);
-  expect(isSubsequence(["closed", "jolt", "back", "front", "lettered", "letterDrop", "head"], values(seen.stage)), `stages: ${values(seen.stage).join(" -> ")}`).toBe(true);
+  expect(isSubsequence(["closed", "jolt", "back", "front", "lettered", "head"], values(seen.stage)), `stages: ${values(seen.stage).join(" -> ")}`).toBe(true);
+  expect(values(seen.stage), "no letter drop").not.toContain("letterDrop");
   const letteredAt = at(seen.stage, "lettered");
-  expect(at(seen.stage, "letterDrop") - letteredAt, "the raised card holds about 2 s").toBeGreaterThanOrEqual(CARTON.lettered - 150);
+  expect(at(seen.stage, "head") - letteredAt, "the letter holds about 4 s").toBeGreaterThanOrEqual(CARTON.lettered - 150);
   const headStage = at(seen.stage, "head");
   const handAfter = seen.hand.find((m) => m.t > headStage);
   expect(handAfter, "the hand comes after the head").toBeTruthy();
   expect(handAfter!.t - headStage, "the head stares at least 2 s").toBeGreaterThanOrEqual(2_000);
 
+  // It ends on the scare message with one link, "Prank someone else"; no final card follows.
   await readAfterScare(page);
-  await expect(page.getByTestId("final-card")).toHaveAttribute("data-mood", "dread");
-  const cta = page.getByTestId("prank-cta");
-  await expect(cta).toHaveText("Prank someone else");
-  await expect(cta).toHaveAttribute("href", "/create?mood=dread");
+  await expect(page.getByTestId("final-card")).toHaveCount(0);
   expect((await readSeen(page)).skipInDread, "no Skip anywhere in Dread").toBe(false);
 });
 
-test("Dread: a wrong word, Try again, a wrong key, Try again, then the right key ends on the final card", async ({ page }) => {
+test("Dread: a wrong word, Try again, a wrong key, Try again, then the right key ends on Prank someone else", async ({ page }) => {
   test.setTimeout(300_000);
   await openSample(page, "christmas", "dread");
   await passDread(page, { word: WORD, answer: "wrong-board" });
@@ -287,7 +289,6 @@ test("Dread: a wrong word, Try again, a wrong key, Try again, then the right key
   await retryAfterScare(page);
   await passDread(page, { word: WORD, answer: "right" });
   await readAfterScare(page);
-  await expect(page.getByTestId("prank-cta")).toHaveText("Prank someone else");
   const seen = await readSeen(page);
   expect(values(seen.scene).filter((s) => s === "board").length, "the board came three times").toBe(3);
   expect(seen.skipInDread).toBe(false);
@@ -318,14 +319,12 @@ test("Dread offers no Skip at any step (54.18)", async ({ page }) => {
 test("keyboard only: the Wish box opens with Enter, and the Dread key, board, retry and key work by keyboard (22.2)", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/dev/cards?occasion=christmas&mood=wish");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   await waitScene(page, "final", BOX.wishSurpriseMs + 15_000);
   await expect(page.getByTestId("prank-cta")).toHaveText("Make your own card");
 
   await page.goto("/dev/cards?occasion=halloween&mood=dread");
-  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 60_000 });
-  await page.keyboard.press("Enter");
+  await openCardByKeyboard(page);
   // The focus is trapped in the locked modal: Tab stays on the summon button.
   await waitKeyLocked(page);
   await expect(page.getByTestId("key-summon")).toBeFocused();
@@ -367,8 +366,14 @@ test("no horizontal scroll at 360 px on the closed box, the Wish opening, the ke
     await gotoSample(page, occasion, "wish");
     await page.waitForTimeout(300);
     await noHorizontalScroll(page, `${occasion} closed box`);
+    const turn = (await page.getByTestId("box-card-turn").boundingBox())!;
+    expect(turn.height, "the card on the lid is at least 44 px tall").toBeGreaterThanOrEqual(44);
+    // Held up and turned, the card stays on screen and "Open the gift" is at least 44 px tall.
+    await turnCard(page);
+    await page.waitForTimeout(700);
+    await noHorizontalScroll(page, `${occasion} turned card`);
     const open = (await page.getByTestId("open-box").boundingBox())!;
-    expect(open.height, "Open the box is at least 44 px tall").toBeGreaterThanOrEqual(44);
+    expect(open.height, "Open the gift is at least 44 px tall").toBeGreaterThanOrEqual(44);
     const card = (await page.getByTestId("box-card").boundingBox())!;
     expect(card.x, "the card stays on screen").toBeGreaterThanOrEqual(-1);
     expect(card.x + card.width).toBeLessThanOrEqual(361);

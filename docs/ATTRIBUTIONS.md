@@ -99,6 +99,9 @@ All original, synthesized from noise and sine waves with FFmpeg, then limited an
 | `public/sfx/whoosh.m4a` | The card flying in | same | MIT |
 | `public/sfx/burn.m4a` | The paper burning (Burn_Transform) | same | MIT |
 | `public/sfx/sting.m4a` | The Card_Jumpscare sting | same | MIT |
+| `public/sfx/cardlift.m4a` | The greeting card lifted off the table | same | MIT |
+| `public/sfx/cardflip.m4a` | The greeting card turned over | same | MIT |
+| `public/sfx/summon.m4a` | The low boom of Summon the demon | same | MIT |
 | `public/sfx/unmask.m4a` | The spider drop and wind of the Unmasking on `/` | `scripts/generate-unmask-sound.ts` | MIT |
 
 ## Generated clips and fixtures
@@ -120,7 +123,11 @@ The Christmas and Halloween Templates have no video file: the letters are drawn 
 | `@fontsource/im-fell-english` | IM Fell English | Igino Marini | SIL Open Font License 1.1 |
 | `@fontsource/playfair-display` | Playfair Display (Wish display) | The Playfair Display Project Authors (Claus Eggers Sørensen) | SIL Open Font License 1.1 |
 | `@fontsource/dancing-script` | Dancing Script (Wish script) | The Dancing Script Project Authors (Impallari Type) | SIL Open Font License 1.1 |
+| `@fontsource/caveat` | Caveat (the handwritten letter that jumps out of the box) | The Caveat Project Authors (Impallari Type) | SIL Open Font License 1.1 |
+| `@fontsource/patrick-hand` | Patrick Hand (chalk-style message on the back of the greeting card) | Patrick Wagesreiter | SIL Open Font License 1.1 |
 | `@fontsource/atkinson-hyperlegible` | Atkinson Hyperlegible (UI, editor, errors) | Braille Institute of America | SIL Open Font License 1.1 |
+
+The greeting card faces in `public/photo/card/` (`christmas-front.webp`, `christmas-back.webp`, `halloween-front.webp`, `halloween-back.webp`) were made by and are owned by the Wish & Dread team. `scripts/prepare-cards.ts` only crops them to 3:4 and converts them to WebP.
 
 ## Tools installed at build time (not committed)
 

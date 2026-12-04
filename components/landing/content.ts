@@ -28,6 +28,8 @@ export interface SiteCopy {
   card: { lead: string; title: string; lines: string[] };
   chipsLabel: string;
   howLabel: string;
+  /** One line under How it works. */
+  howTitle: string;
   steps: Step[];
   examplesLabel: string;
   examplesTitle: string;
@@ -49,9 +51,10 @@ export const COPY: Record<Mood, SiteCopy> = {
     card: { lead: "For Mia", title: "Merry Christmas", lines: ["May your days be merry", "and your nights be bright."] },
     chipsLabel: "Browse by occasion",
     howLabel: "How it works",
+    howTitle: "Four steps, about a minute.",
     steps: [
-      { title: "Write your words", body: "Add their name and a message. We suggest one for each occasion, and every word is yours to change." },
-      { title: "Add a clip", body: "Pick one of ours or upload a short video of your own. We check the sound so it is never too loud." },
+      { title: "Who it is for", body: "Type their name and pick the occasion." },
+      { title: "Write your words", body: "An opening line and the message they keep. We suggest one, and every word is yours to change." },
       { title: "Preview it privately", body: "Watch the whole card exactly as they will. Nothing is sent until you say so." },
       { title: "Seal and send", body: "Copy the link or send it by email. It opens like a letter and disappears after seven days." },
     ],
@@ -85,11 +88,12 @@ export const COPY: Record<Mood, SiteCopy> = {
     card: { lead: "For Mia", title: "Merry Christmas", lines: ["He sees you when you're sleeping.", "Leave the door unlocked."] },
     chipsLabel: "Pick your occasion",
     howLabel: "How it works",
+    howTitle: "Four steps. One wrong letter.",
     steps: [
-      { title: "Write something sweet", body: "Their name and a warm message. Nothing about it looks wrong. That is the point." },
-      { title: "Hide the scare", body: "Pick a jumpscare clip. We keep it loud enough to land and soft enough to be safe." },
-      { title: "Rehearse the fright", body: "Watch the whole thing yourself first. Nobody sees it until you send it." },
-      { title: "Seal it and wait", body: "Send the link. The envelope looks innocent. The card vanishes after seven days." },
+      { title: "Pick your victim", body: "Their name and the occasion. A sweet message. Nothing about it looks wrong." },
+      { title: "Hide the secret word", body: "The letter opens only for that word. Leave a clue. One wrong letter and the hand comes for them." },
+      { title: "Rehearse the fright", body: "Try the wrong answer yourself first. Nobody sees it until you send it." },
+      { title: "Hold to seal", body: "Hold the seal, copy the link, send it. The envelope looks innocent. It vanishes after seven days." },
     ],
     examplesLabel: "Examples",
     examplesTitle: "Two seasons. One box. No escape.",

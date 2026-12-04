@@ -1,4 +1,5 @@
-/* KeyModal: a frosted glass panel over the candlelit room. The room, table and box stay visible behind it. */
+/* KeyModal: a small chalkboard card, the same art as the greeting card on the table (public/photo/card). The
+   room, table and box stay visible behind it. */
 
 .key-overlay {
   position: fixed;
@@ -9,133 +10,138 @@
   padding: 16px;
   overflow-y: auto;
 }
-/* A very light scrim, just enough for the panel to read. No blur on the page itself. The fade lives on this
-   pseudo-element, not the overlay: an animated opacity on an ancestor would cut the panel off from the room
-   and its backdrop blur would see nothing. */
+/* A very light scrim, just enough for the card to stand out. The fade lives on this pseudo-element. */
 .key-overlay::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(6, 4, 2, 0.24), rgba(6, 4, 2, 0.08) 70%, transparent);
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(6, 4, 2, 0.3), rgba(6, 4, 2, 0.1) 70%, transparent);
   animation: key-fade 420ms ease-out both;
 }
 
 .key-plaque {
-  --glass-fill: rgba(255, 248, 236, 0.13);
+  /* Per-occasion chalk colours, taken from the card art. */
+  --chalk: #f6eedf;
+  --chalk-dim: rgba(246, 238, 223, 0.62);
+  --chalk-gold: #f2c35b;
+  --slate: #1c2620;
+  --summon: #c8352c;
+  --summon-hi: #e2584c;
   position: relative;
   isolation: isolate;
   width: min(420px, 100%);
-  padding: 22px 22px 24px;
-  border-radius: 20px;
-  color: #fff6e8;
+  min-height: 300px;
+  padding: 92px 24px 26px;
+  border-radius: 14px;
+  color: var(--chalk);
   text-align: center;
-  font-family: var(--font-letter);
-  /* Fallback where backdrop-filter is missing: a more opaque warm-dark fill. */
-  background: rgba(38, 26, 16, 0.86);
-  border: 1px solid rgba(255, 244, 226, 0.22);
-  border-top-color: rgba(255, 248, 236, 0.48);
+  font-family: "Patrick Hand", var(--font-letter);
+  overflow: hidden;
+  background: var(--slate);
+  /* A thin worn edge, like the card's cut edge, and a soft shadow on the room. */
   box-shadow:
-    inset 0 1px 0 rgba(255, 252, 244, 0.28),
-    inset 0 0 0 1px rgba(255, 248, 236, 0.04),
-    inset 0 -18px 32px rgba(255, 200, 140, 0.05),
-    0 18px 44px rgba(0, 0, 0, 0.38),
-    0 4px 12px rgba(0, 0, 0, 0.22);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 0 40px rgba(0, 0, 0, 0.35),
+    0 22px 48px rgba(0, 0, 0, 0.5),
+    0 6px 14px rgba(0, 0, 0, 0.3);
   animation: key-rise 480ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
 }
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .key-plaque {
-    /* Translucent warm fill over a faint dark tint, so light text holds 4.5:1 over bright candle spots. */
-    background:
-      linear-gradient(180deg, rgba(255, 248, 236, 0.16), rgba(255, 248, 236, 0.1)),
-      rgba(22, 14, 8, 0.42);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-  }
-}
-
-/* A soft diagonal highlight across the top of the glass. */
-.key-sheen {
+/* The card art, full width so no corner is cut, fading into the plain slate below it. */
+.key-plaque::before {
+  content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto 0;
   z-index: -1;
-  border-radius: inherit;
+  aspect-ratio: 450 / 340;
   pointer-events: none;
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 32%, transparent 55%),
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 250, 240, 0.08), transparent 70%);
+  background: var(--key-art) center top / 100% auto no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
 }
-
-.key-escutcheon {
-  display: block;
-  width: 44px;
-  height: auto;
-  margin: 0 auto 10px;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.45));
+.key-plaque[data-theme="christmas"] {
+  --slate: #2a2e21;
+  --key-art: url("/photo/card/key-christmas.webp");
 }
-.key-hole-ember {
-  transition: opacity 500ms ease-out;
-  animation: key-ember 2.8s ease-in-out infinite;
+.key-plaque[data-theme="halloween"] {
+  --slate: #241e1d;
+  --chalk-gold: #f0b54a;
+  --summon: #d9692a;
+  --summon-hi: #ef8a45;
+  --key-art: url("/photo/card/key-halloween.webp");
 }
 
 .key-title {
-  margin: 0 0 16px;
-  font-family: var(--font-letter);
+  margin: 0 0 14px;
+  font-family: inherit;
   font-weight: 400;
-  font-size: clamp(1.4rem, 5.4vw, 1.75rem);
-  line-height: 1.2;
-  color: #fff6e8;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.3);
+  font-size: clamp(1.75rem, 6.6vw, 2.15rem);
+  line-height: 1.1;
+  color: var(--chalk);
+  /* Chalk dust: a faint soft halo, no hard shadow. */
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.5), 0 0 6px rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
 .key-form {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   justify-items: center;
 }
 
 .key-slots-wrap {
   position: relative;
   width: 100%;
-  min-height: 64px;
+  min-height: 60px;
   display: grid;
   justify-items: center;
-  padding: 6px 0;
+  padding: 4px 0;
 }
 
 .key-slots {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   max-width: 100%;
   transition: filter 500ms ease-out, opacity 500ms ease-out;
 }
 
-/* Each slot: a small clear glass tile. */
+/* Each slot: a chalk blank, a hand-drawn line with the letter written on it. */
 .key-slot {
+  position: relative;
   display: grid;
-  place-items: center;
-  width: 42px;
+  place-items: end center;
+  width: 36px;
   height: 52px;
-  border-radius: 10px;
-  background: rgba(12, 8, 4, 0.32);
-  border: 1px solid rgba(255, 244, 226, 0.26);
-  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.12), inset 0 2px 6px rgba(0, 0, 0, 0.25);
-  font-family: var(--font-letter);
-  font-size: 1.7rem;
+  padding-bottom: 8px;
+  font-family: inherit;
+  font-size: 2rem;
   line-height: 1;
-  color: #fff6e8;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-  transition: box-shadow 300ms ease-out, border-color 300ms ease-out;
+  color: var(--chalk);
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.5), 0 2px 4px rgba(0, 0, 0, 0.6);
 }
-.key-slot.is-active {
-  border-color: rgba(255, 226, 170, 0.85);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 252, 244, 0.18),
-    0 0 0 2px rgba(255, 214, 150, 0.35),
-    0 0 12px rgba(255, 200, 120, 0.25);
+.key-slot::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 3px 1px 2px 3px;
+  background: var(--chalk-dim);
+  transform: rotate(-1.5deg);
+  transition: background-color 250ms ease-out, box-shadow 250ms ease-out;
+}
+.key-slot:nth-child(2n)::after {
+  transform: rotate(1.2deg);
+}
+.key-slot:nth-child(3n)::after {
+  transform: rotate(-0.4deg);
+}
+.key-slot.is-active::after {
+  background: var(--chalk-gold);
+  box-shadow: 0 0 8px rgba(242, 195, 91, 0.45);
 }
 .key-slot.is-filled {
   animation: key-press 260ms ease-out;
@@ -159,121 +165,86 @@
 .key-input:disabled {
   cursor: not-allowed;
 }
-/* Focus: the active slot glows (see .is-active); a thin light ring around the row marks the field. */
+/* Focus: the active blank turns gold (see .is-active); a dashed chalk ring marks the field. */
 .key-overlay[data-state="unlocked"] .key-slots-wrap:focus-within .key-slots {
-  outline: 2px solid rgba(255, 236, 200, 0.75);
+  outline: 2px dashed rgba(246, 238, 223, 0.55);
   outline-offset: 6px;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
-/* Locked: the slots are frosted over. */
+/* Locked: the blanks are smudged, as if wiped with a thumb. */
 .key-overlay[data-state="locked"] .key-slots {
-  filter: blur(2.4px);
-  opacity: 0.6;
-}
-
-.key-chain {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  opacity: 0.7;
-}
-.key-chain-links {
-  position: absolute;
-  left: 4%;
-  width: 92%;
-  height: 26px;
-  top: calc(50% - 13px);
-  transform: rotate(-3deg);
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.5));
-}
-.key-chain-lock {
-  position: relative;
-  width: 28px;
-  height: auto;
-  transform: translateY(6px) rotate(6deg);
-  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55));
-  animation: key-swing 3.6s ease-in-out infinite;
-  transform-origin: 50% 0;
+  filter: blur(2.2px);
+  opacity: 0.55;
 }
 
 .key-hint {
   margin: 0;
   min-height: 1.5em;
-  font-family: var(--font-letter);
-  font-style: italic;
-  font-size: 1.08rem;
-  color: #f4e6cf;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-.key-overlay[data-state="locked"] .key-hint {
-  color: #fbe4da;
+  font-family: inherit;
+  font-size: 1.25rem;
+  color: var(--chalk-gold);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
 }
 
 .key-actions {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .key-btn {
   position: relative;
   min-height: 48px;
-  min-width: 200px;
-  padding: 10px 22px;
-  border-radius: 12px;
-  font-family: var(--font-ui);
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  min-width: 210px;
+  padding: 8px 26px;
+  /* A hand-cut chalk label, not a perfect pill. */
+  border-radius: 14px 18px 13px 17px / 17px 13px 18px 14px;
+  font-family: "Patrick Hand", var(--font-letter);
+  font-size: 1.4rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: transform 160ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out, box-shadow 300ms ease-out;
+  transition: transform 160ms ease-out, background-color 200ms ease-out, box-shadow 300ms ease-out;
 }
 .key-btn:active {
   transform: translateY(1px);
 }
 .key-btn:focus-visible {
-  outline: 2px solid #fff1d6;
+  outline: 2px dashed var(--chalk);
   outline-offset: 4px;
 }
 
-/* Summon: tinted glass with a deep red cast and a slow, faint glow. */
+/* Summon: the card's red (Christmas) or pumpkin orange (Halloween) chalk, with a slow, faint glow. */
 .key-btn-sigil {
-  color: #fff3ec;
-  border: 1px solid rgba(255, 150, 130, 0.45);
-  background: rgba(120, 18, 12, 0.62);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 200, 190, 0.22),
-    0 0 12px rgba(200, 40, 20, 0.22),
-    0 4px 12px rgba(0, 0, 0, 0.3);
+  color: #fff8ee;
+  border: 2px solid rgba(255, 240, 225, 0.55);
+  background: var(--summon);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.35);
   animation: key-sigil 3.2s ease-in-out infinite;
 }
 .key-btn-sigil:hover {
-  background: rgba(140, 22, 14, 0.72);
+  background: var(--summon-hi);
 }
 
-/* Open the box: a warm, nearly opaque cream glass plate with dark text. */
+/* Open the box: white chalk with dark slate text. */
 .key-btn-brass {
-  color: #2a1806;
-  border: 1px solid rgba(255, 246, 226, 0.7);
-  background: rgba(250, 232, 200, 0.92);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 0 14px rgba(255, 210, 140, 0.2),
-    0 4px 12px rgba(0, 0, 0, 0.3);
+  color: #1b1a17;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: var(--chalk);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.12), 0 0 14px rgba(255, 240, 210, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 .key-btn-brass:hover {
-  background: rgba(255, 240, 214, 0.98);
+  background: #fffaf0;
 }
 .key-btn-brass[aria-disabled="true"] {
-  /* Muted but still readable (dark text on a paler plate). */
-  background: rgba(232, 220, 200, 0.7);
-  color: #3a2a1a;
+  /* Muted but still readable (dark text on paler chalk). */
+  background: rgba(232, 224, 208, 0.72);
+  color: #2a2620;
   cursor: default;
 }
 
-/* Unlock: the frost lifts. */
+/* Unlock: the smudge clears. */
 .key-overlay[data-state="unlocked"] .key-slots {
   animation: key-clear 520ms ease-out both;
 }
@@ -286,24 +257,16 @@
   from { opacity: 0; transform: translateY(18px) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
-@keyframes key-ember {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.6); }
-}
 @keyframes key-sigil {
-  0%, 100% { box-shadow: inset 0 1px 0 rgba(255, 200, 190, 0.22), 0 0 10px rgba(200, 40, 20, 0.18), 0 4px 12px rgba(0, 0, 0, 0.3); }
-  50% { box-shadow: inset 0 1px 0 rgba(255, 200, 190, 0.3), 0 0 20px rgba(220, 50, 30, 0.38), 0 4px 12px rgba(0, 0, 0, 0.3); }
-}
-@keyframes key-swing {
-  0%, 100% { transform: translateY(6px) rotate(6deg); }
-  50% { transform: translateY(6px) rotate(-3deg); }
+  0%, 100% { box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.25), 0 0 8px rgba(255, 120, 60, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.25), 0 0 18px rgba(255, 120, 60, 0.32), 0 4px 12px rgba(0, 0, 0, 0.35); }
 }
 @keyframes key-press {
   from { transform: translateY(2px); }
   to { transform: none; }
 }
 @keyframes key-clear {
-  from { filter: blur(2.4px); opacity: 0.6; }
+  from { filter: blur(2.2px); opacity: 0.55; }
   to { filter: none; opacity: 1; }
 }
 
@@ -335,13 +298,13 @@
 
 @media (max-width: 400px) {
   .key-plaque {
-    padding: 18px 14px 20px;
+    padding: 88px 16px 22px;
   }
   .key-slots {
-    gap: 6px;
+    gap: 7px;
   }
   .key-slot {
-    width: 40px;
+    width: 32px;
     height: 50px;
   }
   .key-btn {

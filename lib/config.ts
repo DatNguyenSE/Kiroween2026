@@ -112,8 +112,9 @@ export const SPIRIT = {
   driftEveryMs: 4500,
   /** Silence after a wrong letter, before the Hand_Scare. */
   silenceBeforeScareMs: 1000,
-  /** The word spelled right: the opened letter shows this long before the Hand_Scare anyway. */
-  tooEasyHoldMs: 2000,
+  /** The word spelled right: the letter with the final message covers the box this long, then vanishes and
+   *  the head is there (team decision 2026-12-04: 3.5 s, enough to read a short final message). */
+  tooEasyHoldMs: 3500,
   /** Secret word length after normalizing (A to Z only). */
   wordMinLetters: 3,
   wordMaxLetters: 12,

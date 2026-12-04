@@ -219,8 +219,12 @@ export const CARTON = {
   opening: BOX.wishSurpriseMs,
   front: 900,
   head: 2900,
-  backHead: 2900,
-  lettered: 600 + SPIRIT.tooEasyHoldMs,
+  /** The miss shake (500 ms), then the head rises from the far box. */
+  backHead: 500 + 2900,
+  /** The box opens and the letter covers it, then vanishes. */
+  lettered: 500 + SPIRIT.tooEasyHoldMs,
+  /** The head after the letter: already up, a 2 s stare. */
+  headAfterLetter: 2000,
   letterDrop: 1000,
 } as const;
 
@@ -263,16 +267,51 @@ export function wrongLetters(word: string, n: number = normWord(word).length): s
 export const wrongKey = (word: string) => wrongLetters(word).join("");
 
 /**
- * Wait for the closed carton (both moods look the same here) and press "Open the box". A click before
- * hydration does nothing, so press again while the Player is still at scene `box`.
+ * The greeting card on the table is the only control on the closed box (`box-card-turn`): the first tap holds
+ * it up in the middle of the screen (carton `data-card=front`), the next turns it over (`back`), and then
+ * "Open the gift" (`open-box`) shows under it. A click before hydration does nothing, so tap again until the
+ * button shows. Returns the button.
  */
-export async function openCard(page: Page) {
+export async function turnCard(page: Page) {
   const carton = page.getByTestId("carton").first();
   await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
-  await expect(page.getByTestId("box-card").first()).toBeVisible();
+  const open = page.getByTestId("open-box").first();
+  await expect(async () => {
+    const at = await carton.getAttribute("data-card", { timeout: 1_000 });
+    if (at === "table" || at === "front") await page.getByTestId("box-card-turn").first().click({ timeout: 2_000 });
+    await expect(carton).toHaveAttribute("data-card", "back", { timeout: 1_500 });
+    await expect(open).toBeVisible({ timeout: 2_500 });
+  }).toPass({ timeout: 30_000 });
+  return open;
+}
+/**
+ * Keyboard only: Enter on the focused card holds it up, Enter again turns it over, Tab reaches "Open the
+ * gift", and Enter opens the box.
+ */
+export async function openCardByKeyboard(page: Page) {
+  const carton = page.getByTestId("carton").first();
+  await expect(page.getByTestId("box-card-turn")).toBeFocused({ timeout: 60_000 });
+  await page.keyboard.press("Enter");
+  await expect(carton).toHaveAttribute("data-card", "front", { timeout: 5_000 });
+  await page.keyboard.press("Enter");
+  await expect(carton).toHaveAttribute("data-card", "back", { timeout: 5_000 });
+  await expect(page.getByTestId("open-box")).toBeVisible({ timeout: 5_000 });
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("open-box")).toBeFocused({ timeout: 5_000 });
+  await page.keyboard.press("Enter");
+}
+/**
+ * Wait for the closed carton (both moods look the same here), turn the card and press "Open the gift". A
+ * click before hydration does nothing, so press again while the Player is still at scene `box`.
+ */
+export async function openCard(page: Page) {
+  await expect(page.getByTestId("box-card").first()).toBeVisible({ timeout: 60_000 });
   const player = page.getByTestId("player").first();
   await expect(async () => {
-    if ((await player.getAttribute("data-scene", { timeout: 1_000 })) === "box") await page.getByTestId("open-box").click({ timeout: 2_000 });
+    if ((await player.getAttribute("data-scene", { timeout: 1_000 })) === "box") {
+      const open = await turnCard(page);
+      await open.click({ timeout: 2_000 });
+    }
     await expect(player).not.toHaveAttribute("data-scene", "box", { timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -454,8 +493,8 @@ export async function passDread(
   await enterKey(page, opts.key ?? word, { keyboard: opts.keyboard });
   await waitScene(page, "lettered", 10_000);
   await waitStage(page, "lettered", 5_000);
-  await waitStage(page, /^(letterDrop|head|burst)$/, CARTON.lettered + 10_000);
-  await waitStage(page, /^(head|burst)$/, CARTON.letterDrop + 10_000);
+  await expect(page.getByTestId("box-letter"), "the letter with the final message covers the box").toBeVisible();
+  await waitStage(page, /^(head|burst)$/, CARTON.lettered + 10_000);
   return { hand: await waitHand(page, "tooEasy") };
 }
 
@@ -491,10 +530,12 @@ export async function waitHand(page: Page, kind: "wrong" | "tooEasy") {
 export async function startJumpscarePreview(page: Page) {
   await page.getByTestId("preview-jumpscare").click();
   const gate = page.getByTestId("open-box").first();
+  const turn = page.getByTestId("box-card-turn").first();
   await expect(async () => {
     const now = await scene(page);
     if (now === "hand" || now === "aftermath") return;
     if (await gate.isVisible()) await gate.click({ timeout: 2_000 });
+    else if (await turn.isVisible()) await turn.click({ timeout: 2_000 });
     await expect(page.getByTestId("player").first()).toHaveAttribute("data-scene", /^(head|hand|aftermath)$/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -508,7 +549,7 @@ export function impactLineFor(kind: "wrong" | "tooEasy", name: string) {
 /**
  * Wait for the ImpactOverlay message (after impact 1500 ms and black 450 ms). The 3D hand can take up to 3 s
  * to load before the 2D fallback, then 2.15 s to the slam, so the overlay gets a generous timeout.
- * Dread: `wrong` offers ONLY "Try again", `tooEasy` ONLY "Read the letter". Never a Skip.
+ * Dread: `wrong` offers ONLY "Try again", `tooEasy` ONLY the "Prank someone else" link. Never a Skip.
  */
 export async function waitScareMessage(page: Page, kind: "wrong" | "tooEasy", recipientName?: string) {
   const overlay = page.getByTestId("impact-overlay");
@@ -521,26 +562,25 @@ export async function waitScareMessage(page: Page, kind: "wrong" | "tooEasy", re
     await expect(page.getByTestId("scare-retry")).toHaveText("Try again");
     await expect(page.getByTestId("scare-read")).toHaveCount(0);
   } else {
-    await expect(page.getByTestId("scare-read")).toBeVisible();
-    await expect(page.getByTestId("scare-read")).toHaveText("Read the letter");
+    await expect(page.getByTestId("scare-onward")).toBeVisible();
+    await expect(page.getByTestId("scare-onward")).toHaveText("Prank someone else");
+    await expect(page.getByTestId("scare-onward")).toHaveAttribute("href", "/create?mood=dread");
+    await expect(page.getByTestId("scare-read")).toHaveCount(0);
     await expect(page.getByTestId("scare-retry")).toHaveCount(0);
   }
   await expect(page.getByTestId("skip"), "no Skip on the scare message").toHaveCount(0);
   return overlay;
 }
 
-/** After the right key's scare (`tooEasy`): "Read the letter" goes to the final card. With `keyboard`, Enter on the focused button. */
+/**
+ * After the right key's scare (`tooEasy`) the Dread card ends on the scare message with one link,
+ * "Prank someone else" (team decision 2026-12-04: the final message was on the letter; no final card).
+ * Checks the link (focused for keyboard users) without leaving the page.
+ */
 export async function readAfterScare(page: Page, opts: { keyboard?: boolean } = {}) {
   await waitScareMessage(page, "tooEasy");
-  const read = page.getByTestId("scare-read");
-  if (opts.keyboard) {
-    await expect(read).toBeFocused();
-    await page.keyboard.press("Enter");
-  } else {
-    await read.click();
-  }
-  await waitScene(page, "final", 10_000);
-  await expect(page.getByTestId("impact-overlay")).toHaveCount(0);
+  const onward = page.getByTestId("scare-onward");
+  if (opts.keyboard) await expect(onward).toBeFocused();
 }
 
 /** After a wrong key's scare: "Try again" returns to a fresh, empty board (the box slides back again). */
@@ -587,7 +627,7 @@ export async function showsLivesIndicator(page: Page): Promise<string | null> {
 export async function closedBoxSnapshot(page: Page) {
   const carton = page.getByTestId("carton");
   await expect(carton).toHaveAttribute("data-stage", "closed", { timeout: 60_000 });
-  await expect(page.getByTestId("open-box")).toBeVisible();
+  await expect(page.getByTestId("box-card-turn")).toBeVisible();
   // Let the card fit its text.
   await page.waitForTimeout(400);
   return carton.evaluate((el) => ({

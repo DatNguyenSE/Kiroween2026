@@ -57,10 +57,23 @@
 }
 
 /* ---------- the board ---------- */
+/* The board's shadow on the table is a static blurred layer under it, not a `filter: drop-shadow` on the
+   board: a filter on the board re-ran over the whole board on every frame the planchette moved (the lag
+   when the board came in and the demon spelled). */
 .spirit-board {
   position: relative;
   flex: none;
-  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.8)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
+}
+.spirit-board::before {
+  content: "";
+  position: absolute;
+  inset: 2.5% 2%;
+  z-index: -1;
+  border-radius: 3%;
+  pointer-events: none;
+  box-shadow:
+    0 26px 44px 8px rgba(0, 0, 0, 0.78),
+    0 5px 10px rgba(0, 0, 0, 0.65);
 }
 .spirit-wood {
   position: absolute;
@@ -841,25 +854,6 @@
   color: #d8392b;
   text-shadow: 0 0 1px rgba(90, 0, 0, 0.9), 0 1px 0 rgba(40, 0, 0, 0.9), 0 0 12px rgba(160, 10, 6, 0.45);
 }
-/* The demon's board (spell with liar): the hints sit under the clue, in place of the rule line. */
-.spirit-hints-clue {
-  gap: 0 18px;
-  margin-top: 4px;
-}
-.spirit-hints-clue .spirit-hint {
-  padding-bottom: 4px;
-  font-size: 16px;
-  line-height: 1.15;
-  color: #ff4a36;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 1), 0 0 3px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.85), 0 0 14px rgba(170, 12, 6, 0.5);
-}
-/* Drops run only from the lower line, so they never cross the text. */
-.spirit-hints-clue .spirit-hint-a .spirit-drip {
-  display: none;
-}
-.spirit-hints-clue .spirit-drip {
-  top: 78%;
-}
 .spirit-hint-a {
   transform: rotate(-2.2deg);
 }
@@ -932,7 +926,14 @@
 }
 .spirit-spell .spirit-board {
   transform-origin: 50% 50%;
-  filter: drop-shadow(0 3px 2px rgba(20, 10, 4, 0.55)) drop-shadow(0 14px 18px rgba(20, 10, 4, 0.42)) drop-shadow(0 30px 40px rgba(0, 0, 0, 0.25));
+}
+/* The same three soft shadows as before, as a static layer under the board (no per-frame filter). */
+.spirit-spell .spirit-board::before {
+  inset: 1.5% 1.5% 2%;
+  box-shadow:
+    0 3px 3px rgba(20, 10, 4, 0.55),
+    0 14px 22px rgba(20, 10, 4, 0.42),
+    0 30px 48px rgba(0, 0, 0, 0.25);
 }
 .spirit-spell .spirit-pool {
   background:

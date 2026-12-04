@@ -48,8 +48,6 @@ export function Landing({ demo }: { demo: boolean }) {
   const phaseRef = useRef<Phase>("idle");
 
   const [announce, setAnnounce] = useState("");
-  // Shared by both scenes, so the step shown never jumps when one turns into the other.
-  const [step, setStep] = useState(0);
 
   const webs = useMemo(() => WEBS.map((w) => ({ ...w, web: cornerWeb(w.size, w.seed) })), []);
   const torn = useMemo(() => tornWeb(TORN_SIZE, 9, 7, 6), []);
@@ -312,7 +310,7 @@ export function Landing({ demo }: { demo: boolean }) {
     >
       {/* ---------- Wish: an ordinary card maker ---------- */}
       <main id={phase === "dread" ? undefined : "main"} className="lp-scene lp-wish" inert={phase !== "idle" && phase !== "pull"} aria-hidden={phase === "dread" || undefined}>
-        <Scene mood="wish" active={phase === "idle" || phase === "pull"} demo={demo} step={step} onStep={setStep} />
+        <Scene mood="wish" active={phase === "idle" || phase === "pull"} demo={demo} />
         <div className="lp-dim" aria-hidden="true" />
       </main>
 
@@ -339,8 +337,6 @@ export function Landing({ demo }: { demo: boolean }) {
           mood="dread"
           active={phase === "dread"}
           demo={demo}
-          step={step}
-          onStep={setStep}
           primaryRef={dreadCtaRef}
           chipsExtra={
             <>

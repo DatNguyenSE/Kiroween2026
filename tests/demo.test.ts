@@ -59,19 +59,19 @@ describe("judge demo switch (Req 18.5, 18.6, 44.6)", () => {
 });
 
 describe("the judges' letter (Req 44)", () => {
-  it("is the Christmas Dread animated card with the unwrap ritual", () => {
+  it("is the Halloween Dread animated card", () => {
     const d = demoCard();
-    const t = templateFor("christmas", "dread");
-    if (t.kind !== "card") throw new Error("expected the Christmas Dread template to be an animated card");
+    const t = templateFor("halloween", "dread");
+    if (t.kind !== "card") throw new Error("expected the Halloween Dread template to be an animated card");
     expect(d.mood).toBe("dread");
-    expect(d.theme).toBe("christmas");
+    expect(d.theme).toBe("halloween");
     expect(d.kind).toBe("card");
-    expect(d.cardTheme).toBe("christmas");
-    expect(ritualFor(d.theme)).toBe("unwrap");
+    expect(d.cardTheme).toBe("halloween");
+    expect(ritualFor(d.theme)).toBe("knock");
     // Durations come from the manifest; an animated card has no media files.
     expect(d.greeting).toEqual({ src: "", durationMs: t.card.durationMs, hasAudio: false, integratedLufs: null });
     expect(d.scare).toEqual({ src: "", durationMs: t.card.transitionMs, hasAudio: false, integratedLufs: null });
-    expect(d.overlayStyle).toEqual(CARD_AUTO_OVERLAY.christmas.dread);
+    expect(d.overlayStyle).toEqual(CARD_AUTO_OVERLAY.halloween.dread);
     expect(d.finalStyle).toEqual(AUTO_STYLES.dread.final);
   });
 
@@ -79,12 +79,12 @@ describe("the judges' letter (Req 44)", () => {
     const d = demoCard();
     expect(d.recipientName).toBe("the Kiroween judges");
     expect(d.senderName).toBe("the Wish & Dread team");
-    expect(d.openingText).toBe("Merry Kiroween, judges!");
+    expect(d.openingText).toBe("Happy Kiroween, judges!");
     expect(d.finalMessage).toBe(DEMO_LETTER.finalMessage);
     expect(d.finalMessage).toMatch(/^Thank you/);
-    expect(d.finalMessage).toMatch(/judges|letter/);
+    expect(d.finalMessage).toMatch(/box|Halloween/);
     // The Ghost_Text keeps the address and turns the greeting.
-    const ghost = ghostTwin(d.openingText, "christmas", d.recipientName);
+    const ghost = ghostTwin(d.openingText, "halloween", d.recipientName);
     expect(ghost).not.toBe(d.openingText);
     expect(ghost).toContain("judges");
   });
