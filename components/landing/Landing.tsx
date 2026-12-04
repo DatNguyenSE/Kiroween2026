@@ -326,6 +326,11 @@ export function Landing({ demo }: { demo: boolean }) {
               <animate ref={warpRef} attributeName="scale" values="0;16;5;0" dur="0.65s" begin="indefinite" fill="freeze" />
             </feDisplacementMap>
           </filter>
+          {/* The same liquid at logo size, for the drips under "& Dread". */}
+          <filter id="lp-goo-drip" x="-200%" y="-50%" width="500%" height="250%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.1" result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -6" />
+          </filter>
           {/* Liquid: blur, then cut the alpha back to a hard edge, so nearby blobs flow into each other. */}
           <filter id="lp-goo" x="-20%" y="-20%" width="140%" height="160%">
             <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />

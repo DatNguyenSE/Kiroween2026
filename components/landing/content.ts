@@ -44,8 +44,8 @@ export const OCCASION_CHIPS: { id: OccasionId; label: string }[] = [
 
 export const COPY: Record<Mood, SiteCopy> = {
   wish: {
-    headline: "Video greeting cards for every occasion.",
-    sub: "Write a few words, add a short clip, and seal it in an envelope. Free, no account, and it disappears after seven days.",
+    headline: "Wrap a little wish for someone you love.",
+    sub: "Write them a card, hide a surprise in a box, and send the link. Free, no account, and it disappears after seven days.",
     primary: "Create a card",
     secondary: "See how it works",
     card: { lead: "For Mia", title: "Merry Christmas", lines: ["May your days be merry", "and your nights be bright."] },

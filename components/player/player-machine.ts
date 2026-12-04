@@ -48,7 +48,9 @@ import type { RitualKind } from "@/lib/rituals";
  *   Dread: box -> BOX_OPEN -> jolt -> STAGE_DONE jolt -> keyLocked -> SUMMON -> board (CartonScene `back`, the
  *          recipient spells N letters) -> BOARD_ENTERED {right: true} -> boxFront -> STAGE_DONE front -> keyOpen
  *          board -> BOARD_ENTERED {right: false} -> backHead (the far box opens, the head stares over the dimmed,
- *                  locked board) -> STAGE_DONE backHead -> hand (wrong) -> HAND_IMPACT -> aftermath -> RETRY -> board
+ *                  locked board) -> STAGE_DONE backHead -> boardCalm (the box shuts, the board and the light come
+ *                  back as if nothing happened, about 1 s) -> STAGE_DONE backCalm -> hand (wrong, no dark first)
+ *                  -> HAND_IMPACT -> aftermath -> RETRY -> board
  *          keyOpen -> KEY_SUBMITTED {right: false} -> head (wrong) -> STAGE_DONE head -> hand (wrong)
  *                  -> HAND_IMPACT -> aftermath -> RETRY -> board (attempts + 1; only RETRY)
  *          keyOpen -> KEY_SUBMITTED {right: true} -> lettered (the box opens, the letter with the final message
@@ -78,6 +80,7 @@ export type Scene =
   | "boxFront"
   | "head"
   | "backHead"
+  | "boardCalm"
   | "letterDrop"
   | "hand"
   | "aftermath"
@@ -128,7 +131,7 @@ export interface PlayerOptions {
 }
 
 /** CartonScene stages that report STAGE_DONE. */
-export type CartonDoneStage = "jolt" | "opening" | "front" | "head" | "backHead" | "lettered" | "letterDrop";
+export type CartonDoneStage = "jolt" | "opening" | "front" | "head" | "backHead" | "backCalm" | "lettered" | "letterDrop";
 
 export type PlayerEvent =
   | { type: "OPEN" }
@@ -212,6 +215,7 @@ const CARTON_DONE: Partial<Record<Scene, CartonDoneStage>> = {
   boxFront: "front",
   head: "head",
   backHead: "backHead",
+  boardCalm: "backCalm",
   lettered: "lettered",
   letterDrop: "letterDrop",
 };
@@ -252,8 +256,11 @@ function cartonReducer(state: PlayerState, event: PlayerEvent): PlayerState | nu
         case "lettered":
         case "letterDrop":
           return { ...state, scene: "head" };
-        case "head":
+        // A wrong word: the head, then a false calm on the board (team decision 2026-12-04), then the hand.
         case "backHead":
+          return { ...state, scene: "boardCalm" };
+        case "head":
+        case "boardCalm":
           return { ...state, scene: "hand" };
         default:
           return state;

@@ -83,6 +83,7 @@ export function boxLightFor(state: Pick<PlayerState, "scene">, mood: "wish" | "d
     case "locked":
     case "keyLocked":
     case "board":
+    case "boardCalm":
     case "boxFront":
     case "keyOpen":
     case "letterDrop":
@@ -123,7 +124,7 @@ function lightFadeMs(scene: Scene): number {
   return 600;
 }
 
-const CARTON_DONE_STAGES: readonly CartonStage[] = ["jolt", "opening", "front", "head", "backHead", "lettered", "letterDrop"];
+const CARTON_DONE_STAGES: readonly CartonStage[] = ["jolt", "opening", "front", "head", "backHead", "backCalm", "lettered", "letterDrop"];
 
 /** Eases a number toward `target` over `ms`, updating at most every 50 ms (the light moves slowly). */
 function useTweenedLight(target: number, ms: number): number {
@@ -623,15 +624,22 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     };
   }, [scene, reduced, state.box]);
 
+  // Which box the head rose from (the front box after a key, the far box after a wrong word on the board), so the
+  // short dark before the hand keeps the box where it was.
+  // After the false calm on the board the box is shut again (backCalm) until the hand bursts out of it.
+  const [lastHead, setLastHead] = useState<"head" | "backHead" | "backCalm">("head");
+  const headStage = scene === "boardCalm" ? "backCalm" : scene;
+  if ((headStage === "head" || headStage === "backHead" || headStage === "backCalm") && lastHead !== headStage) setLastHead(headStage);
   // hand: after a wrong letter, a held breath of silence, then the Hand_Scare.
   useEffect(() => {
     if (scene !== "hand") return;
     // A wrong letter sets silenceFirst; the preview and the tooEasy path leave it false.
     // The carton: always a short dark after the head.
-    const wait = state.carton ? HAND_DARK_MS : silenceFirst.current && state.scareKind === "wrong" ? SPIRIT.silenceBeforeScareMs : 0;
+    // After the false calm on the board the hand comes at once (team decision 2026-12-04).
+    const wait = state.carton ? (lastHead === "backCalm" ? 0 : HAND_DARK_MS) : silenceFirst.current && state.scareKind === "wrong" ? SPIRIT.silenceBeforeScareMs : 0;
     const id = window.setTimeout(() => setHandOn(handKey), wait);
     return () => window.clearTimeout(id);
-  }, [scene, handKey, state.scareKind, state.carton]);
+  }, [scene, handKey, state.scareKind, state.carton, lastHead]);
 
   // aftermath: the overlay mounted in the same render as the impact; the hand goes when the screen cuts to black.
   useEffect(() => {
@@ -775,10 +783,6 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   // One CartonScene for every box scene, kept mounted into the final card (as its soft backdrop), so the photos
   // never reload. Stage-done events come back through onStageDone.
   const dread = card.mood === "dread";
-  // Which box the head rose from (the front box after a key, the far box after a wrong word on the board), so the
-  // short dark before the hand keeps the box where it was.
-  const [lastHead, setLastHead] = useState<"head" | "backHead">("head");
-  if ((scene === "head" || scene === "backHead") && lastHead !== scene) setLastHead(scene);
   const cartonStage: CartonStage = (() => {
     switch (scene) {
       case "box":
@@ -802,6 +806,8 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
         return "head";
       case "backHead":
         return "backHead";
+      case "boardCalm":
+        return "backCalm";
       case "hand":
         // The head keeps staring through the short dark until the hand mounts.
         return handMounted ? "burst" : lastHead;
@@ -814,7 +820,7 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
     }
   })();
   // The board stays mounted (dimmed and inert in CartonScene) while the head stares from the far box.
-  const onBoard = scene === "board" || scene === "backHead";
+  const onBoard = scene === "board" || scene === "backHead" || scene === "boardCalm";
   const keyState = scene === "keyLocked" ? "locked" : scene === "keyOpen" ? "unlocked" : null;
   // Mute: Wish while the box opens; Dread everywhere after the first tap except the Hand_Scare and its overlay.
   // Skip only in the Wish opening: Dread has none.
@@ -837,10 +843,10 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
   const boxView = (
     <div
       ref={seanceRef}
-      className={`box-stage carton-stage${scene === "final" ? " is-backdrop" : ""}`}
+      className={`box-stage carton-stage${scene === "final" && dread ? " is-backdrop" : ""}`}
       data-testid="box-stage"
       data-scene={scene}
-      aria-hidden={scene === "final" ? true : undefined}
+      aria-hidden={scene === "final" && dread ? true : undefined}
     >
       <CartonScene
         theme={cartonThemeFor(card.theme)}
@@ -1061,8 +1067,18 @@ export function Player({ card, mode, startAt = "greeting", onClose, banner }: Pr
       {scene === "final" && (
         // Focus lands here at the end so screen readers start at the message. It is not a control, so no ring;
         // the onward action keeps its own focus indicator.
-        <div ref={finalRef} className="final-wrap" data-testid="final" role="region" aria-label="Your message" tabIndex={-1} style={{ outline: "none" }}>
-          <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />
+        <div
+          ref={finalRef}
+          className={`final-wrap${state.carton && !dread ? " is-letter" : ""}`}
+          data-testid="final"
+          role="region"
+          aria-label="Your message"
+          tabIndex={-1}
+          style={{ outline: "none" }}
+        >
+          {/* Wish in the carton: the letter on the open box is the message (team decision 2026-12-04), so only
+              the onward action shows here. */}
+          {!(state.carton && !dread) && <FinalCard mood={card.mood} message={card.finalMessage} style={card.finalStyle} senderName={card.senderName} />}
           {finalAction}
           {mode === "preview" && <p className="hint">In the real card this opens {card.mood === "wish" ? "the home page" : "the creator"} for the recipient.</p>}
         </div>

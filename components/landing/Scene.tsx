@@ -181,6 +181,14 @@ function FootEdge({ mood }: { mood: Mood }) {
   );
 }
 
+/** The logo drips: where they hang under "& Dread", how thick and long, and their own slow rhythm. */
+const DRIPS = [
+  { x: "57%", w: 3.5, len: 11, dur: 5.8, wait: 0.2 },
+  { x: "69%", w: 2.5, len: 7, dur: 7.4, wait: 2.6 },
+  { x: "80%", w: 4, len: 15, dur: 6.6, wait: 1.1 },
+  { x: "92%", w: 3, len: 9, dur: 8.2, wait: 3.9 },
+];
+
 interface Props {
   mood: Mood;
   /** The scene the visitor can use. Only it gets ids, so anchors and landmarks never repeat. */
@@ -208,10 +216,19 @@ export function Scene({ mood, active, demo, primaryRef, heroExtra, chipsExtra }:
           {dread ? (
             <span className="lp-logo-dread">
               <span className="lp-logo-w">Wish</span> <span className="lp-logo-d">&amp; Dread</span>
+              {/* Blood creeping off the letters: each drip is a stem and a bead melted together by a small goo
+                  filter (#lp-goo-drip), so the bead swells, stretches the neck, lets go and the stem pulls back. */}
               <span className="lp-drips" aria-hidden="true">
-                <i style={{ left: "58%" }} />
-                <i style={{ left: "71%" }} />
-                <i style={{ left: "86%" }} />
+                {DRIPS.map((d, i) => (
+                  <span
+                    key={i}
+                    className="lp-drip"
+                    style={{ left: d.x, ["--w" as string]: `${d.w}px`, ["--len" as string]: `${d.len}px`, ["--dur" as string]: `${d.dur}s`, ["--wait" as string]: `${d.wait}s` }}
+                  >
+                    <b className="lp-drip-stem" />
+                    <b className="lp-drip-bead" />
+                  </span>
+                ))}
               </span>
             </span>
           ) : (

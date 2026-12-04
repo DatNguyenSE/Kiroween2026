@@ -218,15 +218,18 @@ export type DreadAnswer = "right" | "wrong-key" | "wrong-board";
  */
 export const CARTON = {
   jolt: 600,
-  opening: BOX.wishSurpriseMs,
+  /** Wish: open, 3, 2, 1, then the letter. */
+  opening: BOX.wishOpenMs + 3 * BOX.wishCountStepMs + BOX.wishBeforeLetterMs,
   front: 900,
   head: 2900,
-  /** The miss shake (500 ms), then the head rises from the far box. */
-  backHead: 500 + 2900,
+  /** The miss shake (500 ms), then the far box cuts to the head, which stares 1.5 s. */
+  backHead: 500 + 1500,
+  /** Then the false calm on the board (1 s) before the hand. */
+  backCalm: 1000,
   /** The box opens and the letter covers it, then vanishes. */
   lettered: 500 + SPIRIT.tooEasyHoldMs,
-  /** The head after the letter: already up, a 2 s stare. */
-  headAfterLetter: 2000,
+  /** The head after the letter: already up, a 0.5 s stare (the hand 1 s after the head). */
+  headAfterLetter: 500,
   letterDrop: 1000,
 } as const;
 
@@ -428,7 +431,7 @@ export async function spellOnBoard(page: Page, value: string, opts: { how?: "typ
         ),
       { message: `the board takes ${v}`, timeout: 5_000 },
     )
-    .toMatch(new RegExp(`^(${v}|scene:(boxFront|keyOpen|backHead|hand|aftermath))$`));
+    .toMatch(new RegExp(`^(${v}|scene:(boxFront|keyOpen|backHead|boardCalm|hand|aftermath))$`));
 }
 
 /**
@@ -505,7 +508,7 @@ export async function passDread(
  * `data-far`). The key modal never opens; the board stays in front, dimmed and inert. No Skip.
  */
 export async function waitFarHead(page: Page) {
-  await waitScene(page, /^(backHead|hand|aftermath)$/, 10_000);
+  await waitScene(page, /^(backHead|boardCalm|hand|aftermath)$/, 10_000);
   await expect(page.getByTestId("key-modal"), "a wrong word never opens the key modal").toHaveCount(0);
   if ((await scene(page)) === "backHead") {
     await expect(page.getByTestId("carton").first()).toHaveAttribute("data-far", "true");

@@ -916,3 +916,72 @@
 .cs[data-stage="lettered"] .cs-box {
   z-index: 11;
 }
+
+/* The hand after the false calm bursts out of the shut far box: cut to the open box at once, so the head never
+   shows over a fading closed lid. */
+.cs[data-stage="burst"] .cs-closed,
+.cs[data-stage="burst"] .cs-garland-closed,
+.cs[data-stage="burst"] .cs-body,
+.cs[data-stage="burst"] .cs-front,
+.cs[data-stage="burst"] .cs-flap {
+  transition: none;
+}
+
+/* ---------- Wish: 3, 2, 1 over the open box, then the letter (team decision 2026-12-04) ----------
+   The box stays open and still. At each number the room gets darker, as if a scare were coming; with the
+   letter the light comes back at once. */
+.cs-plate {
+  transition: filter 0.5s ease;
+}
+/* Gloomier at each number (team decision 2026-12-04), cold and near dark after the 1. */
+.cs[data-count="3"] .cs-plate {
+  filter: brightness(0.55) saturate(0.85);
+}
+.cs[data-count="2"] .cs-plate {
+  filter: brightness(0.34) saturate(0.7);
+}
+.cs[data-count="1"] .cs-plate {
+  filter: brightness(0.18) saturate(0.55);
+}
+.cs[data-count="hold"] .cs-plate {
+  filter: brightness(0.1) saturate(0.4);
+}
+.cs:is([data-count="2"], [data-count="1"], [data-count="hold"]) .cs-cold {
+  opacity: 0.45;
+}
+/* The Wish letter (final): over the card on the table, in full light. */
+.cs[data-theme][data-stage="open"]:not([data-count]) .cs-box:has(.cs-letter) {
+  z-index: 11;
+}
+.cs-count {
+  position: absolute;
+  z-index: 13;
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 700;
+  font-size: min(30cqh, 34cqw);
+  line-height: 1;
+  color: #fff4dc;
+  text-shadow:
+    0 0 0.08em rgba(255, 214, 150, 0.9),
+    0 0 0.3em rgba(255, 180, 90, 0.55),
+    0 0.05em 0.12em rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  animation: cs-count 0.9s cubic-bezier(0.2, 1.4, 0.35, 1) both;
+}
+@keyframes cs-count {
+  0% { opacity: 0; transform: scale(0.4); }
+  22% { opacity: 1; transform: scale(1.12); }
+  38% { transform: scale(1); }
+  78% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.92); }
+}
+.cs.is-reduced .cs-count {
+  animation: cs-count-fade 0.9s ease both;
+}
+@keyframes cs-count-fade {
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: 1; }
+}

@@ -103,6 +103,8 @@ All original, synthesized from noise and sine waves with FFmpeg, then limited an
 | `public/sfx/cardlift.m4a` | The greeting card lifted off the table | same | MIT |
 | `public/sfx/cardflip.m4a` | The greeting card turned over | same | MIT |
 | `public/sfx/summon.m4a` | The low boom of Summon the demon | same | MIT |
+| `public/sfx/giftopen.m4a` | Wish: the cheerful gift-opening pop, slide whistle and bells | same | MIT |
+| `public/sfx/wishboom.m4a` | Wish: the boom as the letter jumps out after 3, 2, 1 | same | MIT |
 | `public/sfx/unmask.m4a` | The spider drop and wind of the Unmasking on `/` | `scripts/generate-unmask-sound.ts` | MIT |
 
 ## Generated clips and fixtures
